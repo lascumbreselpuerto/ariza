@@ -2047,6 +2047,12 @@ async function cargar(){
   const obp = await sb.from('valoraciones')
     .select('obra_presupuesto, obra_factura').limit(1);
   S.sinObraPresu = !!obp.error;
+  /* El precio de la hora pactado con un cliente: servidor/tarifa-cliente.sql.
+     Sin esa columna, el precio de la hora de una visita sale de la tarifa de su
+     tipo de cliente igual, pero no se le puede poner uno propio a un cliente
+     concreto, y la ficha no enseña el campo. (29-11-2026) */
+  const tcl = await sb.from('clientes').select('precio_hora').limit(1);
+  S.sinTarifaCliente = !!tcl.error;
   /* ---- Los dos informes mensuales: servidor/informes-mensuales.sql ----
      Se pregunta con informes_disponibles(), que no hace nada más que existir.
      La primera versión de esto preguntaba llamando a informe_margen con un mes
@@ -2287,7 +2293,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.11.29-2';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.11.30-1';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -3478,6 +3484,25 @@ function lineaValoracionAsis(a){
       '<button class="btn sm plana" data-act="revalorar" data-id="'+a.id+'">Calcular lo que vale</button></p>';
   /* El desglose que pidió David, en una línea: por partes y con el total. Sin
      coste ni margen, que eso es de Gestión y no de una lista. */
+  /* ---- Por qué vale cero, en la propia tarjeta (29-11-2026) ----
+     David se encontró una visita a 0 € con una hora trabajada y no había
+     manera de saber por qué sin abrir nada, porque en ningún sitio se decía.
+     Aquí va el motivo en una línea; el detalle y el arreglo están en la
+     valoración. */
+  if (!(+v.imp_total > 0)){
+    const porque = a.sin_cargo
+        ? 'No se cobra' + (a.sin_cargo_motivo ? ': ' + a.sin_cargo_motivo : '')
+      : TIPOS_SIN_VALOR.includes(a.tipo) ? tipoAsis(a) + ': no se factura'
+      : esGarantia(a) ? 'Garantía: la paga la casa'
+      : esRemateSinCargo(a) ? 'Remate sin repercutir al cliente'
+      : (a.falso || a.tipo === 'falso') ? 'Viaje en balde: solo el desplazamiento'
+      : !(+a.horas > 0) ? 'Cerrada sin horas apuntadas'
+      : (!S.sinObraPresu && v.obra_presupuesto && !v.obra_factura)
+        ? 'Se cobra entera en la última visita de su obra'
+      : '';
+    if (porque)
+      h += '<p class="mini" style="margin:0"><span class="chip gris sin">'+esc(porque)+'</span></p>';
+  }
   h += '<p class="mini" style="margin:0">'+
     'Mano de obra <b>'+eur(v.imp_mano_obra)+'</b> · '+
     'Desplazamiento <b>'+eur(v.imp_desplazamiento)+'</b> · '+
@@ -5159,6 +5184,8 @@ const QUE_HACE_FALTA = [
     pierdes:'El margen del mes y los partes eliminados no se le mandan al administrador, ni el día 1 ni a mano.' },
   { marca:'sinRevisar', fichero:'revisar-y-cobrar.sql', que:'Revisar, no facturar y cobrar a medias',
     pierdes:'Realizados no se parte en por revisar, cerrados y partes eliminados, y una factura solo puede estar cobrada o no, nunca a medias.' },
+  { marca:'sinTarifaCliente', fichero:'tarifa-cliente.sql', que:'La hora se cobra según el cliente',
+    pierdes:'Todas las visitas cobran el precio de hora de referencia, aunque el cliente sea industria o tenga precio pactado: las tarifas por tipo de cliente solo llegan a los presupuestos.' },
   { marca:'sinObraPresu', fichero:'obra-presupuestada.sql', que:'La obra vendida se factura una vez',
     pierdes:'Una obra de presupuesto se factura visita a visita y no de una vez: el técnico no puede decir qué material venía en la oferta ni apuntar horas de más, y nadie avisa cuando la obra queda terminada.' },
   { marca:'sinPrecioMano', fichero:'precio-a-mano.sql', que:'El precio puesto a mano',
@@ -6933,6 +6960,36 @@ function precioHoraDe(k){
   const v = t['precio_hora_' + k];
   return Number(v != null && v !== '' ? v : (t.precio_hora || 0));
 }
+/* ---- El precio de la hora de un cliente, entero (29-11-2026) ----
+   De lo más concreto a lo más general, que es el mismo orden que usa
+   valorar_aviso en el servidor desde hoy:
+
+     1. el precio pactado con ESE cliente, si lo tiene en su ficha;
+     2. la tarifa de su tipo de cliente;
+     3. y si esa no tiene precio cargado, el de referencia.
+
+   Las dos cosas tienen que decir lo mismo. Hasta el 29-11-2026 no lo decían:
+   la pantalla proponía la tarifa del tipo en los presupuestos y el servidor
+   cobraba el de referencia en los partes, así que al mismo cliente se le
+   cobraban dos precios según por dónde entrara el trabajo. */
+function precioHoraCliente(clienteId){
+  const c = clienteId ? clienteDe(clienteId) : null;
+  const propio = c && !S.sinTarifaCliente ? Number(c.precio_hora) : NaN;
+  if (propio > 0) return propio;
+  return precioHoraDe(tarifaMODe(clienteId));
+}
+/* De dónde sale ese precio, en palabras. Para decirlo en pantalla en vez de
+   que alguien tenga que adivinarlo, que es justo lo que pasó. */
+function deDondeSalePrecioHora(clienteId){
+  const c = clienteId ? clienteDe(clienteId) : null;
+  const propio = c && !S.sinTarifaCliente ? Number(c.precio_hora) : NaN;
+  if (propio > 0) return 'precio pactado con este cliente';
+  const k = tarifaMODe(clienteId);
+  const t = S.tarifas || {};
+  if (t['precio_hora_' + k] == null || t['precio_hora_' + k] === '')
+    return 'precio de referencia: la tarifa de ' + nombreTarifaMO(k) + ' está sin rellenar';
+  return 'tarifa de ' + nombreTarifaMO(k) + (c && c.tipo ? ', por ser ' + c.tipo : '');
+}
 
 /* Cinco rutas desde el 02-11-2026 (eran tres). Las valora administración en
    Tarifas: la que no tenga importe puesto no se ofrece, porque elegirla haría
@@ -8027,8 +8084,12 @@ function dlgManoObra(){
       '<input id="mo-horas" type="number" step="any" min="0" value="'+(min > 0 ? min : 1)+'">'+
       (min > 0 ? '<span class="pista">El mínimo facturable son '+min+' h</span>' : '')+'</div>'+
     '<div class="campo"><label for="mo-precio">Precio por hora (€)</label>'+
-      '<input id="mo-precio" type="number" step="0.01" min="0" value="'+esc(precioHoraDe(sug))+'">'+
-      '<span class="pista">Sale de la tarifa; cámbialo si este trabajo es otra cosa</span></div>'+
+      /* Si el cliente tiene precio pactado, ese manda sobre la tarifa de su
+         tipo, igual que en los partes desde el 29-11-2026. */
+      '<input id="mo-precio" type="number" step="0.01" min="0" value="'+
+        esc(precioHoraCliente(d.cliente_id))+'">'+
+      '<span class="pista">'+esc(deDondeSalePrecioHora(d.cliente_id))+
+      '. Cámbialo si este trabajo es otra cosa</span></div>'+
     '<div class="campo"><label for="mo-dto">Descuento (%)</label>'+
       '<input id="mo-dto" type="number" step="any" min="0" max="100" value="0"></div>'+
     '<div class="campo full"><label for="mo-desc">Cómo sale en el presupuesto</label>'+
@@ -27174,6 +27235,22 @@ function dlgCliente(id, alGuardarExtra, pre){
     '<datalist id="formas-pago">'+lista('formas_pago', FORMAS_PAGO).map(x =>
       '<option value="'+esc(x)+'">').join('')+'</datalist>'+
     '<span class="pista">Cómo paga habitualmente. No obliga a nada: es para saberlo al cobrar</span></div>')+
+    /* ---- El precio de la hora pactado con este cliente (29-11-2026) ----
+       David: «No sé dónde puedo modificar el precio de hora por tipo de
+       cliente.» El reparto por tipo está en Equipo; esto es el escalón de
+       encima, para el cliente con precio pactado.
+
+       Vacío es lo normal y quiere decir «el de su tipo». Solo lo ve la
+       gestión: un técnico no tiene por qué saber lo que se le cobra la hora a
+       cada cliente, y menos poder cambiarlo. */
+    (S.sinTarifaCliente || !esGestion() ? '' :
+    '<div class="campo"><label for="c-precioh">Precio de la hora pactado (€)</label>'+
+    '<input id="c-precioh" type="number" step="0.01" min="0" value="'+
+      esc(d.precio_hora != null ? d.precio_hora : '')+'" placeholder="'+
+      esc(String(precioHoraDe(tarifaMODe(d.id)) || ''))+'">'+
+    '<span class="pista">Vacío: se le cobra la tarifa de su tipo, '+
+      esc(nombreTarifaMO(tarifaMODe(d.id)))+' a '+eur(precioHoraDe(tarifaMODe(d.id)))+
+      ' la hora. Lo que pongas aquí manda sobre esa, en los partes y en los presupuestos</span></div>')+
     /* ---- La ruta habitual (03-11-2026) ----
        Puesta aquí una vez, el técnico no la elige nunca más en este cliente.
        Solo la ve la oficina, porque la ruta es lo que se cobra de
@@ -27237,6 +27314,10 @@ function dlgCliente(id, alGuardarExtra, pre){
        oficina por el hecho de guardar un teléfono. */
     if (!S.sinRutas && !S.sinRutaCliente && document.getElementById('c-ruta'))
       o.ruta = val('c-ruta') || null;
+    /* El precio pactado, igual: solo si la base lo tiene y si el campo estaba
+       en pantalla, que es solo para la gestión. (29-11-2026) */
+    if (!S.sinTarifaCliente && document.getElementById('c-precioh'))
+      o.precio_hora = val('c-precioh') === '' ? null : +val('c-precioh');
     if (!o.nombre) return setErr('El cliente necesita un nombre.');
     try {
       let nuevoId = id;
@@ -29699,6 +29780,62 @@ function dlgValoracion(avisoId){
               ? 'la clase de trabajo' : 'el tipo de la asistencia')+
             (a.sin_cargo ? ' o quítale la marca de «no se cobra»' : ''))+
         ' y vuelve a calcular.</div>';
+    /* ---- POR QUÉ ESTA VISITA VALE CERO (29-11-2026) ----
+       David, probando: «Hay dos cerradas del mismo cliente y una de ellas da 0
+       habiendo trabajado el técnico 1 hora… no veo dónde se dice el porqué.»
+
+       Tenía razón y era un agujero de los que no se pueden dejar: hasta hoy
+       esto solo se explicaba cuando el trabajo venía de un presupuesto. En una
+       avería normal salía un cero pelado, sin motivo, en la pantalla del
+       dinero. Y un cero sin explicación en la pantalla del dinero se acaba
+       facturando mal o no facturando.
+
+       Ahora se dice siempre, con la causa concreta y con lo que hay que hacer
+       si está mal. Las causas son las mismas que aplica el servidor en
+       valorar_aviso: ni una más ni una menos. */
+    (() => {
+      if (!v || +v.imp_total > 0) return;
+      if (!S.sinObraPresu && v.obra_presupuesto && !v.obra_factura) return; // ya se explica abajo
+      let causa = '', arreglo = '';
+      if (a.sin_cargo){
+        causa = 'El parte está marcado como <b>«Esta visita no se cobra»</b>'+
+          (a.sin_cargo_motivo ? ': <b>'+esc(a.sin_cargo_motivo)+'</b>' : '')+'.';
+        arreglo = 'Si hay que cobrarla, entra en <b>Corregir el parte</b>, quítale esa marca y '+
+          'vuelve a calcular.';
+      } else if (TIPOS_SIN_VALOR.includes(a.tipo)){
+        causa = 'Es una visita de tipo <b>'+esc(tipoAsis(a))+'</b>, y ese tipo no se factura: lo '+
+          'que se cobra es lo que salga del presupuesto, no la visita de ir a verlo.';
+        arreglo = 'Si este trabajo había que cobrarlo, cámbiale el tipo a la asistencia y vuelve a '+
+          'calcular.';
+      } else if (esGarantia(a)){
+        causa = 'Está como <b>garantía</b>, y la garantía la paga la casa.';
+        arreglo = 'Si no era garantía, cambia la clase de trabajo en el parte y vuelve a calcular.';
+      } else if (esRemateSinCargo(a)){
+        causa = 'Es una <b>puesta en servicio</b> sin marcar que se le cobra al cliente. El segundo '+
+          'viaje a terminar una obra no se factura salvo que la obra se parara por causa del cliente.';
+        arreglo = 'Si este viaje se le repercute, marca en el parte <b>«Este viaje se le cobra al '+
+          'cliente»</b> y vuelve a calcular.';
+      } else if (a.falso || a.tipo === 'falso'){
+        causa = 'Es un <b>viaje en balde</b>: se cobra el desplazamiento y nada más, porque no hubo '+
+          'trabajo que facturar.';
+        arreglo = (+v.imp_desplazamiento > 0 ? ''
+          : 'Y el desplazamiento también sale a cero, así que la ruta de esta visita no tiene '+
+            'importe puesto en Tarifas. Ponle el importe y vuelve a calcular.');
+      } else if (!(+a.horas > 0)){
+        causa = 'El parte se cerró <b>sin horas apuntadas</b>, y la mano de obra sale de las horas.';
+        arreglo = 'Si se trabajó, entra en Corregir el parte, pon las horas y vuelve a calcular.';
+      } else {
+        causa = 'No es ninguna de las razones de siempre (no se cobra, garantía, remate, viaje en '+
+          'balde o sin horas), así que algo no cuadra.';
+        arreglo = 'Dale a <b>Volver a calcular</b>. Si sigue a cero, avisa: esto hay que mirarlo.';
+      }
+      h += '<div class="grupo"><h3>Por qué esta visita vale cero</h3>'+
+        '<p style="margin:0">'+causa+'</p>'+
+        (arreglo ? '<p class="mini" style="margin:8px 0 0">'+arreglo+'</p>' : '')+
+        '<p class="mini" style="margin:8px 0 0">El <b>coste sí cuenta</b>: las horas del técnico y '+
+        'el material se pagaron igual, así que esta visita sale con margen negativo. Es la verdad, '+
+        'y de ahí sale lo que cuestan al año las visitas que no se cobran.</p></div>';
+    })();
     /* ---- La obra entera, cuando esta visita es parte de una (28-11-2026) ----
        Una obra vendida se factura una vez, en su última visita. Quien abre esta
        pantalla tiene que entender en un vistazo por qué ve 1.090 € en una
@@ -29767,7 +29904,13 @@ function dlgValoracion(avisoId){
     }
   }
   h += '<div class="grupo"><h3>'+(presuDelAviso(a) ? 'Lo que sale del cálculo' : 'Lo que se factura')+'</h3><dl class="datos">'+
-    fila('Mano de obra', eur(v.imp_mano_obra) + (a.horas != null ? ' <span class="mini">('+a.horas+' h × '+(a.num_tecnicos||1)+')</span>' : '')) +
+    /* De dónde sale el precio de la hora, dicho aquí (29-11-2026). David lo
+       buscó y no lo encontró, con razón: el número salía y no había manera de
+       saber si era el de referencia, el de su tipo de cliente o uno pactado. */
+    fila('Mano de obra', eur(v.imp_mano_obra) +
+      (a.horas != null ? ' <span class="mini">('+a.horas+' h × '+(a.num_tecnicos||1)+
+        ' × '+eur(precioHoraCliente(a.cliente_id))+'/h · '+
+        esc(deDondeSalePrecioHora(a.cliente_id))+')</span>' : '')) +
     /* De dónde sale ese importe: la ruta, o los kilómetros si va fuera de
        ruta. Sin esto, el número no se puede comprobar. (02-11-2026) */
     fila('Desplazamiento', eur(v.imp_desplazamiento) +
