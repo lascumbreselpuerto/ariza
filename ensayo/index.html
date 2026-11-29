@@ -401,6 +401,12 @@ html{scroll-padding-top:104px}
 .mat-fila.con-art .mat-uni{grid-area:uni}
 .mat-fila.con-art button{grid-area:quitar}
 .mat-fila input,.mat-fila select{width:100%}
+/* La casilla de «iba en el presupuesto» ocupa su propia línea debajo, para que
+   no estreche los campos en el móvil. Solo aparece en obras vendidas. */
+.mat-fila.con-oferta{grid-template-areas:"desc cant uni quitar" "ofe ofe ofe ofe"}
+.mat-fila.con-art.con-oferta{grid-template-areas:"art art art art" "desc cant uni quitar" "ofe ofe ofe ofe"}
+.mat-fila .mat-oferta-l{grid-area:ofe;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--tenue);margin:2px 0 4px}
+.mat-fila .mat-oferta{width:auto;flex:0 0 auto}
 @media (max-width:520px){ .mat-fila{grid-template-columns:1fr 64px 52px 32px} }
 .foto-rota{display:grid;place-items:center;width:100%;height:100%;font-size:12px;color:var(--muted);text-align:center;padding:8px;text-decoration:none}
 .linea{border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
@@ -2045,6 +2051,14 @@ async function cargar(){
   const rev = await sb.from('valoraciones')
     .select('revisado_en, no_facturar, cobrado_importe').limit(1);
   S.sinRevisar = !!rev.error;
+  /* La obra presupuestada: servidor/obra-presupuestada.sql. Sin esas columnas,
+     una obra vendida se sigue facturando visita a visita, como antes del
+     28-11-2026: el técnico no puede marcar qué material venía en la oferta ni
+     apuntar horas de más, y Gestión no agrupa la obra en una línea. Lo que ya
+     estuviera cerrado no cambia de importe por esto. */
+  const obp = await sb.from('valoraciones')
+    .select('obra_presupuesto, obra_factura').limit(1);
+  S.sinObraPresu = !!obp.error;
   /* ---- Los dos informes mensuales: servidor/informes-mensuales.sql ----
      Se pregunta con informes_disponibles(), que no hace nada más que existir.
      La primera versión de esto preguntaba llamando a informe_margen con un mes
@@ -2285,7 +2299,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.11.27-7';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.11.28-1';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -5157,6 +5171,8 @@ const QUE_HACE_FALTA = [
     pierdes:'El margen del mes y los partes eliminados no se le mandan al administrador, ni el día 1 ni a mano.' },
   { marca:'sinRevisar', fichero:'revisar-y-cobrar.sql', que:'Revisar, no facturar y cobrar a medias',
     pierdes:'Realizados no se parte en por revisar, cerrados y partes eliminados, y una factura solo puede estar cobrada o no, nunca a medias.' },
+  { marca:'sinObraPresu', fichero:'obra-presupuestada.sql', que:'La obra vendida se factura una vez',
+    pierdes:'Una obra de presupuesto se factura visita a visita y no de una vez: el técnico no puede decir qué material venía en la oferta ni apuntar horas de más, y nadie avisa cuando la obra queda terminada.' },
   { marca:'sinPrecioMano', fichero:'precio-a-mano.sql', que:'El precio puesto a mano',
     pierdes:'El importe es siempre el que sale del cálculo: no se puede poner el precio acordado con el cliente sin tocar las horas.' },
   { marca:'sinCorregir', fichero:'corregir-parte.sql', que:'Corregir un parte ya cerrado',
@@ -5266,12 +5282,34 @@ function vistaGestion(){
      sin factura, que además de desorden es un problema de IVA. Ahora salen, con
      su etiqueta diciendo lo que ya se cobró, para que la oficina no lo vuelva a
      cobrar pero sí lo facture. */
+  /* ---- Una obra vendida es UNA línea, no cuatro (28-11-2026) ----
+     David: «Una sola lista de pendiente de facturar, con marca de origen.»
+
+     Una obra de presupuesto se cobra una vez. Cuando termina, el servidor
+     vuelca lo pactado más las demasías en su última visita y pone las demás a
+     cero. Esas que van a cero no pueden salir aquí como líneas sueltas: quien
+     factura vería cuatro visitas de la misma obra, tres de ellas a 0 €, y la
+     pregunta «¿y esto qué es?» se la haría cada mes.
+
+     Así que se quitan de la lista y se cuentan en la línea de la obra, que es
+     la que lleva el importe. No se pierden: están dentro de la obra, y la
+     propia línea dice cuántas visitas la componen. */
+  const deObraSinFactura = a => {
+    if (S.sinObraPresu) return false;
+    const v = con(a);
+    return !!v && !!v.obra_presupuesto && !v.obra_factura;
+  };
   const pendientes = cerradas.filter(a => {
     const v = con(a);
-    return v && !v.facturado && !a.sin_cargo;
+    return v && !v.facturado && !a.sin_cargo && !deObraSinFactura(a);
   }).sort((x, y) => x.cerrado < y.cerrado ? -1 : 1);
   const cobradasEnObra = pendientes.filter(a => a.cobrado);
-  const aCero = pendientes.filter(a => !(+con(a).imp_total > 0));
+  /* Una visita a cero que es de una obra todavía SIN terminar no es un error:
+     es que la obra sigue abierta y el importe no se ha volcado aún. Avisar de
+     ella como si le faltaran las horas mandaría a la oficina a corregir algo
+     que está bien. */
+  const aCero = pendientes.filter(a => !(+con(a).imp_total > 0) &&
+    !(!S.sinObraPresu && presuDeObra(a)));
   const totalPendiente = pendientes.reduce((t, a) => t + (+con(a).imp_total), 0);
   const sinValorar = cerradas.filter(a => !con(a));
 
@@ -5404,6 +5442,17 @@ function vistaGestion(){
               ? ' <span class="chip ok sin">Cobrada en obra'+
                 (a.cobro_importe != null ? ' · '+eur(a.cobro_importe) : '')+'</span>'
               : '')+
+            /* ---- De dónde viene esta línea (28-11-2026) ----
+               O es una visita suelta, o es una obra vendida con su presupuesto
+               detrás. Saberlo de un vistazo es lo que evita facturar dos veces
+               la misma obra: una por el presupuesto y otra por sus visitas. */
+            (() => {
+              const pre = presuDeObra(a);
+              if (!pre) return '';
+              const n = avisosDeObra(pre.id).length;
+              return ' <span class="chip sin">Obra · '+esc(pre.referencia || 'presupuesto')+
+                (n > 1 ? ' · '+n+' visitas' : '')+'</span>';
+            })()+
           '</span>'+
           '<span class="sub">'+esc(tipoAsis(a))+' · cerrada '+esc(fechaCorta(a.cerrado))+
             (dias_ > 30 ? ' · <b style="color:var(--mal)">hace '+dias_+' días</b>' : ' · hace '+dias_+' días')+'</span>'+
@@ -5413,6 +5462,11 @@ function vistaGestion(){
              pactado, se ve aquí mismo: es la diferencia que se estaba dejando
              de facturar sin que nada la señalara. */
           (() => {
+            /* Si la obra ya se volcó, este importe ES lo pactado más lo de más,
+               y compararlo con lo pactado a secas pintaría en rojo una
+               diferencia que es justo lo que se quiere cobrar. (28-11-2026) */
+            if (!S.sinObraPresu && v.obra_factura)
+              return '<span class="sub">toda la obra · margen '+eur(v.margen)+'</span>';
             const pac = pactadoDe(a);
             if (pac == null) return '<span class="sub">margen '+eur(v.margen)+'</span>';
             const dif = Math.round((pac - (+v.imp_total || 0)) * 100) / 100;
@@ -6143,6 +6197,24 @@ const esBaja = m => MOTIVOS_BAJA.includes(String(m || '')) || String(m || '') ==
    no es gastado, y confundir las dos cosas es lo que descuadra un almacén.
    ================================================================ */
 const previstosDe = avisoId => (S.previstos || []).filter(p => p.aviso_id === avisoId);
+/* ---- ¿Este material venía en la oferta? (28-11-2026) ----
+   Al aceptar un presupuesto, sus líneas de material se apuntan como material
+   previsto de la visita, con la nota «Del presupuesto …». Así que lo previsto
+   es, literalmente, lo ofertado: si el técnico apunta ese mismo material, se
+   marca solo como de la oferta y no se vuelve a cobrar.
+
+   Se compara por artículo del almacén y, si se escribió a mano, por la
+   descripción sin mayúsculas ni espacios de sobra. Es una propuesta, no una
+   ley: la casilla se puede quitar. */
+function esMaterialPrevisto(m){
+  if (!m || !CIERRE_AVISO) return false;
+  const limpia = s => String(s == null ? '' : s).trim().toLowerCase();
+  const xs = previstosDe(CIERRE_AVISO);
+  if (!xs.length) return false;
+  if (m.articulo_id && xs.some(p => p.articulo_id === m.articulo_id)) return true;
+  const d = limpia(m.descripcion);
+  return !!d && xs.some(p => limpia(p.descripcion) === d);
+}
 
 function dlgPrevistos(avisoId){
   const av = (S.avisos || []).find(x => x.id === avisoId);
@@ -6708,6 +6780,28 @@ const presuDelAviso = a => {
   if (a.presupuesto_id) return xs.find(p => p.id === a.presupuesto_id) || null;
   return xs.find(p => p.convertido_aviso === a.id) || null;
 };
+/* ---- La obra entera, no solo la visita que la vendió (28-11-2026) ----
+   Una obra vendida es la visita que nació del presupuesto MÁS los remates que
+   cuelgan de ella. El remate no lleva presupuesto_id: lleva instalacion_id, que
+   apunta a la visita de la que viene. Así que para saber de qué obra es una
+   visita hay que subir un escalón cuando hace falta.
+
+   Es la misma regla que obra_avisos() en el servidor. Si las dos dijeran cosas
+   distintas, la pantalla contaría una obra y la factura otra. */
+const presuDeObra = a => {
+  if (!a) return null;
+  const propio = presuDelAviso(a);
+  if (propio) return propio;
+  if (!a.instalacion_id) return null;
+  const padre = (S.avisos || []).find(x => x.id === a.instalacion_id);
+  return padre ? presuDelAviso(padre) : null;
+};
+/* Las visitas de una obra: la que la vendió y sus remates, sin las anuladas. */
+const avisosDeObra = presuId => !presuId ? [] : (S.avisos || []).filter(a => {
+  if (a.anulada) return false;
+  const p = presuDeObra(a);
+  return !!p && p.id === presuId;
+});
 /* Lo pactado, SIN IVA, que es como está el importe de la valoración. Comparar
    un total con IVA contra uno sin IVA es inventarse un 21 % de diferencia. */
 const pactadoDe = a => {
@@ -29077,10 +29171,32 @@ function dlgFacturar(avisoId){
         o.cobro_forma = cob ? (val('fa-cob-forma') || null) : null;
         o.cobro_ref   = cob ? (val('fa-cob-ref') || null) : null;
       }
+      /* ---- Una obra se factura entera (28-11-2026) ----
+         Si esta visita es la que lleva el importe de una obra vendida, la
+         factura cubre TODAS sus visitas: las que van a cero también. Marcar
+         solo esta las dejaría para siempre como no facturadas, contando en los
+         informes del mes como trabajo cerrado y sin factura, que es mentira.
+
+         El número de factura y las fechas se copian igual en todas: es la misma
+         factura. Lo cobrado se apunta solo en la que lleva el importe, porque
+         el dinero entró una vez. */
+      const vEsta = valoracionDe(avisoId) || {};
+      const hermanas = (!S.sinObraPresu && vEsta.obra_factura && vEsta.obra_presupuesto)
+        ? avisosDeObra(vEsta.obra_presupuesto).map(x => x.id).filter(id => id !== avisoId)
+        : [];
       const { error } = await sb.from('valoraciones').update(o).eq('aviso_id', avisoId);
       if (error) throw error;
+      if (hermanas.length){
+        const soloFactura = { facturado: o.facturado, factura_ref: o.factura_ref,
+                              facturado_el: o.facturado_el };
+        if (!S.sinFactura) soloFactura.vence_el = o.vence_el;
+        const r2 = await sb.from('valoraciones').update(soloFactura).in('aviso_id', hermanas);
+        if (r2.error) throw r2.error;
+      }
       cerrarDlg(); await cargar(); pintar();
-      toast('Factura apuntada'+(o.cobrado_el ? ' y cobrada.' : '. Pendiente de cobro.'));
+      toast('Factura apuntada'+
+        (hermanas.length ? ' en las '+(hermanas.length+1)+' visitas de la obra' : '')+
+        (o.cobrado_el ? ' y cobrada.' : '. Pendiente de cobro.'));
     } catch(e){ setErr(e.message); }
   });
 }
@@ -29557,9 +29673,51 @@ function dlgValoracion(avisoId){
               ? 'la clase de trabajo' : 'el tipo de la asistencia')+
             (a.sin_cargo ? ' o quítale la marca de «no se cobra»' : ''))+
         ' y vuelve a calcular.</div>';
+    /* ---- La obra entera, cuando esta visita es parte de una (28-11-2026) ----
+       Una obra vendida se factura una vez, en su última visita. Quien abre esta
+       pantalla tiene que entender en un vistazo por qué ve 1.090 € en una
+       visita de dos horas, o por qué ve 0 € en una visita en la que se trabajó
+       un día entero. Los números NO se recalculan aquí: se enseña lo que dejó
+       escrito el servidor al volcar la obra, para que la pantalla y la factura
+       no puedan decir cosas distintas. */
+    (() => {
+      if (S.sinObraPresu) return;
+      const obra = presuDeObra(a);
+      if (!obra) return;
+      const visitas = avisosDeObra(obra.id);
+      const abiertas = visitas.filter(x => !x.cerrado);
+      const laQuePaga = visitas.find(x => { const vv = valoracionDe(x.id); return vv && vv.obra_factura; });
+      h += '<div class="grupo"><h3>Esta visita es de una obra</h3><dl class="datos">'+
+        fila('Obra', esc([obra.referencia, obra.titulo].filter(Boolean).join(' · ')))+
+        fila('Visitas', visitas.length + (abiertas.length
+          ? ' · <b style="color:var(--aviso)">'+abiertas.length+' todavía abierta'+
+            (abiertas.length === 1 ? '' : 's')+'</b>' : ' · todas cerradas'))+
+        '</dl>'+
+        (abiertas.length
+          ? '<div class="sin-ficha" style="margin-top:10px">La obra <b>no ha terminado</b>: le '+
+            'queda'+(abiertas.length === 1 ? '' : 'n')+' '+abiertas.length+' visita'+
+            (abiertas.length === 1 ? '' : 's')+' por cerrar. El importe de la obra se volcará en la '+
+            'última cuando se cierre, y hasta entonces estas visitas valen lo que diga su cálculo.</div>'
+          : (v.obra_factura
+              ? '<p class="mini" style="margin:8px 0 0">Esta es la visita que lleva <b>la factura de '+
+                'toda la obra</b>: lo pactado más lo que se hizo de más. Las demás van a cero.'+
+                (v.manual_nota ? ' <b>'+esc(v.manual_nota)+'</b>' : '')+'</p>'
+              : (v.obra_presupuesto
+                  ? '<p class="mini" style="margin:8px 0 0">Esta visita va a <b>cero</b> a propósito: '+
+                    'la obra se factura una sola vez, en '+
+                    (laQuePaga ? 'la visita cerrada el '+esc(fechaCorta(laQuePaga.cerrado)) : 'su última visita')+
+                    '. Su coste sí cuenta entero, para que el margen de la obra sea verdad.</p>'
+                  : '<p class="mini" style="margin:8px 0 0">La obra está terminada pero todavía no se '+
+                    'ha volcado. Dale a «Volver a calcular» en cualquiera de sus visitas.</p>')))+
+        '</div>';
+    })();
     if (pre && pac != null){
       const dif = Math.round((pac - (+v.imp_total || 0)) * 100) / 100;
-      const hayDif = Math.abs(dif) >= 1;
+      /* Si la obra ya está volcada, esa diferencia son las demasías y está
+         explicada arriba: repetirla aquí en rojo mandaría a la oficina a
+         corregir algo que está bien. (28-11-2026) */
+      const hayDif = Math.abs(dif) >= 1 &&
+        !(!S.sinObraPresu && (v.obra_factura || v.obra_presupuesto));
       h += '<div class="grupo"><h3>Lo que se pactó</h3><dl class="datos">'+
         fila('Presupuesto', esc([pre.referencia, pre.titulo].filter(Boolean).join(' · ')))+
         fila('Aceptado sin IVA', eur(pac), true)+
@@ -29768,12 +29926,33 @@ function filaMaterial(m){
         '<optgroup label="Resto del almacén">'+resto.map(opcion).join('')+'</optgroup>'
       : cat.map(opcion).join(''))+
     '</select>';
-  return '<div class="mat-fila'+(S.sinAlmacen ? '' : ' con-art')+'">'+
+  /* ---- ¿Venía en el presupuesto? (28-11-2026) ----
+     Solo sale en las visitas de una obra vendida, y solo si la base tiene la
+     columna. En una visita suelta no pinta nada y no se enseña: una casilla
+     más en un parte que no la necesita es una casilla que alguien marca sin
+     leer.
+
+     Marcada quiere decir que ese material ya está dentro del precio pactado,
+     así que NO se vuelve a cobrar. Sin marcar, en una obra, es demasía: se
+     suma aparte y la oficina decide si se cobra o se come. */
+  const enObra = !S.sinObraPresu && !!CIERRE_OBRA;
+  /* Una línea que ya está guardada dice ella misma si venía en la oferta. Una
+     línea NUEVA se marca sola si ese material está en lo que la oficina apuntó
+     al convertir el presupuesto: eso es, literalmente, lo ofertado. El técnico
+     la puede quitar, porque a veces se pone otra cosa parecida. */
+  const marcada = m.id != null ? !!m.de_oferta
+    : (m.de_oferta != null ? !!m.de_oferta : esMaterialPrevisto(m));
+  const casilla = !enObra ? '' :
+    '<label class="mat-oferta-l" title="Marcado: ya va en el precio del presupuesto y no se vuelve a cobrar">'+
+    '<input type="checkbox" class="mat-oferta"'+(marcada ? ' checked' : '')+'> '+
+    '<span>Iba en el presupuesto</span></label>';
+  return '<div class="mat-fila'+(S.sinAlmacen ? '' : ' con-art')+(enObra ? ' con-oferta' : '')+'">'+
     sel+
     '<input type="text" class="mat-desc" list="sugeridos" maxlength="120" placeholder="Material" value="'+esc(m.descripcion||'')+'">'+
     '<input type="number" class="mat-cant" step="0.01" min="0" value="'+esc(m.cantidad!=null?m.cantidad:1)+'">'+
     '<select class="mat-uni">'+['ud','m','kg','l','h'].map(u=>'<option'+(m.unidad===u?' selected':'')+'>'+u+'</option>').join('')+'</select>'+
-    '<button type="button" class="btn sm plana" data-act="mat-quitar">✕</button></div>';
+    '<button type="button" class="btn sm plana" data-act="mat-quitar">✕</button>'+
+    casilla+'</div>';
 }
 
 /* Anular: cerrar una visita que no se va a hacer, sin rellenar el parte.
@@ -30540,6 +30719,9 @@ function dlgMaterialJornada(jornadaId, avisoId){
 }
 
 let CIERRE_AVISO = null;
+/* El presupuesto de la obra a la que pertenece el parte abierto, o null si la
+   visita no es de una obra vendida. (28-11-2026) */
+let CIERRE_OBRA = null;
 /* Coge el parte para quien lo abre, y avisa si lo llevaba otro.
    Solo lo coge quien está asignado: si lo abre oficina para mirarlo, no le
    quita el parte al técnico que lo tiene a medias. */
@@ -30576,6 +30758,11 @@ function dlgCierre(avisoId, corrigiendo){
      petición de material quede colgada de la visita en la que se gastó, aunque
      se pida sin haber pasado por el botón de leer la etiqueta. */
   CIERRE_AVISO = a.id;
+  /* Si esta visita es de una obra vendida con presupuesto, el parte pregunta
+     dos cosas más: qué material venía en la oferta y cuántas horas fueron de
+     más. Se guarda aquí para que filaMaterial lo sepa sin tener que recibir el
+     aviso entero por cinco sitios distintos. (28-11-2026) */
+  CIERRE_OBRA = presuDeObra(a);
   /* ---- Quién lleva el parte (22-11-2026) ----
      A una instalación van dos técnicos y los dos pueden rellenarlo. Abrir el
      parte es cogerlo: el que lo abre pasa a llevarlo, y al siguiente que lo
@@ -31001,7 +31188,22 @@ function dlgCierre(avisoId, corrigiendo){
         (r ? ' data-auto="0"' : '')+'>'+
         '<span class="pista">'+pista+'</span></div>'+
         '<div class="campo"><label for="z-ntec">Técnicos</label>'+
-        '<input id="z-ntec" type="number" min="1" max="6" value="'+esc(tv)+'"></div>';
+        '<input id="z-ntec" type="number" min="1" max="6" value="'+esc(tv)+'"></div>'+
+        /* ---- Las horas de más, en una obra vendida (28-11-2026) ----
+           David: «Demasías: lo que se hizo de más, fuera de lo presupuestado,
+           que salga aparte para que la oficina decida si se cobra.»
+
+           No se restan de las horas de arriba: las horas son las que son y su
+           coste cuenta entero. Esto solo dice cuántas de ellas se pueden
+           reclamar aparte del precio pactado. Sale únicamente en las visitas de
+           una obra vendida: en una visita suelta no significa nada, porque ahí
+           ya se cobran todas las horas. */
+        (S.sinObraPresu || !CIERRE_OBRA ? '' :
+          '<div class="campo"><label for="z-demasia">De esas horas, fuera del presupuesto</label>'+
+          '<input id="z-demasia" type="number" step="0.5" min="0" value="'+
+            esc(a.horas_demasia != null ? a.horas_demasia : '')+'">'+
+          '<span class="pista">Déjalo en blanco si todo lo hecho estaba presupuestado. '+
+          'Lo que pongas aquí se cobra aparte, y lo decide la oficina</span></div>');
     })()+
     (() => {
       const r = resumenHorasObra(a.id);
@@ -32263,6 +32465,11 @@ function materialesDelForm(){
       unidad: (f.querySelector('.mat-uni')||{}).value || 'ud',
     };
     if (!S.sinAlmacen) o.articulo_id = art || null;
+    /* Si la visita es de una obra vendida, con la casilla marcada esa línea ya
+       está dentro del precio pactado. Fuera de una obra no se manda: en la base
+       nace en false y ahí se queda. (28-11-2026) */
+    if (!S.sinObraPresu && CIERRE_OBRA)
+      o.de_oferta = !!(f.querySelector('.mat-oferta') || {}).checked;
     /* Si se eligió del almacén y nadie escribió nada, la descripción es la suya:
        el parte del cliente no puede salir con una línea en blanco. */
     if (!o.descripcion && art){
@@ -32411,6 +32618,12 @@ async function guardarCierre(a, cerrando, corrigiendo){
     hora_fin: finReal,
     horas: val('z-horas') ? +val('z-horas') : null,
     num_tecnicos: val('z-ntec') ? +val('z-ntec') : 1,
+    /* Las horas de más de una obra vendida. Solo se manda si la base tiene la
+       columna y si el campo está en pantalla, que es solo en esas obras: en una
+       visita suelta mandar un cero sería escribir un dato que no significa
+       nada. (28-11-2026) */
+    ...(S.sinObraPresu || !document.getElementById('z-demasia') ? {}
+        : { horas_demasia: val('z-demasia') ? +val('z-demasia') : null }),
     desplazamiento: val('z-km') ? +val('z-km') : null,
     estado_final: val('z-estado') || null,
     /* La ruta se guarda aparte, abajo, solo si la base la tiene */
