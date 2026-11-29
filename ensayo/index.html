@@ -2299,7 +2299,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.11.29-1';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.11.29-2';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -5867,6 +5867,19 @@ function vistaGestion(){
     const conMat = visitasConMatSinPrecio();
     if (conMat.length){
       const nLineas = conMat.reduce((n, x) => n + x.mats.length, 0);
+      /* ---- Los partes que no se facturan también salen aquí (29-11-2026) ----
+         David preguntó qué pintan en esta lista, y la respuesta es que pintan,
+         pero por otro motivo: de esa visita no va a salir ninguna factura, así
+         que decirle a la oficina que «no entra en la factura» no viene a cuento.
+
+         Lo que sí hace falta es el COSTE. El material de un parte que se
+         decidió no cobrar es lo que sale en el correo de «Partes eliminados»
+         del día 1 y en el coste perdido del mes. Si nadie le pone el coste,
+         ese material vale cero y el correo dice que la cortesía no costó nada.
+         Y costó la banda.
+
+         Así que se quedan, con su propio texto, y se cuentan aparte. */
+      const noFact = conMat.filter(x => x.v && x.v.no_facturar);
       h += '<div class="panel"><div class="panel-h"><h3>Material sin precio</h3>'+
         '<span class="mini">'+conMat.length+'</span></div>'+
         '<p class="mini" style="margin:0 0 10px">'+nLineas+' línea'+(nLineas===1?'':'s')+
@@ -5874,18 +5887,32 @@ function vistaGestion(){
         'técnico escribió a mano <b>vale cero</b>: el importe de la visita sale corto y el margen '+
         'sale más alto que el real, que es la peor combinación. Ponles precio y vuelve a '+
         'calcular.</p>'+
+        (noFact.length
+          ? '<div class="sin-ficha" style="margin-bottom:10px">'+noFact.length+' de est'+
+            (noFact.length === 1 ? 'a' : 'as')+' visita'+(noFact.length === 1 ? '' : 's')+
+            ' <b>no se factura'+(noFact.length === 1 ? '' : 'n')+'</b>, así que no es la factura lo '+
+            'que está en juego: es el <b>coste</b>. Ese material lo has puesto tú y no lo vas a '+
+            'cobrar, y si se queda sin coste, el correo de «Partes eliminados» del día 1 dirá que '+
+            'no te costó nada. Ponle lo que costó, aunque no se cobre.</div>'
+          : '')+
         '<div class="lista-simple">';
       conMat.slice(0, 30).forEach(x => {
         h += '<div class="item-plano">'+
           '<button class="item sp" data-act="mat-sin-precio" data-id="'+x.a.id+'">'+
-            '<span><span class="tit">'+esc(nombreCliente(x.a))+'</span>'+
+            '<span><span class="tit">'+esc(nombreCliente(x.a))+
+            /* Cuál de ellas no se factura, para no tener que ir mirando una a
+               una de cuál hablaba el aviso de arriba. (29-11-2026) */
+            (x.v && x.v.no_facturar
+              ? ' <span class="chip gris sin" title="'+esc(x.v.no_facturar_motivo || '')+
+                '">No se factura</span>' : '')+'</span>'+
             '<span class="sub">'+esc(x.mats.slice(0, 3).map(m => m.descripcion).join(' · '))+
             (x.mats.length > 3 ? ' y '+(x.mats.length-3)+' más' : '')+
             ' · cerrada '+esc(fechaCorta(x.a.cerrado))+'</span></span>'+
             '<span style="text-align:right"><span class="tit">'+x.mats.length+'</span>'+
-            '<span class="sub">sin precio</span></span>'+
+            '<span class="sub">sin '+(x.v && x.v.no_facturar ? 'coste' : 'precio')+'</span></span>'+
           '</button>'+
-          '<button class="btn sm" data-act="mat-sin-precio" data-id="'+x.a.id+'">Ponerle precio</button>'+
+          '<button class="btn sm" data-act="mat-sin-precio" data-id="'+x.a.id+'">'+
+            (x.v && x.v.no_facturar ? 'Ponerle el coste' : 'Ponerle precio')+'</button>'+
           '</div>';
       });
       h += '</div>'+
