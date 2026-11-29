@@ -49,7 +49,7 @@ tarifas2.sql catalogo.sql obra2.sql obra3.sql ficha2.sql ficha3.sql presupuestos
 parado.sql factura.sql rutas.sql ruta-cliente.sql telegram.sql subtipo.sql urgencia.sql \
 medidas.sql puesta-servicio.sql alta-puerta.sql comercial2.sql perifericos.sql ficha4.sql urgencia2.sql falso.sql fotos-aviso.sql barras.sql almacenes.sql nombre-equipo.sql sitio-material.sql conformidad-visita.sql mensajes.sql tecnicos.sql multipuerta.sql \
 alta-por-bloques.sql elementos-unificados.sql fotos-elemento.sql fotos-hueco.sql \
-cobro-en-obra.sql corregir-parte.sql precio-a-mano.sql revisar-y-cobrar.sql informes-mensuales.sql"
+cobro-en-obra.sql corregir-parte.sql precio-a-mano.sql revisar-y-cobrar.sql informes-mensuales.sql obra-presupuestada.sql"
 
 echo "── Levantando Postgres ─────────────────────────"
 su postgres -s /bin/bash -c "$PGBIN/pg_ctl -D $PGD stop -m immediate" >/dev/null 2>&1
@@ -321,6 +321,24 @@ if [ "$fallos" -eq 0 ] && [ -f "$AQUI/sql/informes-mensuales-pruebas.sql" ]; the
     fallos=$((fallos+1))
     echo " FALLA los informes mensuales:"
     grep -a -m3 -E "ERROR|EXCEPTION" /tmp/im-pruebas.log | sed 's/^/         /'
+  fi
+fi
+
+# La obra presupuestada, que se factura una vez y no por visita. Lo que se
+# vigila: que la obra sea la obra entera (la visita vendida y sus remates), que
+# el material de la oferta no se cobre dos veces, que no se vuelque con una
+# visita todavia abierta, que al cerrar la ultima se vuelque sola, que el coste
+# de las que van a cero siga contando, y que ni lo puesto a mano por la oficina
+# ni lo ya facturado se pisen.
+if [ "$fallos" -eq 0 ] && [ -f "$AQUI/sql/obra-presupuestada-pruebas.sql" ]; then
+  echo ""
+  echo "-- La obra presupuestada -----------------------"
+  if $PSQL -f "$AQUI/sql/obra-presupuestada-pruebas.sql" > /tmp/obra-pruebas.log 2>&1; then
+    grep -a "NOTICE" /tmp/obra-pruebas.log | sed 's/^psql:[^ ]* //; s/^NOTICE:  /  OK   /'
+  else
+    fallos=$((fallos+1))
+    echo " FALLA la obra presupuestada:"
+    grep -a -m3 -E "ERROR|EXCEPTION" /tmp/obra-pruebas.log | sed 's/^/         /'
   fi
 fi
 
