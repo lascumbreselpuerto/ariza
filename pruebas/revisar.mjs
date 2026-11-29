@@ -395,6 +395,46 @@ paso('cada uno pide el suyo, y con el mes elegido arriba',
   informes.pedidos[1].mes === '2026-11',
   JSON.stringify(informes.pedidos));
 
+/* ================================================================
+   7. Lo que no se factura NO está pendiente de facturar
+   ================================================================ */
+/* Fallo visto por David el 29-11-2026, probando: marcaba un parte como «no se
+   factura», pasaba a la sección de partes eliminados, y seguía saliendo en
+   «Pendiente de facturar» de Gestión, sumando en el total. Se quedó al añadir
+   no_facturar el 27-11: se hizo la sección nueva y no se tocó esa lista.
+
+   Esto no es cosmético: de esa lista sale el dinero que queda por cobrar, y
+   de ella se baja el fichero con el que se teclean las facturas. */
+bloque('7. Un parte eliminado no está pendiente de facturar');
+
+const pendiente = await T(async () => {
+  const g = window.__T;
+  g.S.tab = 'gestion';
+  g.pintar();
+  await new Promise(r => setTimeout(r, 1500));
+  const paneles = [...document.querySelectorAll('#vista .panel')]
+    .filter(p => !p.classList.contains('eq-indice'));
+  const pf = paneles.find(p => {
+    const t = p.querySelector('.panel-h h3');
+    return t && /Pendiente de facturar/.test(t.textContent);
+  });
+  if (!pf) return { sinPanel: true };
+  const html = pf.innerHTML;
+  return {
+    html,
+    cabecera: (pf.querySelector('.panel-h .mini') || {}).textContent || '',
+    tieneNofact: /data-id="rv-nofact"/.test(html),
+    tieneNueva: /data-id="rv-nueva"/.test(html),
+  };
+});
+paso('el panel de pendiente de facturar está', !pendiente.sinPanel);
+paso('el parte que se decidió no facturar NO sale', !pendiente.tieneNofact);
+paso('y los demás siguen saliendo', pendiente.tieneNueva);
+/* El total de la cabecera es el número que mira la oficina para saber cuánto
+   queda por cobrar. Con el parte eliminado dentro decía 200 € de más. */
+paso('y el total no cuenta el que no se factura',
+  !/400,00|600,00/.test(pendiente.cabecera), pendiente.cabecera.trim());
+
 console.log('\n'+ok+' bien, '+mal+' mal.');
 const graves = errores.filter(x => !/fonts\.googleapis|ERR_TUNNEL|ERR_NAME|net::ERR|provocado por la prueba/.test(x));
 if (graves.length) console.log('Errores de JavaScript:\n'+graves.join('\n'));
