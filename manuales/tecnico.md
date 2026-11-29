@@ -31,7 +31,7 @@ El buscador no busca solo en los títulos: busca también dentro del texto, y te
 enseña el trozo donde aparece la palabra para que sepas si te sirve antes de
 abrirlo. Escribe «furgoneta», «dintel» o «acta» y lo verás.
 
-> **Versión de la aplicación que describe este manual: 2026.11.27-7**
+> **Versión de la aplicación que describe este manual: 2026.11.28-1**
 > La tuya la tienes arriba del todo de esta misma pantalla. Si no coinciden, la
 > aplicación te lo dice ahí y hay que avisar a la oficina. Cuando salga la barra
 > amarilla diciendo que hay una versión nueva, dale a **Recargar ahora**.
@@ -1116,6 +1116,55 @@ Puedes corregirlo: si lo cambias a mano, manda lo que escribas.
 
 ---
 
+## 4 bis. Obras vendidas con presupuesto (28 de noviembre de 2026)
+
+Cuando el trabajo sale de un presupuesto aceptado, lo que el cliente paga es
+**lo que firmó**, no la suma de tus horas. Eso no lo decides tú y no cambia nada
+de cómo rellenas el parte: horas, material y fotos, igual que siempre.
+
+Lo único que te pide de más son **dos cosas**, y solo en esas obras.
+
+### «Iba en el presupuesto», en cada material
+
+Debajo de cada línea de material te sale una casilla.
+
+- **Marcada:** ese material ya está dentro del precio que firmó el cliente. No se
+  vuelve a cobrar.
+- **Sin marcar:** es material de más, fuera de lo presupuestado. La oficina verá
+  cuánto es y decidirá si se le cobra al cliente o lo asume la empresa.
+
+Si la oficina apuntó ese material al aceptar el presupuesto, **la casilla viene
+marcada sola**. Si pusiste otra cosa parecida, quítala.
+
+La casilla **no sale** en una visita normal. Ahí se cobra todo lo que pongas, como
+siempre.
+
+### «De esas horas, fuera del presupuesto»
+
+Debajo de las horas. Déjalo **en blanco** si todo lo que hiciste estaba
+presupuestado, que es lo normal.
+
+Si tuviste que hacer algo que no estaba, pon **cuántas de esas horas** fueron en
+eso. No las restes de arriba: las horas son las que son y las apuntas todas. Esto
+solo dice cuántas se pueden reclamar aparte.
+
+> Ejemplo: obra de 8 h en la que, además de lo ofertado, hubo que picar una
+> regata que no estaba prevista y llevó 1 h. Horas a facturar: **8**. Fuera del
+> presupuesto: **1**.
+
+### Qué pasa cuando cierras la última visita
+
+Al cerrar la visita con la que la obra queda terminada, la aplicación avisa sola
+a la oficina y al grupo de que esa obra ya se puede facturar. Tú no tienes que
+decir nada.
+
+Si en esa obra hubo varias visitas, verás que **las anteriores aparecen a cero
+euros**. No es un error: la obra se cobra una sola vez, y el importe se pone
+entero en la última. Las horas que echaste en las demás siguen contando para la
+empresa.
+
+---
+
 ## 5. Una obra con varias puertas
 
 En la misma nave se montan dos seccionales y una peatonal. Eso es una obra, no
@@ -1738,4 +1787,4 @@ que mire ahí antes de nada. Puede ser eso.
 
 ---
 
-*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.11.27-7 de Safe2door*
+*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.11.28-1 de Safe2door*

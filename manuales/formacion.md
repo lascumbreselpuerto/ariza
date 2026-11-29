@@ -3,7 +3,7 @@
 **Material de la academia de Ariza Puertas y Automatismos.**
 Explica el oficio y cómo se documenta. No da por sabido nada.
 
-> **Versión de la aplicación que describe este manual: 2026.11.27-7**
+> **Versión de la aplicación que describe este manual: 2026.11.28-1**
 > Este manual enseña el trabajo, no solo la aplicación. Lo que diga de normas,
 > medidas y límites vale delante de cualquier puerta; lo que diga de pantallas y
 > botones vale para esta versión.
@@ -533,6 +533,36 @@ no era la fórmula, era que **uno de los dos números no estaba en pantalla**: e
 precio pactado se quedaba en el presupuesto y el circuito de cobro iba por su
 cuenta con las horas. Ahora los dos salen juntos, y Gestión lista los trabajos
 donde el cálculo no llega a lo pactado, con la diferencia sumada.
+
+### Una obra de varias visitas se cobra una vez, no una por visita
+
+Es el mismo error de arriba, un escalón más allá, y hasta el 28 de noviembre de
+2026 estaba abierto en la aplicación.
+
+Una obra vendida rara vez cabe en una visita: está el montaje, el remate cuando
+llegó la corriente, la puesta en marcha. Cada una de esas visitas se cierra, se
+valora por sus horas y su material, y aparecía en pendiente de facturar por su
+cuenta. Quien facturaba se encontraba tres líneas del mismo cliente, de la misma
+semana, de 400 y pico euros cada una, de una obra que se vendió en 3.200.
+
+Las dos salidas eran malas:
+
+- Facturar las tres: se cobra una fracción de lo pactado, y además por
+  triplicado, con tres facturas que el cliente no entiende.
+- Facturar el presupuesto a mano y dejar las tres ahí: quedan como trabajo
+  cerrado y sin factura para siempre, y ensucian el resultado de todos los meses
+  siguientes.
+
+Lo que hay que entender, porque es la regla de oficio y no un detalle de la
+aplicación: **la unidad de facturación de una obra vendida es la obra, no la
+visita.** El importe es uno, el que se firmó, más lo que se haya hecho de más con
+el visto bueno del cliente. Las visitas son cómo se organizó el trabajo por
+dentro, y eso al cliente ni le va ni le viene.
+
+Y lo que no cambia: **el coste se cuenta por visitas, todas.** Las horas del día
+que se fue a rematar cuestan dinero aunque esa visita no genere factura. Un
+margen que no cuente esas horas dice que la obra fue mejor de lo que fue, y es
+justo en las obras que se complican donde hace falta saber la verdad.
 
 ### El material que no tiene precio vale cero, y eso infla el margen
 
@@ -1455,4 +1485,4 @@ eso cuesta más.
 
 ---
 
-*Ariza Puertas y Automatismos S.L.U. · Material de formación · Describe la versión 2026.11.27-7 de Safe2door*
+*Ariza Puertas y Automatismos S.L.U. · Material de formación · Describe la versión 2026.11.28-1 de Safe2door*

@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.11.27-7
+Versión 2026.11.28-1
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -550,6 +550,63 @@ tres páginas.
 
 Un presupuesto aceptado se convierte en asistencia sin volver a teclear nada. Y
 cuando esa visita se valore, verás lo pactado al lado de lo calculado.
+
+### Una obra vendida se factura UNA vez (28 de noviembre de 2026)
+
+Esto es lo que más cambia en tu puesto.
+
+Una obra de presupuesto casi nunca es una sola visita: está la instalación y
+luego el remate, la segunda vuelta cuando llegó el material, la puesta en
+marcha. Hasta ahora cada una de esas visitas caía en **Pendiente de facturar**
+con su propio importe calculado, y eso dejaba dos salidas malas: facturar las
+tres (y cobrar de menos, tres veces) o facturar el presupuesto y dejar las tres
+ahí para siempre.
+
+**Lo que hace ahora la aplicación, sola:**
+
+Cuando se cierra la **última visita** de la obra, es decir, cuando ya no queda
+ninguna abierta:
+
+1. Pone en esa visita **lo pactado más lo que se hizo de más**.
+2. Pone las demás visitas de la obra **a cero**, con una nota que dice en qué
+   obra se cobran.
+3. Te avisa: un correo a la oficina y un mensaje al grupo, diciendo que esa obra
+   ya se puede facturar.
+
+En **Pendiente de facturar** verás **una sola línea** por obra, con la etiqueta
+`Obra · PR-9001 · 3 visitas`. Las que van a cero no salen sueltas: están dentro.
+
+Cuando apuntes la factura en esa línea, se marcan **las tres visitas** con el
+mismo número de factura. Es una sola factura.
+
+> **El coste no se mueve.** Las visitas que van a cero siguen contando sus horas
+> y su material en el coste. Por eso el margen de la obra es el de verdad, y por
+> eso una de esas visitas puede aparecer con margen negativo: le toca el coste y
+> no el ingreso. El ingreso está en la última.
+
+### Las demasías: lo que se hizo de más
+
+El técnico marca en cada línea de material si **iba en el presupuesto**, y
+apunta cuántas horas fueron **fuera de lo presupuestado**.
+
+Con eso, la aplicación suma aparte:
+
+| Qué | Cómo se valora |
+|---|---|
+| Material no marcado como de la oferta | A su precio de venta, con el recargo y el descuento del contrato |
+| Horas apuntadas como de más | Por el precio de la hora de Tarifas, sin mínimo facturable |
+
+Ese total se suma a lo pactado en la visita que lleva la factura, y la nota del
+importe lo dice: *«Obra PR-9001: 1.000,00 € pactados + 90,00 € de más»*.
+
+**La decisión es tuya.** Si eso de más no se le va a cobrar al cliente, entra en
+la valoración de esa visita y pon el importe a mano con lo pactado a secas,
+explicando por qué. Lo que escribas manda sobre el automatismo y no se pisa al
+recalcular.
+
+> Recuerda el criterio de la casa: se factura lo pactado, salvo que el trabajo
+> haya cambiado, y entonces hace falta presupuesto nuevo o visto bueno por
+> escrito **antes** de facturarlo.
 
 ### El seguimiento
 
