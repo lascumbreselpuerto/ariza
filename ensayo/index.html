@@ -2299,7 +2299,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.11.28-1';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.11.29-1';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -5299,9 +5299,20 @@ function vistaGestion(){
     const v = con(a);
     return !!v && !!v.obra_presupuesto && !v.obra_factura;
   };
+  /* ---- Lo que se decidió NO facturar no está pendiente de facturar ----
+     Fallo visto por David el 29-11-2026: marcaba un parte como «no se factura»
+     en Realizados, pasaba a la sección de partes eliminados, y seguía saliendo
+     aquí como pendiente. Se me quedó al añadir no_facturar el 27-11-2026: hice
+     la sección nueva y no toqué esta lista.
+
+     No es un detalle de pantalla: esta lista es la que dice lo que hay que
+     facturar y de ella sale el total. Un parte que se ha decidido no cobrar
+     sumando en «Pendiente de facturar» hace que ese número diga que hay más
+     dinero por cobrar del que hay, y además lleva a emitir una factura que
+     alguien decidió a conciencia no emitir. */
   const pendientes = cerradas.filter(a => {
     const v = con(a);
-    return v && !v.facturado && !a.sin_cargo && !deObraSinFactura(a);
+    return v && !v.facturado && !v.no_facturar && !a.sin_cargo && !deObraSinFactura(a);
   }).sort((x, y) => x.cerrado < y.cerrado ? -1 : 1);
   const cobradasEnObra = pendientes.filter(a => a.cobrado);
   /* Una visita a cero que es de una obra todavía SIN terminar no es un error:
@@ -33822,10 +33833,14 @@ raiz.addEventListener('click', async e => {
   else if (a === 'parte') hojaParte(b.dataset.id);
   else if (a === 'propuesta-factura') documentoPropuestaFactura(b.dataset.id);
   else if (a === 'exportar-facturar'){
-    /* Lo mismo que se está viendo en la lista: lo cerrado sin facturar */
+    /* Lo mismo que se está viendo en la lista: lo cerrado sin facturar, y sin
+       lo que se decidió no facturar ni lo que ya va dentro de una obra. El
+       fichero es para teclear facturas: si lleva de más, se factura de más.
+       (Corregido el 29-11-2026, el mismo fallo que en la lista.) */
     const cerradas = S.avisos.filter(x => x.cerrado && !x.anulada && !x.sin_cargo);
     exportarFacturacion(cerradas.filter(x => { const v = valoracionDe(x.id);
-      return v && !v.facturado; }));
+      if (!v || v.facturado || v.no_facturar) return false;
+      return S.sinObraPresu || !v.obra_presupuesto || v.obra_factura; }));
   }
   /* ---- «He llegado» (03-11-2026) ----
      Sella la hora de llegada y pone la visita en curso. Si ya había una hora
