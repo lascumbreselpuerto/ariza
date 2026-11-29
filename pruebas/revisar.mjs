@@ -84,6 +84,12 @@ await ctx.addInitScript(() => {
     db.catalogo = db.articulos;
     db.materiales.push({ id:'rv-mat', aviso_id:'rv-nofact', articulo_id:'art-b',
       descripcion:'Banda de seguridad', cantidad:1, coste:48, precio:67.2 });
+    /* Y una línea escrita a mano, sin precio: es la que hace que esta visita
+       salga en «Material sin precio». En un parte que no se factura lo que
+       importa de ella no es el precio, es el COSTE: de ahí sale el coste
+       perdido del mes y el correo de partes eliminados. (29-11-2026) */
+    db.materiales.push({ id:'rv-mat-sin', aviso_id:'rv-nofact',
+      descripcion:'Tornillería varia', cantidad:1, unidad:'ud' });
   };
 });
 const pag = await ctx.newPage();
@@ -434,6 +440,44 @@ paso('y los demás siguen saliendo', pendiente.tieneNueva);
    queda por cobrar. Con el parte eliminado dentro decía 200 € de más. */
 paso('y el total no cuenta el que no se factura',
   !/400,00|600,00/.test(pendiente.cabecera), pendiente.cabecera.trim());
+
+/* ================================================================
+   8. El material de un parte eliminado: lo que importa es el coste
+   ================================================================ */
+/* David, 29-11-2026, al explicarle por qué un parte que no se factura seguía
+   saliendo en «Material sin precio»: eligió dejarlo con otro texto en vez de
+   sacarlo de la lista. Y tiene sentido: de esa visita no sale factura, pero su
+   material es lo que alimenta el coste perdido del mes y el correo de partes
+   eliminados del día 1. Sin coste, ese correo dice que la cortesía salió
+   gratis. */
+bloque('8. El material de lo que no se factura');
+
+const matSinPrecio = await T(async () => {
+  const g = window.__T;
+  g.S.tab = 'gestion';
+  g.pintar();
+  await new Promise(r => setTimeout(r, 1500));
+  const paneles = [...document.querySelectorAll('#vista .panel')]
+    .filter(p => !p.classList.contains('eq-indice'));
+  const pm = paneles.find(p => {
+    const t = p.querySelector('.panel-h h3');
+    return t && /Material sin precio/.test(t.textContent);
+  });
+  if (!pm) return { sinPanel: true };
+  return { html: pm.innerHTML, texto: pm.innerText,
+           tieneNofact: /data-id="rv-nofact"/.test(pm.innerHTML) };
+});
+paso('el panel de material sin precio está', !matSinPrecio.sinPanel);
+paso('el parte que no se factura sigue en la lista: su coste hace falta',
+  matSinPrecio.tieneNofact);
+paso('pero se dice que lo que está en juego es el coste, no la factura',
+  /el <b>coste<\/b>|es el coste/i.test(matSinPrecio.html));
+paso('y nombra el correo de partes eliminados, que es de donde sale el número',
+  /Partes eliminados/i.test(matSinPrecio.texto));
+paso('la visita va marcada como que no se factura',
+  /No se factura<\/span>/.test(matSinPrecio.html));
+paso('y su botón pide el coste, no el precio',
+  /Ponerle el coste/.test(matSinPrecio.html));
 
 console.log('\n'+ok+' bien, '+mal+' mal.');
 const graves = errores.filter(x => !/fonts\.googleapis|ERR_TUNNEL|ERR_NAME|net::ERR|provocado por la prueba/.test(x));
