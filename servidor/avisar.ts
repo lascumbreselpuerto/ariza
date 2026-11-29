@@ -266,7 +266,7 @@ Deno.serve(async (req) => {
 
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
     const ADMIN_MAIL = Deno.env.get('AVISOS_ADMIN') || 'arizapuertasautomaticas@gmail.com';
-    const { tipo, aviso_id, contrato_id, jornada_id, mensaje_id, mes } = await req.json();
+    const { tipo, aviso_id, contrato_id, jornada_id, mensaje_id, mes, presupuesto_id } = await req.json();
 
     /* ========================================================================
        LOS DOS INFORMES MENSUALES AL ADMINISTRADOR            27-11-2026
@@ -837,6 +837,76 @@ Deno.serve(async (req) => {
       ['Contacto', tel ? `${a.contacto_nombre || ''} · <a href="tel:${tel}" style="color:#1C1817">${a.contacto_telefono}</a>${a.contacto_email ? ' · ' + a.contacto_email : ''}` : contacto],
       ['Visita prevista', a.fecha_prevista || ''],
     ];
+
+    /* ---- Obra terminada, lista para facturar (28-11-2026) ----
+       David: «Que avise cuando no queden asistencias abiertas.»
+
+       Lo dispara la base de datos al cerrar la ÚLTIMA visita de una obra
+       vendida con presupuesto. Para entonces ya se ha volcado el importe en esa
+       visita, así que aquí solo se cuenta lo que hay.
+
+       Va a los dos sitios, y no es repetirse: al grupo porque es el momento en
+       que el técnico sale de la obra y la oficina se entera sin preguntar, y
+       por correo porque esto no se atiende en el momento, se atiende el día que
+       se factura, y un mensaje de Telegram de hace tres días no se encuentra.
+
+       Si algo de esto falla, no pasa nada: el importe ya está puesto y la obra
+       sale igual en «Pendiente de facturar». Esto solo avisa. */
+    if (tipo === 'obra_lista') {
+      const presu = String(presupuesto_id || '');
+      if (!presu) return ok({ error: 'falta el presupuesto' }, 400);
+      if (await yaAvisado(admin, 'obra_lista:' + presu)) return ok({ ok: true, repetido: true });
+
+      const { data: pre } = await admin.from('presupuestos')
+        .select('referencia, titulo, base, cliente_id').eq('id', presu).maybeSingle();
+      if (!pre) return ok({ error: 'presupuesto no encontrado' }, 404);
+
+      /* Las demasías las calcula la base, no este programa: si el número se
+         calculara aquí, el correo y la pantalla acabarían diciendo cosas
+         distintas el día que cambie la regla. */
+      let demasias = 0;
+      try {
+        const { data: d } = await admin.rpc('obra_demasias', { p_presupuesto: presu });
+        demasias = Number(d) || 0;
+      } catch (_) { demasias = 0; }
+      const pactado = Number(pre.base) || 0;
+      const total = Math.round((pactado + demasias) * 100) / 100;
+
+      let visitas = 0;
+      try {
+        const { data: xs } = await admin.rpc('obra_avisos', { p_presupuesto: presu });
+        visitas = Array.isArray(xs) ? xs.length : 0;
+      } catch (_) { visitas = 0; }
+
+      const laObra = [pre.referencia, pre.titulo].filter(Boolean).join(' · ');
+      const rTg = await telegram([
+        ...cabecera('OBRA TERMINADA'),
+        `Obra: <b>${escTg(laObra)}</b>`,
+        `Pactado: <b>${escTg(eur(pactado))}</b>`,
+        demasias ? `De más, fuera del presupuesto: <b>${escTg(eur(demasias))}</b>` : 'Sin nada fuera del presupuesto.',
+        `A facturar: <b>${escTg(eur(total))}</b> sin IVA`,
+        `${visitas} visita${visitas === 1 ? '' : 's'} en esta obra, y no queda ninguna abierta.`,
+        'Ya se puede facturar.',
+      ].filter(Boolean).join('\n') + pieTg);
+
+      const rMail = await enviar([ADMIN_MAIL],
+        'Obra terminada · ' + (laObra || 'sin referencia'),
+        plantilla('Obra terminada, lista para facturar', [
+          ['Obra', laObra],
+          ['Cliente', nombreCli || ''],
+          ['Pactado', eur(pactado)],
+          ['De más', demasias ? eur(demasias) : 'Nada fuera del presupuesto'],
+          ['A facturar', '<b>' + eur(total) + '</b> sin IVA'],
+          ['Visitas', String(visitas)],
+        ],
+        'Se ha cerrado la última visita de esta obra y no queda ninguna abierta. ' +
+        'El importe ya está puesto en la última visita, con lo pactado y lo que se ' +
+        'hizo de más; las anteriores van a cero para que la obra se facture una sola vez.',
+        'Lo que se hizo de más sale del material no marcado como de la oferta y de las horas ' +
+        'apuntadas como de más. Si no hay que cobrarlo, se quita desde la valoración de la visita.'));
+
+      return ok({ ok: true, ...rTg, correo: rMail });
+    }
 
     /* ---- Visita cerrada: parte completo ----
        Dos entradas al mismo sitio:
