@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.11.29-1
+Versión 2026.11.29-2
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -238,6 +238,18 @@ Una cosa que conviene saber del material: **no se vuelve a dar de baja del
 almacén**. Ya salió cuando se cerró el parte, y descontarlo otra vez dejaría la
 furgoneta a cero de algo que sí tiene. Lo que hace la aplicación es
 identificarlo por su parte, así que el coste se cuenta sin tocar ni una unidad.
+
+Y una que es fácil pasar por alto: **si ese material no tiene coste, el coste
+perdido sale a cero**. El material que el técnico escribe a mano, porque no
+está dado de alta, entra sin precio y sin coste. En una visita que sí se
+factura eso se ve enseguida, porque la factura sale corta. En una que no se
+factura no se ve nada: el correo de «Partes eliminados» del día 1 dirá que esa
+cortesía no te costó nada, y te costó.
+
+Por eso esas visitas siguen saliendo en **«Material sin precio»** de Gestión,
+señaladas con la etiqueta «No se factura» y con el botón cambiado a **«Ponerle
+el coste»**. Ahí lo que estás rematando no es una factura: es saber lo que te
+costó el detalle.
 
 **Revisar y facturar son dos pasos distintos, a propósito.** Se repasa el parte
 cuando llega, con el técnico localizable para preguntarle, y se factura a fin de
