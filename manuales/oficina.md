@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.11.29-2
+Versión 2026.11.30-1
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -297,6 +297,70 @@ facturar: tiene ahí mismo el botón para calcularla.
 **El técnico no ve nada de esto.** En su móvil, esa misma tarjeta le dice la
 fecha de cierre y las horas, y ningún importe. Los precios son de la oficina y
 de la administración, y eso no cambia.
+
+### Cuándo una visita vale 0 € (29 de noviembre de 2026)
+
+Pasa, y no siempre es un error. Lo que no puede pasar es que no se sepa por
+qué, y hasta el 29 de noviembre de 2026 no se sabía: salía un cero pelado.
+Ahora la tarjeta lleva el motivo en una etiqueta y, al abrir la valoración, hay
+un apartado **«Por qué esta visita vale cero»** con la causa y con lo que hay
+que hacer si está mal.
+
+Las causas son estas, y son las mismas que aplica la base de datos:
+
+| Causa | Qué significa |
+|---|---|
+| **No se cobra** | El parte está marcado así, con su motivo escrito. Lo marca el técnico o la oficina al cerrar |
+| **Comercial** | Ir a ofertar no se factura: lo que se cobra es lo que salga del presupuesto |
+| **Garantía** | La paga la casa |
+| **Remate sin repercutir** | Una puesta en servicio no se cobra salvo que la obra se parara por causa del cliente |
+| **Viaje en balde** | Se cobra el desplazamiento y nada más. Si también sale a cero, es que esa ruta no tiene importe en Tarifas |
+| **Cerrada sin horas** | La mano de obra sale de las horas, y no se apuntó ninguna |
+| **Se cobra en su obra** | Es una visita de una obra de presupuesto: el importe va entero en la última |
+
+En todos los casos, **el coste sigue contando**. Las horas del técnico y el
+material se pagaron igual, así que esa visita sale con margen negativo. Es la
+verdad, y de ahí sale lo que cuestan al año las visitas que no se cobran.
+
+### El precio de la hora: de dónde sale (29 de noviembre de 2026)
+
+Esto estaba descuadrado y conviene entenderlo, porque afecta a todo lo que se
+factura.
+
+En **Equipo → Tarifas y costes** hay un **precio de referencia** y además tres
+tarifas de mano de obra: **particulares, retail e industria**. Y en **Equipo →
+«Qué tarifa le toca a cada cliente»** se dice qué tarifa corresponde a cada tipo
+de cliente.
+
+Hasta el 29 de noviembre de 2026, esas tres tarifas **solo las miraba el
+presupuesto**. Al cerrar un parte se cobraba el precio de referencia, fuera
+quien fuera el cliente. O sea: al mismo cliente se le cobraban dos precios
+según por dónde entrara el trabajo. Ya no.
+
+**El orden es este, de lo más concreto a lo más general:**
+
+1. El **precio pactado con ese cliente**, si lo tiene puesto en su ficha.
+2. La **tarifa de su tipo** de cliente.
+3. Y si esa tarifa está sin rellenar, el **precio de referencia**.
+
+El precio pactado de un cliente se pone en **su ficha**, en «Precio de la hora
+pactado». Vacío es lo normal y quiere decir «el de su tipo». Solo lo ve la
+gestión.
+
+En la valoración de cada visita se dice, al lado de la mano de obra, **de dónde
+ha salido** el precio: si es el pactado, si es el de su tipo o si es el de
+referencia porque esa tarifa está vacía.
+
+> **El coste de la hora sigue siendo uno solo.** Al técnico se le paga lo mismo
+> vaya a un chalet o a una nave. Lo que cambia según el cliente es lo que se
+> cobra, no lo que cuesta, y por eso el margen de una nave es mayor que el de un
+> chalet con el mismo trabajo.
+
+**Una visita ya facturada no se recalcula.** Desde esta misma fecha, «Volver a
+calcular» no toca una visita que ya tiene factura apuntada. Antes sí, y eso
+significaba que cualquiera podía cambiarle el importe a una factura emitida sin
+querer. Si una factura hay que cambiarla, se hace una rectificativa: eso es una
+decisión, no un recálculo.
 
 ### Qué es valorar
 
