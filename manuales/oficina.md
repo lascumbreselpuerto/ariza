@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.11.30-1
+Versión 2026.12.03-1
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -276,6 +276,28 @@ nadie lo hubiera tocado.
 > visita se guarda sin IVA. Una visita de 200 € se cobra con 242. Si apuntas 200
 > cobrados, la aplicación te dirá que **faltan 42**, y tiene razón: eso es lo
 > que pasa cuando se cobra la base y se olvida el IVA.
+
+### Dónde se trabaja y dónde se mira (30 de noviembre de 2026)
+
+Esto cambió y conviene tenerlo claro, porque antes estaba repartido y se hacía
+el mismo trabajo en dos sitios.
+
+**En Realizados se trabaja.** Una visita se lleva de principio a fin sin salir
+de ahí: repasarla, corregir el parte, ponerle precio al material, ver la
+valoración, marcarla revisada, decidir no facturarla, sacar la propuesta de
+factura, apuntar la factura y apuntar el cobro. Y en la sección **Cerrados**
+está el botón para bajar el fichero con **lo que falta por facturar**, que es
+lo que se teclea en el programa de facturación.
+
+**En Gestión se mira.** Los números del mes y del año, el margen, **lo
+facturado** con su estado de cobro, los impagados, el material sin precio y lo
+que se quedó parado. De ahí se baja el fichero de **lo ya facturado**, para
+cuadrar el mes o mandarlo a la gestoría.
+
+Lo pendiente de facturar ya no es una lista en Gestión: queda una línea que
+dice cuántas visitas faltan y cuánto suman, con un botón que lleva a
+Realizados. El número sigue estando donde se miran los números; el trabajo, en
+la pantalla de trabajar.
 
 ### Lo que se ve en la lista de Realizados (27 de noviembre de 2026)
 

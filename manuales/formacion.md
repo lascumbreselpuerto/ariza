@@ -3,7 +3,7 @@
 **Material de la academia de Ariza Puertas y Automatismos.**
 Explica el oficio y cómo se documenta. No da por sabido nada.
 
-> **Versión de la aplicación que describe este manual: 2026.11.30-1**
+> **Versión de la aplicación que describe este manual: 2026.12.03-1**
 > Este manual enseña el trabajo, no solo la aplicación. Lo que diga de normas,
 > medidas y límites vale delante de cualquier puerta; lo que diga de pantallas y
 > botones vale para esta versión.
@@ -1407,12 +1407,49 @@ Un manual honrado dice también lo que no sabe. A fecha de este documento, la em
 | Separación segura entre hoja y elementos fijos | UNE-EN 12604 |
 | Separación admisible entre paneles para los dedos | UNE-EN 12604 |
 | Velocidad máxima de cierre | UNE-EN 12453 |
-| Fuerza dinámica máxima en puerta peatonal | UNE-EN 16005 |
-| Tiempo mínimo de mantenimiento en abierto | UNE-EN 16005 |
 
 Mientras no estén cargados, en esos puntos la aplicación te da **el método de medida** y te dice que el límite no está puesto. **Mide y anota igualmente:** el dato sirve, y cuando el límite se cargue, el valor ya estará ahí.
 
-Lo mismo con la **matriz de protección mínima** de la UNE-EN 12453, la que cruza el modo de accionamiento con el tipo de usuario: está en la aplicación como referencia de trabajo, **sin contrastar con el texto de la norma**, y así lo dice.
+> **Lo que se cerró el 3 de diciembre de 2026.** Hasta esa fecha aquí había dos
+> filas más, las de puerta peatonal, y una advertencia que decía que la matriz de
+> protección estaba **sin contrastar** con el texto de la norma. Ese día la
+> empresa aportó sus ejemplares de la **UNE-EN 12453:2018+A1:2022** y de la
+> **UNE-EN 16005+A1:2024**, se cotejaron una a una y quedaron verificadas: la
+> matriz coincide con la tabla del apartado 5.1.3 de la 12453, los límites de
+> fuerza con su anexo A, y los de puerta peatonal con el apartado 5.8.10 de la
+> 16005.
+>
+> El **tiempo mínimo de mantenimiento en abierto** no volvió a la lista por un
+> motivo que conviene saber: **la UNE-EN 16005 no lo exige**. Se lo
+> atribuíamos y no está en ella. Se sigue midiendo, porque sirve para ajustar la
+> puerta, pero sin colgarle una norma que no lo dice.
+
+### Las fuerzas de una peatonal no son las de una de garaje
+
+Esto es de los errores que más fácil se cometen, y la aplicación lo cometía
+hasta el 3 de diciembre de 2026.
+
+Una puerta peatonal automática **no se mide con la UNE-EN 12453**. Lo dice la
+propia 12453 en su campo de aplicación: deja fuera las puertas de movimiento
+horizontal previstas principalmente para peatones. Su norma es la **UNE-EN
+16005**, y los números no son los mismos.
+
+| | UNE-EN 12453 (garaje, industrial) | UNE-EN 16005 (peatonal) |
+|---|---|---|
+| Tramos de holgura | dos | **tres** |
+| Valor intermedio | no existe | **sí lo hay** |
+| Fuerza a la que hay que bajar en 5 s | la más baja de las dos | **más alta** |
+| Duración de la fase dinámica | 0,75 s | 0,75 s |
+| Fuerza al terminar esa fase | 150 N | 150 N |
+
+Los valores exactos los da la aplicación en el propio punto de medida, con el
+apartado del que salen. No se reproducen aquí porque las normas son de pago y
+el ejemplar es de la empresa.
+
+**Lo que tienes que llevarte:** antes de medir una fuerza, mira qué puerta
+tienes delante. Si es peatonal, la holgura manda y los tramos son tres. Medir
+una peatonal con la tabla de la 12453 puede hacerte declarar **no apta** una
+puerta que cumple, o **apta** una que no.
 
 ### El mínimo de la norma y el criterio del instalador son dos cosas
 
@@ -1485,4 +1522,4 @@ eso cuesta más.
 
 ---
 
-*Ariza Puertas y Automatismos S.L.U. · Material de formación · Describe la versión 2026.11.30-1 de Safe2door*
+*Ariza Puertas y Automatismos S.L.U. · Material de formación · Describe la versión 2026.12.03-1 de Safe2door*

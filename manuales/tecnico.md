@@ -31,7 +31,7 @@ El buscador no busca solo en los títulos: busca también dentro del texto, y te
 enseña el trozo donde aparece la palabra para que sepas si te sirve antes de
 abrirlo. Escribe «furgoneta», «dintel» o «acta» y lo verás.
 
-> **Versión de la aplicación que describe este manual: 2026.11.30-1**
+> **Versión de la aplicación que describe este manual: 2026.12.03-1**
 > La tuya la tienes arriba del todo de esta misma pantalla. Si no coinciden, la
 > aplicación te lo dice ahí y hay que avisar a la oficina. Cuando salga la barra
 > amarilla diciendo que hay una versión nueva, dale a **Recargar ahora**.
@@ -461,6 +461,14 @@ Aparecen los puntos que le tocan a **ese tipo de puerta**. Cada uno se marca **B
 **Lo que más te interesa:** los puntos que citan una norma o piden medir llevan un desplegable **«Cómo se comprueba»**. Ábrelo y te dice qué se comprueba, cómo y el límite. No tienes que acordarte ni llevar apuntes.
 
 Por ejemplo, en la fuerza dinámica te dice el dinamómetro, dónde apoyarlo, cuántas lecturas y el límite **de esa puerta**: no es el mismo en una corredera que en una seccional.
+
+> **Y tampoco es el mismo en una peatonal** (3 de diciembre de 2026). Las
+> peatonales automáticas van por la UNE-EN 16005, que tiene su propia tabla:
+> **tres tramos de holgura** en vez de dos, un valor intermedio que en la otra
+> norma no existe, y una fuerza residual distinta a la que hay que bajar en los
+> 5 segundos. La aplicación ya te saca el límite que toca según la puerta que
+> tengas abierta, con el apartado del que sale. Tú no tienes que acordarte de
+> cuál es cada uno: mide y apunta lo que te pida.
 
 > **Si mides fuerzas, las cuatro o ninguna.** En el ensayo del expediente hay
 > cuatro magnitudes por punto: Fd, Fs, Fe y td. Anotar solo una y dejar las
@@ -1787,4 +1795,4 @@ que mire ahí antes de nada. Puede ser eso.
 
 ---
 
-*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.11.30-1 de Safe2door*
+*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.03-1 de Safe2door*
