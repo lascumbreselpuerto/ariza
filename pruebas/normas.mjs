@@ -194,6 +194,97 @@ paso('no se afirma la altura de 2,5 m como criterio de la 12453',
   !/2,5 ?m[^<]{0,80}(12453|puntos peligrosos)/i.test(FUENTE));
 
 /* ================================================================
+   Las peatonales se miden con la 16005, no con la 12453
+   ================================================================ */
+/* David trajo sus ejemplares de las dos normas el 03-12-2026 y al cotejarlos
+   salió esto: el guión de «Peatonal automática» pedía la fuerza dinámica, su
+   duración y la residual citando la UNE-EN 12453. Y la 12453 dice en su propio
+   campo de aplicación que no cubre las puertas de movimiento horizontal
+   previstas principalmente para peatones.
+
+   No es un cambio de etiqueta: los números no coinciden.
+
+     · la 12453 parte la holgura en dos tramos y la 16005 en tres;
+     · la 16005 tiene un valor intermedio de 700 N que la 12453 no tiene;
+     · y la residual a la que hay que bajar es de 25 N en la 12453 y de 80 N en
+       la 16005.
+
+   Con la tabla cambiada, una puerta conforme puede salir «no apta» y una que no
+   lo es puede salir «apta». Por eso esto se vigila aquí. */
+bloque('Las peatonales van por la UNE-EN 16005');
+
+const peat = await T(() => {
+  const g = window.__T;
+  const F = g.FUERZA_16005 || {};
+  const guion = (g.GUIONES_FABRICA || {})['Peatonal automática'] || [];
+  const norma = t => (guion.find(x => x.t === t) || {}).n || '';
+  const conNorma = n => guion.filter(x => (x.n || '').indexOf(n) >= 0).map(x => x.t);
+  return {
+    hayTabla: !!F.dinamica,
+    tramos: (F.dinamica && F.dinamica.corredera) || [],
+    residual: F.residual_n, trasTd: F.tras_td_n, td: F.td_s, tt: F.tt_s,
+    texto: g.textoLimite16005 ? g.textoLimite16005('corredera') : '',
+    tipoCorredera: g.tipo16005 ? g.tipo16005('peatonal') : null,
+    normaFuerza: norma('Fuerza dinámica máxima medida'),
+    normaDuracion: norma('Duración de la fuerza dinámica'),
+    con12453: conNorma('12453'),
+  };
+});
+paso('la aplicación tiene la tabla de fuerzas de la 16005', peat.hayTabla);
+paso('con sus TRES tramos de holgura, no dos', peat.tramos.length === 3, peat.tramos.length);
+paso('y con el valor intermedio de 700 N, que la 12453 no tiene',
+  peat.tramos.some(x => x.n === 700), JSON.stringify(peat.tramos));
+paso('la residual de peatonal son 80 N, no los 25 N de la 12453',
+  peat.residual === 80, peat.residual);
+paso('y lo demás coincide: 150 N tras la fase dinámica, 0,75 s y 5 s',
+  peat.trasTd === 150 && peat.td === 0.75 && peat.tt === 5);
+paso('una peatonal sin más datos se trata como corredera, que es lo común',
+  peat.tipoCorredera === 'corredera', peat.tipoCorredera);
+paso('el límite se lee con sus tres tramos',
+  /400/.test(peat.texto) && /700/.test(peat.texto) && /1400|1\.400/.test(peat.texto),
+  peat.texto);
+
+/* Y el guión de peatonal, que es lo que lleva el técnico a la obra */
+paso('el guión de peatonal mide la fuerza citando la 16005',
+  /16005/.test(peat.normaFuerza), peat.normaFuerza);
+paso('y su duración también', /16005/.test(peat.normaDuracion), peat.normaDuracion);
+paso('en el guión de peatonal ya no queda ninguna comprobación colgada de la 12453',
+  peat.con12453.length === 0, peat.con12453.join(' · '));
+
+/* Lo que la norma NO dice. Se lo atribuíamos y no está: lo busqué en el
+   ejemplar y la 16005 no fija ningún tiempo de mantenimiento en abierto. */
+const sinNorma = await T(() => {
+  const g = window.__T;
+  const campos = (g.LIM_OBRA_CAMPOS || []).map(x => x[0]);
+  const ayuda = g.ayudaDePunto
+    ? g.ayudaDePunto({ t:'Tiempo de mantenimiento en abierto' }, 'peatonal') : null;
+  return { campos, pideLimite: !!(ayuda && ayuda.pideLimite),
+           como: (ayuda && ayuda.como) || '' };
+});
+paso('ya no hay campo de tiempo de mantenimiento en abierto',
+  sinNorma.campos.indexOf('abierto_peatonal_s') < 0, sinNorma.campos.join(','));
+paso('y donde se mide se dice que la norma no lo exige',
+  /no fija ning[úu]n tiempo/i.test(sinNorma.como), sinNorma.como.slice(-60));
+paso('tampoco queda el campo de fuerza peatonal a mano: sale de la tabla',
+  sinNorma.campos.indexOf('fuerza_peatonal_n') < 0);
+
+/* Y lo que de verdad lee el técnico en la obra: el límite que le sale al lado
+   de la comprobación de la fuerza. Es el sitio donde el número equivocado
+   habría hecho daño. */
+const enObra = await T(() => {
+  const g = window.__T;
+  const a = g.ayudaDePunto ? g.ayudaDePunto({ t:'Fuerza dinámica en la hoja' }, 'peatonal') : null;
+  return { valor: (a && a.limite && a.limite.valor) || '',
+           fuente: (a && a.limite && a.limite.fuente) || '',
+           validado: !!(a && a.limite && a.limite.validado) };
+});
+paso('al medir la fuerza de una peatonal, el límite que sale es el de la 16005',
+  /700/.test(enObra.valor), enObra.valor.slice(0, 70));
+paso('y dice de qué norma y de qué apartado sale',
+  /16005/.test(enObra.fuente) && /5\.8\.10/.test(enObra.fuente), enObra.fuente);
+paso('y va marcado como verificado contra el ejemplar', enObra.validado);
+
+/* ================================================================
    Final
    ================================================================ */
 console.log('\n'+ok+' bien, '+mal+' mal.');

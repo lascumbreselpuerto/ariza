@@ -159,9 +159,22 @@ const obraVacia = await T(() => {
 });
 paso('los límites de obra nacen vacíos: no hay valores de fábrica',
   obraVacia.cargados.length === 0, obraVacia.cargados.join(',') || 'ninguno cargado');
+/* CAMBIADA EL 03-12-2026. Antes se exigía que existiera el campo
+   «fuerza_peatonal_n», un hueco para cargar a mano la fuerza de una peatonal.
+   Ese día David aportó su ejemplar de la UNE-EN 16005+A1:2024 y ese límite dejó
+   de ser un hueco: sale de la tabla de la norma, con sus tres tramos de holgura,
+   igual que los de la 12453. Un campo para escribir a mano un valor que la
+   aplicación ya sabe es un sitio donde equivocarse. */
 paso('y están los campos que hacen falta para cargarlos',
-  ['separacion_mm','velocidad_cierre_ms','fuerza_peatonal_n'].every(k => obraVacia.campos.includes(k)),
+  ['separacion_mm','velocidad_cierre_ms'].every(k => obraVacia.campos.includes(k)),
   obraVacia.campos.join(','));
+paso('y el de la fuerza peatonal ya no está: sale de la tabla de la 16005',
+  !obraVacia.campos.includes('fuerza_peatonal_n'));
+/* Y el del tiempo de mantenimiento en abierto tampoco, por otro motivo: se lo
+   atribuíamos a la UNE-EN 16005 y esa norma NO lo exige. Se comprobó en el
+   ejemplar el 03-12-2026. */
+paso('ni el del tiempo en abierto, que la norma no exige',
+  !obraVacia.campos.includes('abierto_peatonal_s'));
 
 /* ================================================================
    4. Los límites de fuerza salen de la tabla de la empresa
@@ -415,8 +428,15 @@ paso('el perfil industrial deja de estar sin validar',
   perfiles.ind.v === true && /A\.2\.1/.test(perfiles.ind.ap), perfiles.ind.ap);
 paso('el de barreras también', perfiles.bar.v === true);
 paso('y el de cortafuegos, para su funcionamiento ordinario', perfiles.cf.v === true);
-paso('EL DE PEATONALES SIGUE SIN VALIDAR: lo aportado es la 12453, no la 16005',
-  perfiles.pea.v === false && /pendiente/.test(perfiles.pea.ap), perfiles.pea.ap);
+/* CAMBIADA EL 03-12-2026. Esta comprobación vigilaba que el perfil de
+   peatonales siguiera SIN VALIDAR, y tenía razón de ser: lo que la empresa
+   había aportado era la UNE-EN 12453, que no es la norma de esas puertas.
+
+   Ese día David aportó también su ejemplar de la UNE-EN 16005+A1:2024, se
+   leyeron los apartados y el perfil quedó validado. Así que ahora se vigila lo
+   contrario: que esté validado y que diga de qué apartados sale. */
+paso('el de peatonales ya está validado, con la 16005 en la mano',
+  perfiles.pea.v === true && /5\.8\.10/.test(perfiles.pea.ap), perfiles.pea.ap);
 
 const manual = await T(() => {
   const g = window.__T;

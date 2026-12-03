@@ -386,12 +386,18 @@ const abrirDoc = async (pag, act) => {
      validado y la aplicación no dictaminaba. David aportó la EN 12453:2017+A1:2021
      leída de su ejemplar, con sus apartados, así que los perfiles que se rigen por
      esa norma (industrial, barrera y cortafuegos en su funcionamiento ordinario)
-     pasaron a validados y la aplicación ya puede decir si una puerta pasa. El de
-     peatonales NO, porque su norma es la EN 16005 y esa sigue sin verse. */
-  paso('A6 · los perfiles de la 12453 están validados desde que se aportó la norma',
-       R.perfilesValidados === 3, String(R.perfilesValidados));
-  paso('A6 · y el de peatonales sigue sin validar: su norma es la 16005',
-       R.perfilPeatonalValidado === false, String(R.perfilPeatonalValidado));
+     pasaron a validados y la aplicación ya puede decir si una puerta pasa.
+
+     Y SEGUNDO CAMBIO, EL 03-12-2026: ese día David aportó su ejemplar de la
+     UNE-EN 16005+A1:2024, que es la norma de las peatonales y la que faltaba.
+     Se leyeron sus apartados y el cuarto perfil, el de peatonales, pasó también
+     a validado. Desde entonces son CUATRO, no tres, y esta prueba vigila que no
+     se vuelva atrás: un perfil que deja de estar validado deja de dictaminar, y
+     eso se tiene que notar. */
+  paso('A6 · los cuatro perfiles están validados desde que se aportaron las dos normas',
+       R.perfilesValidados === 4, String(R.perfilesValidados));
+  paso('A6 · y el de peatonales entre ellos, con la 16005 en la mano',
+       R.perfilPeatonalValidado === true, String(R.perfilPeatonalValidado));
   igual('A6 · los límites de fábrica siguen siendo los de siempre', R.limites,
         { fd_aplastamiento_n:400, fd_impacto_n:1400, fs_estatica_n:150,
           fs_tiempo_s:5, fe_residual_n:25, td_dinamico_s:0.75 });

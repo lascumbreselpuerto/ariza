@@ -508,8 +508,20 @@ paso('nombrando los valores que faltan, no en abstracto',
   sinCargar.join(' | '));
 paso('y diciendo que se mida igualmente',
   /[Mm]ide y anota igualmente/.test(F));
-paso('la matriz de protección sigue dicha como no contrastada',
-  /sin contrastar con el texto de la norma/.test(F));
+/* CAMBIADA EL 03-12-2026. Esta prueba exigía que el manual de formación
+   siguiera diciendo que la matriz de protección estaba «sin contrastar con el
+   texto de la norma». Era verdad y había que decirlo.
+
+   Ese día David aportó su ejemplar de la UNE-EN 12453:2018+A1:2022 y la matriz
+   se cotejó casilla por casilla con la tabla de su apartado 5.1.3: coincide.
+   Así que el manual ya no puede decir que está sin contrastar, y lo que se
+   vigila ahora es que cuente cuándo y contra qué se verificó, que es lo que
+   hace falta el día que alguien discuta un informe. */
+paso('el manual cuenta que la matriz quedó verificada, y contra qué',
+  /qued(ó|aron) verificad/i.test(F) && /5\.1\.3/.test(F),
+  (F.match(/[^.]*5\.1\.3[^.]*/) || [''])[0].slice(0, 90));
+paso('y ya no la da por sin contrastar',
+  !/sin contrastar con el texto de la norma/.test(F));
 
 /* Que no enseñe la 12453 donde no toca */
 paso('enseña que a las peatonales NO se les aplica la matriz de la 12453',
