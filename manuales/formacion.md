@@ -3,7 +3,7 @@
 **Material de la academia de Ariza Puertas y Automatismos.**
 Explica el oficio y cómo se documenta. No da por sabido nada.
 
-> **Versión de la aplicación que describe este manual: 2026.12.03-1**
+> **Versión de la aplicación que describe este manual: 2026.12.03-2**
 > Este manual enseña el trabajo, no solo la aplicación. Lo que diga de normas,
 > medidas y límites vale delante de cualquier puerta; lo que diga de pantallas y
 > botones vale para esta versión.
@@ -1451,6 +1451,50 @@ tienes delante. Si es peatonal, la holgura manda y los tramos son tres. Medir
 una peatonal con la tabla de la 12453 puede hacerte declarar **no apta** una
 puerta que cumple, o **apta** una que no.
 
+### Una puerta en recorrido de evacuación se mide con el cronómetro
+
+En una puerta normal, lo que se mide es la fuerza. En una que está en un
+recorrido de evacuación o es salida de emergencia, lo que más importa es **el
+tiempo** y **lo que cuesta abrirla empujando**. Si falla, lo que está en juego
+no es una lesión.
+
+Lo que hay que comprobar, y que la aplicación ya te pide con sus límites:
+
+- **La fuerza para activar el antipánico.** Se mide de forma estática, en el
+  borde principal, perpendicular a la hoja y a un metro de altura. No vale
+  empujar de golpe.
+- **El tiempo hasta dejar el paso libre**, contado desde que el detector ve a
+  la persona. Y la anchura de paso: por encima de dos metros, el tiempo
+  admisible sube en proporción.
+- **Lo mismo con la corriente cortada.** Esta prueba abre la puerta y la deja
+  abierta: avisa a quien lleve el edificio antes de hacerla.
+- **El pictograma**, que suele estar tapado por un cartel de publicidad.
+- **El selector de modo**, que tiene que estar marcado y con el cerrado seguro
+  protegido con llave o código. Si cualquiera puede dejar la puerta cerrada, no
+  cumple.
+- **La ranura de la guía y el umbral**, que es por donde se tropieza.
+
+### Baja energía no es «más flojo»: es un régimen con sus números
+
+Una puerta ajustada en baja energía no necesita los dispositivos de protección
+adicionales, y por eso es la solución de muchas puertas de paso. Pero eso solo
+vale si de verdad está en ese régimen, y eso se mide:
+
+- la fuerza con la **puerta parada**, en cualquier punto del recorrido;
+- la **energía cinética** de la hoja en movimiento;
+- y lo que cuesta **abrirla a mano con el motor parado**.
+
+Los tiempos mínimos de apertura y desplazamiento salen de las tablas del anexo
+de la norma, según la anchura y la masa de la hoja. La aplicación te remite a
+ellas; no se copian aquí porque la norma es de pago.
+
+> **Y una salvedad que la propia norma pone:** el movimiento de baja energía
+> solo se puede considerar suficiente cuando el análisis de riesgos ha tenido en
+> cuenta a los usuarios que son personas mayores, enfermas, con movilidad
+> reducida, con discapacidad o niños, y concluye que para ellos el riesgo es
+> mínimo. En un colegio o en una residencia, eso hay que pensarlo, no darlo por
+> hecho.
+
 ### El mínimo de la norma y el criterio del instalador son dos cosas
 
 Esto es de oficio y conviene fijarlo, porque confundirlo es de donde salen los
@@ -1522,4 +1566,4 @@ eso cuesta más.
 
 ---
 
-*Ariza Puertas y Automatismos S.L.U. · Material de formación · Describe la versión 2026.12.03-1 de Safe2door*
+*Ariza Puertas y Automatismos S.L.U. · Material de formación · Describe la versión 2026.12.03-2 de Safe2door*
