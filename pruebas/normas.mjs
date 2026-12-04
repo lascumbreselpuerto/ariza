@@ -285,6 +285,92 @@ paso('y dice de qué norma y de qué apartado sale',
 paso('y va marcado como verificado contra el ejemplar', enObra.validado);
 
 /* ================================================================
+   Evacuación y baja energía, de la UNE-EN 16005
+   ================================================================ */
+/* Segunda tanda del 03-12-2026, con el ejemplar delante. Lo que se vigila no es
+   que los números estén escritos, sino que lleguen al sitio donde el técnico
+   los necesita: al lado de la comprobación, con su método y con el apartado.
+
+   Lo de evacuación no es una comprobación más: si una puerta de un recorrido de
+   evacuación no abre, lo que está en juego no es una lesión. */
+bloque('Evacuación y baja energía');
+
+const evac = await T(() => {
+  const g = window.__T;
+  const lim = t => {
+    const a = g.ayudaDePunto ? g.ayudaDePunto({ t }, 'peatonal') : null;
+    return { valor: (a && a.limite && a.limite.valor) || '',
+             fuente: (a && a.limite && a.limite.fuente) || '',
+             como: (a && a.como) || '' };
+  };
+  const guion = (g.GUIONES_FABRICA || {})['Peatonal automática'] || [];
+  return {
+    antipanico: lim('Fuerza para activar el antipánico'),
+    abre: lim('Tiempo de apertura en sentido de evacuación'),
+    corte: lim('Tiempo de apertura con la corriente cortada'),
+    suelo: lim('Ranuras de guía en el suelo y altura del umbral'),
+    reposo: lim('Baja energía: fuerza con la puerta en reposo'),
+    manualBe: lim('Baja energía: fuerza de apertura manual con el motor parado'),
+    manual: lim('Fuerza de accionamiento manual de la hoja'),
+    enGuion: ['Fuerza para activar el antipánico',
+              'Tiempo de apertura en sentido de evacuación',
+              'Tiempo de apertura con la corriente cortada',
+              'Pictograma antipánico colocado y visible',
+              'Baja energía: fuerza con la puerta en reposo']
+             .filter(t => guion.some(x => x.t === t)),
+  };
+});
+paso('las comprobaciones de evacuación y baja energía están en el guión',
+  evac.enGuion.length === 5, evac.enGuion.length + ' de 5');
+paso('el antipánico tiene su límite y su forma de medirlo',
+  /220/.test(evac.antipanico.valor) && /1\.000 mm/.test(evac.antipanico.valor),
+  evac.antipanico.valor.slice(0, 70));
+paso('y también el caso de la hoja con cierrapuertas',
+  /150/.test(evac.antipanico.valor));
+paso('el tiempo de apertura dice el porcentaje, el tiempo y la excepción telescópica',
+  /80 %/.test(evac.abre.valor) && /3 s/.test(evac.abre.valor) && /telesc/i.test(evac.abre.valor),
+  evac.abre.valor.slice(0, 80));
+paso('y avisa de que por encima de 2 metros se calcula en proporción',
+  /proporci/i.test(evac.abre.valor));
+paso('con la corriente cortada el límite es otro, y lo dice',
+  /8 s/.test(evac.corte.valor), evac.corte.valor.slice(0, 60));
+paso('el método de esa prueba avisa de que deja la puerta abierta',
+  /avisa|avise/i.test(evac.corte.como), evac.corte.como.slice(-60));
+paso('la ranura del suelo y el umbral llevan sus dos medidas',
+  /20 mm/.test(evac.suelo.valor) && /12 mm/.test(evac.suelo.valor), evac.suelo.valor.slice(0, 70));
+paso('la baja energía lleva la fuerza en reposo Y la energía cinética',
+  /67 N/.test(evac.reposo.valor) && /1,69 J/.test(evac.reposo.valor), evac.reposo.valor.slice(0, 70));
+paso('y la apertura con el motor parado, la suya',
+  /90 N/.test(evac.manualBe.valor), evac.manualBe.valor.slice(0, 50));
+paso('el accionamiento manual tiene su límite y dice que el viento no cuenta',
+  /220 N/.test(evac.manual.valor) && /viento/i.test(evac.manual.valor),
+  evac.manual.valor.slice(0, 60));
+/* Y lo que hace defendible un informe: de qué apartado sale cada número */
+/* Las distancias de seguridad de una peatonal tampoco son las de la 12604:
+   la 16005 las da por partes del cuerpo. */
+const dist = await T(() => {
+  const g = window.__T;
+  const a = g.ayudaDePunto
+    ? g.ayudaDePunto({ t:'Zonas de atrapamiento entre hoja y jamba protegidas' }, 'peatonal') : null;
+  const b = g.ayudaDePunto
+    ? g.ayudaDePunto({ t:'Zonas de atrapamiento entre hoja y jamba protegidas' }, 'corredera') : null;
+  return { peat: (a && a.limite && a.limite.valor) || '',
+           fuente: (a && a.limite && a.limite.fuente) || '',
+           gar: (b && b.limite && b.limite.valor) || '' };
+});
+paso('en peatonal, la separación segura la da la 16005 por partes del cuerpo',
+  /dedos/i.test(dist.peat) && /cabeza/i.test(dist.peat) && /cuerpo/i.test(dist.peat),
+  dist.peat.slice(0, 70));
+paso('y dice su apartado', /5\.8\.12/.test(dist.fuente), dist.fuente);
+paso('en una de garaje ese límite sigue sin cargarse: su norma es otra y no la tenemos',
+  !dist.gar, dist.gar || 'sin límite, como debe ser');
+
+paso('cada límite dice su apartado de la norma',
+  /5\.9/.test(evac.antipanico.fuente) && /5\.8\.9/.test(evac.reposo.fuente) &&
+  /5\.6/.test(evac.manual.fuente),
+  evac.antipanico.fuente + ' | ' + evac.reposo.fuente);
+
+/* ================================================================
    Final
    ================================================================ */
 console.log('\n'+ok+' bien, '+mal+' mal.');
