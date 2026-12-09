@@ -1923,6 +1923,123 @@ paso('y lo que solo se parece, no',
 /* ================================================================
    Final
    ================================================================ */
+
+/* ================================================================
+   Cambiar un presupuesto después de mandarlo    09-12-2026
+
+   DE DÓNDE SALE
+   David, 09-12-2026: «también me gustaría poder modificar los
+   presupuestos incluso cuando se ha dado a enviar o cerrar.
+   Deberíamos de poder modificar cualquier punto de los presupuestos
+   siempre, incluso aunque lo haya abierto el cliente.»
+
+   Hasta hoy, en cuanto dejaba de ser borrador el editor se quedaba
+   en solo lectura con un cartel que mandaba duplicarlo. La
+   intención era buena, pero significaba que una errata en el título
+   obligaba a hacer un presupuesto nuevo, con otra referencia, y a
+   explicarle al cliente por qué le llegan dos.
+
+   Lo que se vigila aquí es el cambio Y su contrapartida: que se
+   pueda tocar todo, y que quede el rastro de lo que se tocó. Sin
+   rastro, esto sería poder cambiarle el precio a una oferta aceptada
+   sin que quedara nada, y eso es peor que el candado.
+   ================================================================ */
+bloque('Un presupuesto se puede cambiar siempre, y queda el rastro');
+
+const cambiar = await T(async (id) => {
+  const g = window.__T;
+  const p = g.presuDe(id);
+  /* El presupuesto de las pruebas anteriores ya está emitido y enviado */
+  g.dlgPresupuesto(id, null, true);
+  await new Promise(r => setTimeout(r, 350));
+  const campos = {
+    titulo: !!document.getElementById('pz-titulo'),
+    titBloqueado: (document.getElementById('pz-titulo')||{}).disabled,
+    cliente: (document.getElementById('pz-cli')||{}).disabled,
+    descuento: (document.getElementById('pz-dto')||{}).disabled,
+    hayGuardar: !!document.querySelector('[data-act="pz-guardar"]'),
+    aviso: (document.getElementById('dlg-form')||{}).textContent || '',
+  };
+  g.cerrarDlg();
+  return { estado: p.estado, enviado: !!p.enviado_el, campos };
+}, nuevoBorrador.id);
+paso('el presupuesto de la prueba ya había salido de la casa',
+  cambiar.estado !== 'borrador', cambiar.estado);
+paso('aun así el título se puede escribir',
+  cambiar.campos.titulo === true && !cambiar.campos.titBloqueado);
+paso('y el cliente también',      !cambiar.campos.cliente);
+paso('y el descuento',            !cambiar.campos.descuento);
+paso('y hay botón de guardar',    cambiar.campos.hayGuardar === true);
+paso('ya no dice que no se toca',
+  !/no se toca/i.test(cambiar.campos.aviso), cambiar.campos.aviso.slice(0, 60));
+paso('pero avisa de dónde está ese presupuesto',
+  /en manos del cliente|ya está emitido|ya ha aceptado|está firmado/i.test(cambiar.campos.aviso));
+paso('y de que lo que se cambie queda apuntado',
+  /queda apuntado|se guarda quién lo cambia/i.test(cambiar.campos.aviso));
+
+/* Qué se apunta, exactamente. La frase es lo que alguien leerá dentro de seis
+   meses, así que se mira que diga algo, no que tenga los campos. */
+const frase = await T(() => {
+  const g = window.__T;
+  const antes = { id:'x', titulo:'Puerta del muelle', descripcion:'Lo de siempre',
+    condiciones:'A 30 días', cliente_id:'c1', puerta_id:'p1',
+    total:6000, base:4958.68, descuento:0, tipo_iva:21, validez_dias:30 };
+  const igual = Object.assign({}, antes);
+  const subida = Object.assign({}, antes, { total:6500, base:5371.90 });
+  const titulo = Object.assign({}, antes, { titulo:'Puerta del muelle 2' });
+  const varias = Object.assign({}, antes, { total:6500, titulo:'Otro', descuento:100 });
+  return {
+    sinCambios: g.queCambiaEnPresu(antes, igual, { lineas:[] }),
+    importe:    g.queCambiaEnPresu(antes, subida, { lineas:[] }),
+    titulo:     g.queCambiaEnPresu(antes, titulo, { lineas:[] }),
+    varias:     g.queCambiaEnPresu(antes, varias, { lineas:[] }),
+  };
+});
+paso('guardar sin tocar nada NO se apunta como un cambio',
+  frase.sinCambios === '', '«'+frase.sinCambios+'»');
+/* El separador de miles depende de la configuración del navegador, así que se
+   acepta con punto y sin él: lo que importa es que salgan las dos cifras. */
+paso('un cambio de importe se cuenta con las dos cifras',
+  /6\.?000,00/.test(frase.importe) && /6\.?500,00/.test(frase.importe), frase.importe);
+paso('y lo demás se dice por su nombre, no por el del campo',
+  /el título/.test(frase.titulo) && !/titulo:/.test(frase.titulo), frase.titulo);
+paso('y si se tocan varias cosas, salen todas',
+  /importe/.test(frase.varias) && /título/.test(frase.varias) && /descuento/.test(frase.varias),
+  frase.varias);
+
+/* ================================================================
+   El historial de presupuestos del cliente      09-12-2026
+
+   David: «En clientes sale historial de asistencia y está perfecto,
+   pero también necesito que salga historial de presupuestos, incluso
+   que me salgan marcados los aceptados y los no aceptados».
+   ================================================================ */
+bloque('El historial de presupuestos, en la ficha del cliente');
+
+const hist = await T((id) => {
+  const g = window.__T;
+  const p = g.presuDe(id);
+  const h = g.vistaFichaCliente(p.cliente_id);
+  return {
+    hay: /Historial de presupuestos/.test(h),
+    laReferencia: p.referencia ? h.indexOf(p.referencia) >= 0 : true,
+    elTitulo: h.indexOf(p.titulo) >= 0,
+    elEstado: /chip (ok|aviso|mal|gris) sin/.test(h),
+    losTotales: /en el aire/.test(h) && /aceptado/.test(h),
+    abreElPresupuesto: /data-act="presu-abrir"/.test(h),
+    /* Y el de asistencias sigue donde estaba */
+    sigueElDeAsistencias: /Historial de asistencias/.test(h),
+  };
+}, nuevoBorrador.id);
+paso('la ficha del cliente tiene historial de presupuestos', hist.hay === true);
+paso('con la referencia de cada uno',        hist.laReferencia === true);
+paso('su título',                            hist.elTitulo === true);
+paso('y su estado con color',                hist.elEstado === true);
+paso('arriba, lo aceptado y lo que sigue en el aire', hist.losTotales === true);
+paso('y cada uno se abre desde ahí',         hist.abreElPresupuesto === true);
+paso('sin quitar el historial de asistencias, que ya estaba',
+  hist.sigueElDeAsistencias === true);
+
 console.log('\n'+ok+' bien, '+mal+' mal.');
 const graves = errores.filter(x => !/fonts\.googleapis|ERR_TUNNEL|ERR_NAME|net::ERR|provocado por la prueba/.test(x));
 if (graves.length) console.log('Errores de JavaScript:\n'+graves.join('\n'));
