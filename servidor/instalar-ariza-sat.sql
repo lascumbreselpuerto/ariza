@@ -373,6 +373,18 @@ exception when others then
 end $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.articulo_coste()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+begin
+  if new.precio_compra is not null then
+    new.coste := round(coalesce(new.precio_compra, 0) + coalesce(new.logistica, 0), 2);
+  end if;
+  return new;
+end $function$
+;
+
 CREATE OR REPLACE FUNCTION public.aviso_dueno()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -1778,7 +1790,9 @@ create table if not exists public.articulos (
   foto_ruta text,
   precio_venta numeric,
   proveedor_id uuid,
-  ubicacion_id uuid
+  ubicacion_id uuid,
+  precio_compra numeric(10,2),
+  logistica numeric(10,2)
 );
 
 create table if not exists public.aviso_puertas (
@@ -4051,6 +4065,9 @@ create or replace view public.visitas_sin_puerta as
 -- puerta de un mensaje que llega sin ella.
 -- ==========================================================================
 
+drop trigger if exists articulos_coste on public.articulos;
+CREATE TRIGGER articulos_coste BEFORE INSERT OR UPDATE OF precio_compra, logistica, coste ON public.articulos FOR EACH ROW EXECUTE FUNCTION articulo_coste();
+
 drop trigger if exists articulos_normaliza_ean on public.articulos;
 CREATE TRIGGER articulos_normaliza_ean BEFORE INSERT OR UPDATE OF ean ON public.articulos FOR EACH ROW EXECUTE FUNCTION normaliza_ean();
 
@@ -4061,9 +4078,9 @@ drop trigger if exists avisos_avisar_llegada on public.avisos;
 CREATE TRIGGER avisos_avisar_llegada AFTER UPDATE OF hora_inicio ON public.avisos FOR EACH ROW EXECUTE FUNCTION avisar_llegada();
 
 drop trigger if exists avisos_dueno on public.avisos;
-CREATE TRIGGER avisos_dueno BEFORE INSERT ON public.avisos FOR EACH ROW EXECUTE FUNCTION aviso_dueno();
 
 drop trigger if exists avisos_notificar on public.avisos;
+
 CREATE TRIGGER avisos_notificar AFTER INSERT OR UPDATE ON public.avisos FOR EACH ROW EXECUTE FUNCTION notificar_aviso();
 
 drop trigger if exists avisos_sellar_alta on public.avisos;
@@ -4952,6 +4969,12 @@ grant execute on function public.avisar_mensaje() to anon;
 grant execute on function public.avisar_mensaje() to authenticated;
 
 grant execute on function public.avisar_mensaje() to service_role;
+
+grant execute on function public.articulo_coste() to anon;
+
+grant execute on function public.articulo_coste() to authenticated;
+
+grant execute on function public.articulo_coste() to service_role;
 
 grant execute on function public.aviso_dueno() to anon;
 
