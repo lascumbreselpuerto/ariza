@@ -2107,6 +2107,12 @@ async function cargar(){
      dos campos que la base no tiene. */
   const dc = await sb.from('articulos').select('precio_compra, logistica').limit(1);
   S.sinCosteProducto = !!dc.error;
+  /* El rastro de lo que se cambia en un presupuesto ya mandado:
+     servidor/presupuesto-cambios.sql. Sin esa tabla se puede cambiar igual,
+     pero no queda apuntado quién ni qué había antes, y la ficha lo dice en vez
+     de callárselo. */
+  const pc = await sb.from('presupuesto_cambios').select('id').limit(1);
+  S.sinCambiosPresu = !!pc.error;
   /* ---- El almacén ----
      Las existencias no se guardan en ninguna columna: se leen de la vista, que
      las suma de los movimientos. Si falta el SQL del almacén, la aplicación
@@ -2174,7 +2180,7 @@ async function cargar(){
      siquiera aparece. Los artículos CON su coste se leen aparte de la vista del
      catálogo, que es la que no los trae, y solo para quien puede verlos. */
   if (esGestion()){
-    const [pr, pl, ar, tx, pe, pv, ad] = await Promise.all([
+    const [pr, pl, ar, tx, pe, pv, ad, pcb] = await Promise.all([
       sb.from('presupuestos').select('*').order('creado', { ascending:false }).range(0, 4999),
       sb.from('presupuesto_lineas').select('*').order('orden').range(0, 19999),
       sb.from('articulos').select('*').order('descripcion').range(0, 19999),
@@ -2182,12 +2188,23 @@ async function cargar(){
       sb.from('presupuesto_envios').select('*').order('cuando', { ascending:false }).range(0, 4999),
       sb.from('presupuesto_visitas').select('*').order('cuando', { ascending:false }).range(0, 9999),
       sb.from('presupuesto_adjuntos').select('*').order('orden').range(0, 9999),
+      /* Los cambios hechos a presupuestos que ya habían salido (09-12-2026).
+         Se traen con lo demás y no de uno en uno porque el DOCUMENTO los
+         necesita: lleva la fecha de la última actualización, y ese dato no
+         puede faltar según desde dónde se abra el papel. La tabla es pequeña
+         por definición: solo guarda cambios posteriores al envío. */
+      sb.from('presupuesto_cambios').select('*').order('cuando', { ascending:false }).range(0, 4999),
     ]);
     S.presuAdjuntos = ad.error ? [] : (ad.data || []);
     S.sinAdjuntos = !!ad.error;
     S.presuEnvios  = pe.error ? [] : (pe.data || []);
     S.presuVisitas = pv.error ? [] : (pv.data || []);
     S.sinSeguimiento = !!(pe.error || pv.error);
+    /* Agrupados por presupuesto, que es como se consultan siempre */
+    S.cambiosPresu = {};
+    if (!pcb.error) (pcb.data || []).forEach(x => {
+      (S.cambiosPresu[x.presupuesto_id] = S.cambiosPresu[x.presupuesto_id] || []).push(x);
+    });
     S.sinPresupuestos = !!pr.error;
     S.presupuestos = pr.error ? [] : (pr.data || []);
     S.presuLineas = pl.error ? [] : (pl.data || []);
@@ -2201,6 +2218,7 @@ async function cargar(){
     S.textosPresu = []; S.sinTextos = true;
     S.presuEnvios = []; S.presuVisitas = []; S.sinSeguimiento = true;
     S.presuAdjuntos = []; S.sinAdjuntos = true;
+    S.cambiosPresu = {};
   }
   /* Los contactos los ve todo el equipo: el técnico también necesita saber a
      quién preguntar por el portón cuando llega a la obra. Los proveedores y
@@ -2311,7 +2329,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.09-2';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.09-3';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -4945,7 +4963,63 @@ function vistaFichaCliente(id){
   h += '<div class="panel"><div class="panel-h"><h3>Historial de asistencias</h3><span class="mini">'+asis.length+'</span></div>';
   if (!asis.length) h += '<p class="muted" style="margin:0">Sin asistencias registradas.</p>';
   else h += '<div class="avisos">'+asis.slice(0,30).map(tarjetaAviso).join('')+'</div>';
-  h += '</div></div>';
+  h += '</div>';
+
+  /* ---- El historial de presupuestos (09-12-2026) ----
+     David: «En clientes sale historial de asistencia y está perfecto, pero
+     también necesito que salga historial de presupuestos, incluso que me salgan
+     marcados los aceptados y los no aceptados».
+
+     Tenía razón y era un hueco raro: la ficha contaba todo lo que se le había
+     hecho a ese cliente y nada de lo que se le había ofrecido. Para saber si
+     una oferta seguía viva había que irse a Presupuestos y filtrar.
+
+     Los importes solo los ve gestión, como en todas partes. */
+  if (esGestion()){
+    const pzs = (S.presupuestos || [])
+      .filter(x => x.cliente_id === c.id)
+      .sort((a, b) => String(b.fecha || b.creado || '').localeCompare(String(a.fecha || a.creado || '')));
+    /* Dos números que se miran antes que la lista: cuánto se le ha vendido y
+       cuánto sigue en el aire esperando respuesta. */
+    const esVivo = x => ['emitido','enviado'].includes(estadoPresu(x));
+    const aceptados = pzs.filter(x => ['aceptado','convertido'].includes(estadoPresu(x)));
+    const vivos = pzs.filter(esVivo);
+    const suma = l => l.reduce((s, x) => s + (+x.total || 0), 0);
+
+    h += '<div class="panel"><div class="panel-h"><h3>Historial de presupuestos</h3>'+
+      '<span class="mini">'+pzs.length+'</span></div>';
+    if (!pzs.length)
+      h += '<p class="muted" style="margin:0">A este cliente no se le ha hecho ningún presupuesto.</p>';
+    else {
+      h += '<div class="fila" style="gap:14px;flex-wrap:wrap;margin:0 0 10px">'+
+        '<span class="mini"><b>'+aceptados.length+'</b> aceptado'+(aceptados.length===1?'':'s')+
+          ' · <b>'+eur(suma(aceptados))+'</b></span>'+
+        '<span class="mini"><b>'+vivos.length+'</b> en el aire · <b>'+eur(suma(vivos))+'</b></span>'+
+        '</div>'+
+        '<div class="lista">'+
+        pzs.slice(0, 40).map(x => {
+          const e = ESTADOS_PRESU[estadoPresu(x)] || ESTADOS_PRESU.borrador;
+          const cb = cambiosDePresu(x.id).length;
+          return '<button class="item" data-act="presu-abrir" data-id="'+x.id+'">'+
+            '<span class="qr">'+esc((x.referencia || 'PR').slice(-4))+'</span>'+
+            '<span><span class="tit">'+esc(x.titulo || 'Sin título')+'</span>'+
+            '<span class="sub">'+esc(x.referencia || 'Borrador')+
+              (x.fecha ? ' · '+esc(fechaCorta(x.fecha)) : '')+
+              ' · <b>'+eur(x.total)+'</b></span>'+
+            '<span class="sub"><span class="chip '+e.c+' sin">'+e.t+'</span>'+
+              (x.aceptado_el ? ' Aceptado el '+esc(fechaCorta(x.aceptado_el)) : '')+
+              (x.rechazado_el ? ' Rechazado el '+esc(fechaCorta(x.rechazado_el))+
+                (x.rechazado_motivo ? ': '+esc(x.rechazado_motivo) : '') : '')+
+              (cb ? ' · <span class="mini">cambiado '+cb+(cb===1?' vez':' veces')+' después de mandarlo</span>' : '')+
+            '</span></span></button>';
+        }).join('')+'</div>';
+      if (pzs.length > 40)
+        h += '<p class="mini" style="margin:8px 0 0">Se enseñan los 40 últimos. Los demás, en Presupuestos.</p>';
+    }
+    h += '</div>';
+  }
+
+  h += '</div>';
   return h;
 }
 
@@ -5277,6 +5351,10 @@ const QUE_HACE_FALTA = [
   { marca:'sinSitioMaterial', fichero:'sitio-material.sql', que:'En qué almacén se guarda cada material',
     pierdes:'La ficha solo pregunta «dónde está en la nave», con un texto libre: no se '+
             'puede decir en QUÉ almacén se guarda ni buscar por él.' },
+  { marca:'sinCambiosPresu', fichero:'presupuesto-cambios.sql',
+    que:'El rastro de lo que se cambia en un presupuesto ya mandado',
+    pierdes:'Un presupuesto mandado se puede cambiar igual, pero no queda apuntado quién lo '+
+            'cambió ni qué importe tenía antes, que es justo lo que te respalda si se discute.' },
   { marca:'sinCosteProducto', fichero:'coste-producto.sql',
     que:'Precio de compra y logística, por separado',
     pierdes:'La ficha pide un solo precio de compra, que es el coste. Los portes van '+
@@ -7699,6 +7777,28 @@ function pintarFichaPresu(){
       'presupuesto, no el correo. Si abres tú el enlace para comprobarlo, también cuenta.</p></div>';
   }
 
+  /* ---- Lo que se le ha cambiado después de mandarlo (09-12-2026) ----
+     Desde hoy un presupuesto se puede cambiar en cualquier estado, así que esto
+     es la otra mitad del cambio: lo que se tocó, quién y cuándo. Va en la ficha
+     y no escondido, porque el día que haga falta se busca con prisa. */
+  {
+    const cbs = cambiosDePresu(p.id);
+    if (cbs.length){
+      h += '<div class="grupo"><h3>Lo que se ha cambiado después de mandarlo</h3>'+
+        '<p class="mini" style="margin:0 0 8px">'+cbs.length+
+        (cbs.length === 1 ? ' cambio' : ' cambios')+' desde que salió de la casa.</p>'+
+        '<ul class="mini" style="margin:0;padding-left:18px">'+
+        cbs.slice(0, 20).map(c => '<li>'+esc(fechaHora(c.cuando))+
+          (c.por ? ' · '+esc(c.por) : '')+
+          (c.aceptado_antes ? ' <b>(ya estaba aceptado)</b>'
+            : (c.visto_cliente ? ' <b>(ya estaba en manos del cliente)</b>' : ''))+
+          '<br>'+esc(c.que_cambio || 'Se guardó sin cambios de importe.')+'</li>').join('')+
+        '</ul></div>';
+    } else if (!S.sinCambiosPresu && presuSalido(p)){
+      h += '<p class="mini" style="margin:0 0 12px">Desde que salió no se le ha cambiado nada.</p>';
+    }
+  }
+
   h += '<div class="pie"><span class="sp"></span>'+
     '<button type="button" class="btn plana" data-cerrar>Cerrar</button></div>';
   abrirDlg(h, null);
@@ -7706,7 +7806,24 @@ function pintarFichaPresu(){
 
 function pintarEditorPresu(){
   const d = S.presu;
-  const editable = d.estado === 'borrador';
+  /* ---- Un presupuesto se puede cambiar siempre (09-12-2026) ----
+     David: «me gustaría poder modificar los presupuestos incluso cuando se ha
+     dado a enviar o cerrar. Deberíamos de poder modificar cualquier punto de
+     los presupuestos siempre, incluso aunque lo haya abierto el cliente».
+
+     Hasta hoy, en cuanto dejaba de ser borrador el editor se quedaba en solo
+     lectura. La intención era buena: que la oferta que recibió el cliente
+     siguiera diciendo lo que decía. Pero en el día a día eso significa que una
+     errata en el título o una línea que sobra obligan a hacer un presupuesto
+     nuevo, con otra referencia, y a explicarle al cliente por qué le llegan
+     dos.
+
+     Lo que se conserva es la HISTORIA, no el candado: al guardar uno que ya
+     había salido queda apuntado quién lo cambió, cuándo, en qué estado estaba y
+     qué importe tenía antes. Eso es lo que separa corregir una errata de
+     cambiar el precio por detrás. */
+  const editable = true;
+  const salido = presuSalido(d.id ? (presuDe(d.id) || d) : d);
   const tot = totalesPresu(d.lineas, d.descuento, d.tipo_iva);
   const p = d.id ? presuDe(d.id) : null;
   const est = ESTADOS_PRESU[estadoPresu(p || d)] || ESTADOS_PRESU.borrador;
@@ -7717,10 +7834,37 @@ function pintarEditorPresu(){
     (p && p.aceptado_el ? ' Aceptado por <b>'+esc(p.aceptado_por||'')+'</b> el '+esc(fechaHora(p.aceptado_el)) : '')+
     (p && p.rechazado_el ? ' Rechazado el '+esc(fechaCorta(p.rechazado_el)) : '')+'</p>';
 
-  if (!editable)
-    h += '<div class="sin-ficha" style="background:var(--aviso-bg);color:var(--aviso);margin-bottom:10px">'+
-      'Este presupuesto ya salió de la casa, así que no se toca. Si hay que cambiar algo, se duplica '+
-      'y se manda uno nuevo: la oferta que recibió el cliente tiene que seguir diciendo lo que decía.</div>';
+  /* El aviso cambia según dónde esté: no es lo mismo corregir uno emitido que
+     todavía no ha salido, que uno que el cliente ya tiene, que uno que ya ha
+     aceptado y firmado. Las tres cosas se pueden hacer; lo que cambia es lo que
+     hay que saber antes de hacerlas. */
+  if (salido && p){
+    const firmado  = !!p.firma_el;
+    const aceptado = !!p.aceptado_el;
+    const enManos  = !!p.enviado_el;
+    const grave = firmado || aceptado;
+    h += '<div class="sin-ficha" style="background:var(--'+(grave?'mal':'aviso')+'-bg);'+
+      'color:var(--'+(grave?'mal':'aviso')+');margin-bottom:10px">'+
+      (firmado
+        ? '<b>Cuidado: este presupuesto está firmado por el cliente.</b><br>'+
+          'Lo firmó '+esc(p.firma_nombre||'el cliente')+' el '+esc(fechaHora(p.firma_el))+
+          '. Lo puedes cambiar, pero el papel que firmó dejará de decir lo que dice ahora. '+
+          'Para un cambio de precio o de alcance, lo honrado es duplicarlo y mandar uno nuevo.'
+      : aceptado
+        ? '<b>Cuidado: el cliente ya ha aceptado este presupuesto.</b><br>'+
+          'Lo aceptó '+esc(p.aceptado_por||'')+' el '+esc(fechaHora(p.aceptado_el))+
+          '. Lo puedes cambiar, pero lo que aceptó era otra cosa. Para un cambio de precio o '+
+          'de alcance, duplícalo y manda uno nuevo.'
+      : enManos
+        ? '<b>Este presupuesto ya está en manos del cliente.</b><br>'+
+          'Salió el '+esc(fechaHora(p.enviado_el))+(p.enviado_a ? ' a '+esc(p.enviado_a) : '')+
+          '. Si lo cambias, su enlace pasa a enseñar lo nuevo: avísale, o se encontrará otra '+
+          'oferta al abrirlo.'
+        : '<b>Este presupuesto ya está emitido, con su número.</b><br>'+
+          'Todavía no consta que haya salido, así que cambiarlo no tiene mayor problema.')+
+      '<br><span class="mini">Se guarda quién lo cambia, cuándo y qué importe había antes. '+
+      'Eso sale en la ficha y en el libro.</span></div>';
+  }
 
   /* Cabecera */
   const cli = d.cliente_id ? clienteDe(d.cliente_id) : null;
@@ -8550,6 +8694,58 @@ async function presupuestoDesdeAsistencia(av){
 }
 
 /* ---- Guardar, emitir y convertir ---- */
+/* ---- Qué se ha tocado, en palabras (09-12-2026) ----
+   Lo que se guarda en el historial no es un volcado de campos: es una frase que
+   se entiende seis meses después. «Cambió el importe: de 6.000,00 € a 6.500,00 €»
+   dice algo; «base: 4958.68 → 5371.90» no.
+
+   Devuelve cadena vacía cuando no ha cambiado nada que importe, y entonces no se
+   apunta nada: guardar sin tocar no es un cambio, y llenar el historial de
+   líneas vacías es la forma de que nadie lo mire. */
+function queCambiaEnPresu(antes, o, d){
+  if (!antes) return '';
+  const trozos = [];
+  const txt = (a, b) => String(a == null ? '' : a).trim() !== String(b == null ? '' : b).trim();
+  const num = (a, b) => Math.round((+a || 0) * 100) !== Math.round((+b || 0) * 100);
+  if (num(antes.total, o.total))
+    trozos.push('el importe, de '+eur(antes.total)+' a '+eur(o.total));
+  if (txt(antes.titulo, o.titulo)) trozos.push('el título');
+  if (txt(antes.descripcion, o.descripcion)) trozos.push('lo que se propone');
+  if (txt(antes.condiciones, o.condiciones)) trozos.push('las condiciones');
+  if (antes.cliente_id !== o.cliente_id) trozos.push('el cliente');
+  if ((antes.puerta_id || null) !== (o.puerta_id || null)) trozos.push('la puerta');
+  if (num(antes.descuento, o.descuento)) trozos.push('el descuento');
+  if (num(antes.tipo_iva, o.tipo_iva)) trozos.push('el tipo de IVA');
+  if (+antes.validez_dias !== +o.validez_dias) trozos.push('la validez');
+  /* Las líneas: lo que más cambia y lo que más se discute. Se dice cuántas hay
+     ahora y cuántas había, que es lo que se mira de un vistazo. */
+  const nAntes = (lineasDe(antes.id) || []).filter(l => l.tipo !== 'texto').length;
+  const nAhora = ((d && d.lineas) || []).filter(l => l.tipo !== 'texto').length;
+  if (nAntes !== nAhora)
+    trozos.push('las líneas, de '+nAntes+' a '+nAhora);
+  else if (num(antes.base, o.base) && !num(antes.total, o.total))
+    trozos.push('el detalle de las líneas');
+  if (!trozos.length) return '';
+  return 'Se cambió '+trozos.join('; ')+'.';
+}
+
+/* Los cambios de un presupuesto. Se traen con el resto al cargar, porque el
+   DOCUMENTO los necesita para poner la fecha de la última actualización y ese
+   dato no puede faltar según desde dónde se abra el papel. Esta función
+   refresca los de uno solo, justo después de cambiarlo, para que la ficha diga
+   la verdad sin esperar a la siguiente recarga. */
+async function cargarCambiosPresu(id){
+  if (S.sinCambiosPresu || !id) return [];
+  try {
+    const { data, error } = await sb.rpc('cambios_del_presupuesto', { p_presupuesto: id });
+    if (error) throw error;
+    S.cambiosPresu = S.cambiosPresu || {};
+    S.cambiosPresu[id] = data || [];
+    return S.cambiosPresu[id];
+  } catch(_){ return []; }
+}
+const cambiosDePresu = id => (S.cambiosPresu || {})[id] || [];
+
 async function guardarPresupuesto(emitiendo){
   leerEditorPresu();
   const d = S.presu;
@@ -8582,8 +8778,31 @@ async function guardarPresupuesto(emitiendo){
       const p = presuDe(id);
       if (emitiendo && !p.referencia) o.referencia = siguienteReferenciaPresu();
       if (emitiendo && !p.token) o.token = tokenPresu();
+      /* ---- El rastro de lo que se cambia después de mandarlo (09-12-2026) ----
+         Desde hoy un presupuesto se puede cambiar en cualquier estado. Lo que no
+         se pierde es la historia: si ya había salido de la casa, queda apuntado
+         qué se tocó y qué importe tenía antes. Se calcula ANTES del update,
+         porque después ya no hay con qué comparar. */
+      const eraSalido = presuSalido(p);
+      const queCambio = eraSalido ? queCambiaEnPresu(p, o, d) : '';
+      const totalAntes = p ? p.total : null, baseAntes = p ? p.base : null;
       const { error } = await sb.from('presupuestos').update(o).eq('id', id);
       if (error) throw error;
+      if (eraSalido && queCambio && !S.sinCambiosPresu){
+        /* Si esto falla, el presupuesto ya está guardado y no se pierde el
+           trabajo: se dice, porque un cambio sin rastro es justo lo que no
+           queríamos, y quien lo hizo tiene que saber que no quedó apuntado. */
+        try {
+          const r = await sb.rpc('apuntar_cambio_presupuesto',
+            { p_presupuesto: id, p_que: queCambio,
+              p_total_antes: totalAntes, p_base_antes: baseAntes });
+          if (r.error) throw r.error;
+          await cargarCambiosPresu(id);
+        } catch(err){
+          toast('Guardado, pero el cambio no ha quedado apuntado en el historial: '+
+                (err.message || err));
+        }
+      }
     } else {
       o.creado_por = yo();
       /* El estado se escribe aquí y no se deja al valor por defecto de la
@@ -30033,6 +30252,16 @@ function documentoPresupuesto(id, op){
         dato('Válido hasta', p.valido_hasta ? fechaCorta(p.valido_hasta) : '')+
         dato('Puerta', pu ? [pu.codigo, pu.tipo, pu.ubicacion].filter(Boolean).join(' · ') : '')+
         dato('Situación', p.estado && p.estado !== 'borrador' ? est.t : '')+
+        /* ---- Si se cambió después de emitirlo, el papel lo dice (09-12-2026) ----
+           Desde hoy un presupuesto se puede modificar en cualquier estado. Un
+           documento que cambia sin decirlo es justo lo que no queremos: el
+           cliente puede tener impresa otra versión. No se cuentan las veces ni
+           quién lo hizo, que eso es de casa; se dice la fecha, que es lo que
+           permite comparar dos papeles. */
+        dato('Actualizado', (() => {
+          const cbs = cambiosDePresu(p.id);
+          return cbs.length ? fechaCorta(cbs[0].cuando) : '';
+        })())+
       '</div>'+
       '<div><h3>Datos del cliente</h3>'+
         dato('Cliente', cli ? cli.nombre : '')+
