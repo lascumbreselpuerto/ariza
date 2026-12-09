@@ -2089,6 +2089,12 @@ async function cargar(){
      que dejó de servir cuando hubo más de un almacén. */
   const sm = await sb.from('articulos').select('ubicacion_id').limit(1);
   S.sinSitioMaterial = !!sm.error;
+  /* El desglose del coste de un material: servidor/coste-producto.sql. Sin esas
+     dos columnas, la ficha sigue pidiendo un único precio de compra que es el
+     coste, como antes del 09-12-2026, en vez de fallar al guardar por mandar
+     dos campos que la base no tiene. */
+  const dc = await sb.from('articulos').select('precio_compra, logistica').limit(1);
+  S.sinCosteProducto = !!dc.error;
   /* ---- El almacén ----
      Las existencias no se guardan en ninguna columna: se leen de la vista, que
      las suma de los movimientos. Si falta el SQL del almacén, la aplicación
@@ -2293,7 +2299,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.09-1';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.09-2';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -3423,14 +3429,70 @@ const claveFecha = a => (a.fecha_prevista || (a.creado || '').slice(0, 10) || '9
 const porFecha = (a, b) => claveFecha(a) < claveFecha(b) ? -1 : (claveFecha(a) > claveFecha(b) ? 1 : 0);
 
 const TIPO_AVISO = ASISTENCIAS;
-function contactoAviso(a){
-  const tel = (a.contacto_telefono||'').trim();
+
+/* ---- A quién se llama en esta asistencia (09-12-2026) ----
+   David: «En asistencia, que aparezcan ver datos de clientes. Ahora mismo no
+   aparece», y «hemos querido llamar al cliente desde la aplicación, con el
+   botón de llamar al cliente, en las asistencias sobre todo, y no nos llama. O
+   incluso que no ha aparecido ese botón».
+
+   Lo segundo era esto, y es culpa mía: la asistencia solo miraba el contacto
+   que alguien hubiera escrito EN ESE AVISO. Si el aviso se creó sin rellenarlo,
+   porque el cliente ya estaba en la base y nadie lo volvió a teclear, no había
+   teléfono, no había datos y no salía el botón. Nunca caía a la ficha del
+   cliente.
+
+   Lo curioso es que para el CORREO sí estaba bien hecho desde hace tiempo: la
+   función correo_del_parte baja al cliente cuando el aviso no trae correo. Para
+   el teléfono no, y esa diferencia no la justifica nada.
+
+   Ahora hay un solo sitio que decide a quién se llama, y dice SIEMPRE de dónde
+   sale el número. Que el técnico sepa si llama a quien dio el aviso o al
+   teléfono general de la empresa cambia cómo saluda.
+
+   El orden es el mismo que usa el correo: lo escrito en el aviso, y si no, la
+   ficha del cliente del aviso, y si no, la del cliente de la puerta. */
+function limpiaTel(t){
+  /* Un número con espacios, guiones o paréntesis no siempre abre el marcador.
+     Se deja solo lo que un teléfono puede llevar: dígitos y el prefijo. */
+  const s = String(t || '').trim().replace(/[^\d+]/g, '');
+  return /^\+?\d{6,}$/.test(s) ? s : '';
+}
+function contactoDeAviso(a){
+  if (!a) return null;
+  const cliA = a.cliente_id ? clienteDe(a.cliente_id) : null;
+  const pu   = a.puerta_id ? puertaDe(a.puerta_id) : null;
+  const cliP = pu && pu.cliente_id ? clienteDe(pu.cliente_id) : null;
+  const cli  = cliA || cliP;
+  const nom  = (a.contacto_nombre||'').trim();
+  const tel  = (a.contacto_telefono||'').trim();
   const mail = (a.contacto_email||'').trim();
-  const nom = (a.contacto_nombre||'').trim();
-  if (!nom && !tel && !mail) return a.contacto ? esc(a.contacto) : '';
-  return [nom ? '<b>'+esc(nom)+'</b>' : '',
-          tel ? '<a href="tel:'+esc(tel.replace(/\s/g,''))+'">'+esc(tel)+'</a>' : '',
-          mail ? '<a href="mailto:'+esc(mail)+'">'+esc(mail)+'</a>' : ''].filter(Boolean).join(' · ');
+  const telC  = cli ? (cli.telefono||'').trim() : '';
+  const mailC = cli ? (cli.email||'').trim() : '';
+  return {
+    nombre: nom || (cli ? (cli.nombre||'').trim() : ''),
+    nombreDelAviso: !!nom,
+    telefono: tel || telC,
+    telDe: tel ? 'aviso' : (telC ? 'cliente' : ''),
+    email: mail || mailC,
+    mailDe: mail ? 'aviso' : (mailC ? 'cliente' : ''),
+    cliente: cli ? (cli.nombre||'').trim() : '',
+    /* El texto libre antiguo, de cuando el contacto era un solo campo */
+    libre: (a.contacto||'').trim(),
+  };
+}
+function contactoAviso(a){
+  const c = contactoDeAviso(a);
+  if (!c) return '';
+  if (!c.nombre && !c.telefono && !c.email) return c.libre ? esc(c.libre) : '';
+  const deDonde = d => d === 'cliente' ? '<span class="mini"> (de la ficha)</span>' : '';
+  const tel = limpiaTel(c.telefono);
+  return [c.nombre ? '<b>'+esc(c.nombre)+'</b>'+(c.nombreDelAviso ? '' : deDonde('cliente')) : '',
+          c.telefono
+            ? (tel ? '<a href="tel:'+esc(tel)+'">'+esc(c.telefono)+'</a>' : esc(c.telefono))+deDonde(c.telDe)
+            : '',
+          c.email ? '<a href="mailto:'+esc(c.email)+'">'+esc(c.email)+'</a>'+deDonde(c.mailDe) : '']
+    .filter(Boolean).join(' · ');
 }
 /* A cada técnico, un color fijo, para reconocerlo de un vistazo en las listas */
 function chipTecnico(a){
@@ -3729,6 +3791,15 @@ function tarjetaAviso(a){
     '<b>'+esc(nombreCliente(a))+'</b>'+
     '<span class="mini">'+esc([p.codigo, donde].filter(Boolean).join(' · '))+'</span><span class="sp"></span>'+
     (a.puerta_id ? '<button class="btn sm plana" data-act="abrir" data-id="'+a.puerta_id+'">Ver puerta</button>' : '')+
+    /* ---- Ver el cliente desde la asistencia (09-12-2026) ----
+       David: «En asistencia, que aparezcan ver datos de clientes. Ahora mismo
+       no aparece». Estaba el botón de la puerta y no el del cliente, y el
+       cliente es quien paga, quien tiene el contrato y a quien se llama. El
+       camino era irse a Clientes y buscarlo por el nombre. */
+    (() => { const ci = a.cliente_id ||
+               (a.puerta_id ? ((puertaDe(a.puerta_id)||{}).cliente_id || null) : null);
+      return ci ? '<button class="btn sm plana" data-act="abrir-cliente" data-id="'+ci+
+                  '">Ver cliente</button>' : ''; })()+
     (!a.cerrado && esGestion() ? '<button class="btn sm" data-act="asignar" data-id="'+a.id+'">Asignar</button>' : '')+
     '<button class="btn sm plana" data-act="aviso-editar" data-id="'+a.id+'">'+(a.cerrado?'Ver':'Editar')+'</button>'+
     (a.cerrado
@@ -3853,7 +3924,13 @@ function tarjetaTrabajo(a){
   const p = a.puerta_id ? (puertaDe(a.puerta_id) || {}) : {};
   const etQR = etiquetaDe(p);
   const donde = dondeAsistencia(a);
-  const tel = (a.contacto_telefono || '').trim();
+  /* ---- El teléfono, de donde haya (09-12-2026) ----
+     Antes esto era solo a.contacto_telefono, y por eso el botón de llamar
+     desaparecía en todas las asistencias creadas sin rellenar el contacto, que
+     son la mayoría cuando el cliente ya está en la base. Ahora baja a la ficha
+     del cliente, igual que hace el correo del parte desde hace tiempo. */
+  const cAv = contactoDeAviso(a) || {};
+  const tel = cAv.telefono || '';
   const ceT = centroDePuerta(p);
   const telSitio = ceT ? (ceT.contacto_telefono || '').trim() : '';
   const cli = nombreCliente(a);
@@ -3928,13 +4005,19 @@ function tarjetaTrabajo(a){
           x.f.map(y => y.texto.toLowerCase()).join('; ')+')').join(' · '))+'.</p>';
     })()+
     '<div class="trab-btns">'+
-      (tel ? '<a class="btn sm" href="tel:'+esc(tel.replace(/\s/g,''))+'">Llamar'+
-             (a.contacto_nombre ? ' a '+esc(a.contacto_nombre.split(' ')[0]) : '')+'</a>' : '')+
+      /* El botón dice a quién se llama, y si el número sale de la ficha del
+         cliente lo dice también: no es lo mismo llamar a quien dio el aviso que
+         al teléfono general de la empresa, y se saluda distinto. */
+      (limpiaTel(tel)
+        ? '<a class="btn sm" href="tel:'+esc(limpiaTel(tel))+'">Llamar'+
+          (cAv.nombre ? ' a '+esc(cAv.nombre.split(' ')[0]) : '')+
+          (cAv.telDe === 'cliente' ? ' <span class="mini">(ficha)</span>' : '')+'</a>'
+        : (tel ? '<span class="chip aviso sin">Teléfono raro: '+esc(tel)+'</span>' : ''))+
       /* El teléfono del sitio no es el de quien avisa: es el conserje o el
          encargado, y es a quien hay que llamar para que abran. Se ofrece aparte,
          y si no hay contacto en la asistencia, es el único que hay. */
-      (telSitio && telSitio.replace(/\s/g,'') !== tel.replace(/\s/g,'')
-        ? '<a class="btn sm" href="tel:'+esc(telSitio.replace(/\s/g,''))+'">Llamar al sitio'+
+      (limpiaTel(telSitio) && limpiaTel(telSitio) !== limpiaTel(tel)
+        ? '<a class="btn sm" href="tel:'+esc(limpiaTel(telSitio))+'">Llamar al sitio'+
           (ceT && ceT.contacto_nombre ? ' ('+esc(ceT.contacto_nombre.split(/[\s,;·]+/)[0])+')' : '')+'</a>' : '')+
       (donde ? '<a class="btn sm" target="_blank" rel="noopener" href="'+esc(MAPA(donde))+'">Cómo llegar</a>' : '')+
       (a.puerta_id ? '<button class="btn sm" data-act="abrir" data-id="'+a.puerta_id+'">Ficha de la puerta</button>' : '')+
@@ -5182,6 +5265,10 @@ const QUE_HACE_FALTA = [
   { marca:'sinSitioMaterial', fichero:'sitio-material.sql', que:'En qué almacén se guarda cada material',
     pierdes:'La ficha solo pregunta «dónde está en la nave», con un texto libre: no se '+
             'puede decir en QUÉ almacén se guarda ni buscar por él.' },
+  { marca:'sinCosteProducto', fichero:'coste-producto.sql',
+    que:'Precio de compra y logística, por separado',
+    pierdes:'La ficha pide un solo precio de compra, que es el coste. Los portes van '+
+            'metidos ahí a ojo o no van, y entonces el margen de ese material no es verdad.' },
   { marca:'sinProveedores', fichero:'catalogo.sql', que:'Fichas de proveedor',
     pierdes:'El proveedor es solo un nombre escrito, sin teléfono ni plazo de entrega.' },
   { marca:'sinConjuntos', fichero:'catalogo.sql', que:'Conjuntos de material',
@@ -27612,12 +27699,32 @@ function dlgAviso(puertaId, avisoId, clienteId, fecha){
        Se puede dejar sin marcar a nadie. Una asistencia recibida y todavía sin
        asignar tiene su sitio en «Sin asignar», que es donde debe estar hasta
        que alguien decida quién va. */
-    '<div class="campo full"><label>Técnicos asignados</label><div class="tecs-asignar">'+
+    /* ---- Decidir quién va, aunque la respuesta sea «todavía no se sabe» ----
+                                                                   09-12-2026
+       David: «Al crear asistencia, que tengamos obligatoriamente que asignar a
+       un técnico, y debemos de incluir como posibilidad el no asignado».
+
+       Hasta hoy no marcar a nadie valía como respuesta, y es que son dos cosas
+       distintas: «todavía no sé quién va» y «se me ha olvidado mirarlo». Las
+       dos dejaban el aviso igual, y la segunda es la que acaba en una visita
+       que nadie hace. Ahora hay que decir una de las dos, y «todavía no se
+       sabe» es una respuesta perfectamente válida: ese aviso aparece en «Sin
+       asignar» con su cuenta, que es donde tiene que estar.
+
+       Solo al CREAR. Editando una asistencia que ya existe no se obliga a
+       nada: quitarle el técnico a una asistencia asignada es una decisión
+       legítima y no hay que pedir permiso para ella. */
+    '<div class="campo full"><label>¿Quién va?</label><div class="tecs-asignar">'+
       activos().map(t => '<label class="tec-cas"><input type="checkbox" class="a-tec" value="'+t.id+'"'+
         (yaAsignados.indexOf(t.id) >= 0 ? ' checked' : '')+'><span>'+
         esc(t.nombre||'—')+(t.rol==='admin'?' (admin)':'')+'</span></label>').join('')+
-      '</div><span class="pista">Lo ven en «Mis asistencias» todos los que marques. '+
-      'Sin marcar a nadie, queda en «Sin asignar».</span></div>'+
+      (a ? '' :
+        '<label class="tec-cas" style="border-style:dashed">'+
+        '<input type="checkbox" id="a-sinasignar"><span>Todavía no se sabe</span></label>')+
+      '</div><span class="pista">Lo ven en «Mis asistencias» todos los que marques.'+
+      (a ? ' Sin marcar a nadie, queda en «Sin asignar».'
+         : ' Si aún no sabes quién va, marca «Todavía no se sabe»: queda en «Sin asignar», '+
+           'que es una lista que se mira, no un olvido.')+'</span></div>'+
     '<div class="campo"><label for="a-fecha">Visita prevista</label><input id="a-fecha" type="date" value="'+esc(d.fecha_prevista||'')+'"></div>'+
     /* ---- La ruta, desde la oficina (02-11-2026) ----
        Quien crea el aviso suele saber a qué zona va esa visita mejor que quien
@@ -27653,6 +27760,17 @@ function dlgAviso(puertaId, avisoId, clienteId, fecha){
   if (a) setTimeout(() => { pintarPuertasAviso(a.id); pintarRemate(a.id); pintarPerifericos(); }, 0);
   abrirDlg(h, async () => {
     const marcadosTec = [...document.querySelectorAll('.a-tec:checked')].map(x => x.value);
+    /* Al crear hay que haber dicho algo: o quién va, o que todavía no se sabe.
+       No es burocracia: una asistencia sin dueño por descuido es una visita que
+       no se hace, y el descuido no se distingue de la decisión. (09-12-2026) */
+    {
+      const sinSaber = document.getElementById('a-sinasignar');
+      if (!a && sinSaber && !marcadosTec.length && !sinSaber.checked)
+        return setErr('Di quién va. Si todavía no lo sabes, marca «Todavía no se sabe»: '+
+          'la asistencia queda en «Sin asignar» y se ve en su lista.');
+      if (!a && sinSaber && sinSaber.checked && marcadosTec.length)
+        return setErr('Has marcado un técnico y a la vez «Todavía no se sabe». Deja una de las dos.');
+    }
     /* El principal, igual que al reasignar: si el que ya lo era sigue marcado se
        queda, y si no, el primero de los que queden. */
     const tid = (d.tecnico_id && marcadosTec.indexOf(d.tecnico_id) >= 0) ? d.tecnico_id : (marcadosTec[0] || null);
@@ -29045,9 +29163,42 @@ function dlgArticulo(id, inicial){
       /* El lector se pinta solo al abrirlo: este div va vacío a propósito,
          porque lo rellena abrirLector, que es el único lector que hay. */
       '<div id="x-ean-lector" hidden class="campo full" style="border:1px solid var(--line);border-radius:8px;padding:10px"></div>')+
+    /* ---- Lo que cuesta de verdad un producto (09-12-2026) ----
+       David: «quiero que salga el precio de compra y coste en cada producto»
+       y «tendríamos que incluir el coste de logística de estos productos de
+       alguna manera, ponerle una cantidad que se sume al coste».
+
+       Las dos cosas estaban mal. El precio de compra SE PINTABA VACÍO a
+       propósito, con una nota abajo que decía que no se mostraba por
+       seguridad: pero este bloque entero solo lo ve gestión, así que lo único
+       que conseguía era que no supieras lo que tenías puesto y lo volvieras a
+       teclear a ojo. Y la logística no existía: iba metida a mano en el precio
+       de compra o no iba, y entonces el margen era mentira.
+
+       Ahora son tres: lo que factura el proveedor, lo que cuesta traerlo, y la
+       suma, que es el coste y ya no se teclea. La suma se recalcula sola al
+       escribir, sin esperar a guardar, porque el número que importa verlo es
+       ese y es el que decide si la venta sale a cuenta. */
     (esGestion()
-      ? '<div class="campo"><label for="x-coste">Precio de compra (€)</label><input id="x-coste" type="number" step="0.01" min="0" placeholder="Sin IVA"></div>'+
-        '<div class="campo"><label for="x-rec">Recargo propio (%)</label><input id="x-rec" type="number" step="1" min="0" placeholder="Si lo dejas vacío, el general"></div>'
+      ? '<div class="campo"><label for="x-coste">Precio de compra (€)</label>'+
+        '<input id="x-coste" type="number" step="0.01" min="0" placeholder="Sin IVA" '+
+        'value="'+esc(a && a.precio_compra != null ? a.precio_compra
+                      : (a && a.coste != null ? a.coste : ''))+'">'+
+        '<span class="pista">Lo que te factura el proveedor, por '+
+        esc((a && a.unidad) || 'unidad')+'</span></div>'+
+        (S.sinCosteProducto ? '' :
+          '<div class="campo"><label for="x-log">Logística (€)</label>'+
+          '<input id="x-log" type="number" step="0.01" min="0" placeholder="0,00" '+
+          'value="'+esc(a && a.logistica != null ? a.logistica : '')+'">'+
+          '<span class="pista">Portes, aduana o manipulación, por unidad. Se suma al de compra</span></div>')+
+        '<div class="campo"><label>Coste</label>'+
+        '<input id="x-coste-total" type="text" readonly tabindex="-1" '+
+        'style="font-weight:700;background:var(--surface-2,#f4f3f1)" value="'+
+        esc(a && a.coste != null ? eur(a.coste) : '—')+'">'+
+        '<span class="pista" id="x-coste-pista">Compra más logística. Es de donde sale el precio '+
+        'de venta y el margen</span></div>'+
+        '<div class="campo"><label for="x-rec">Recargo propio (%)</label><input id="x-rec" type="number" step="1" min="0" placeholder="Si lo dejas vacío, el general" '+
+        'value="'+esc(a && a.recargo != null ? a.recargo : '')+'"></div>'
       : '')+
     '<div class="campo full"><label for="x-notas">Notas internas</label><input id="x-notas" type="text" maxlength="200" value="'+esc(a&&a.notas?a.notas:'')+'"><span class="pista">No salen en el presupuesto</span></div>'+
     '</div>'+
@@ -29091,8 +29242,14 @@ function dlgArticulo(id, inicial){
           '<span class="pista">Si lo pones, manda sobre el coste más el recargo. Déjalo vacío para que se calcule</span></div>'
         : '')+
       '</div></div></div></div>')+
-    (a && esGestion() ? '<p class="mini" style="margin:10px 0 0">El precio de compra no se muestra aquí por seguridad. '+
-         'Si escribes uno nuevo, sustituye al anterior.</p>' : '')+
+    /* Aquí había una nota que decía que el precio de compra no se mostraba por
+       seguridad. Se muestra desde el 09-12-2026: este bloque solo lo ve
+       gestión, y no verlo solo servía para teclearlo a ojo. Lo que sí conviene
+       decir es cuándo el precio de venta NO sigue al coste. */
+    (a && esGestion() && a.precio_venta != null && a.precio_venta !== ''
+      ? '<p class="nota-oficina" style="margin:10px 0 0">Este material tiene <b>precio de venta '+
+        'fijo</b> ('+eur(a.precio_venta)+'), así que no sigue al coste: si cambias la compra o la '+
+        'logística, el precio no se mueve y el margen baja. Está abajo, en «Cómo se vende».</p>' : '')+
     (!a ? '<p class="mini" style="margin:10px 0 0">Al guardar se le asigna el código '+
          esc(siguienteCodigoMaterial())+' y su etiqueta QR, que ya puedes imprimir y pegar.</p>' : '')+
     '<p class="err"></p><div class="pie">'+
@@ -29127,8 +29284,25 @@ function dlgArticulo(id, inicial){
       o.ean = (val('x-ean') || '').trim() || null;
     }
     if (val('x-min') !== '') o.minimo = +val('x-min');
-    if (esGestion() && val('x-coste') !== '') o.coste = +val('x-coste');
-    if (esGestion() && val('x-rec') !== '') o.recargo = +val('x-rec');
+    /* ---- El coste, desglosado (09-12-2026) ----
+       Lo que se guarda es el desglose; el coste lo calcula la base al grabar,
+       y aquí se manda también para que la pantalla no tenga que esperar a
+       recargar para enseñarlo bien. Si el servidor todavía no tiene las dos
+       columnas, se guarda el coste a secas como antes: sin esto, actualizar la
+       aplicación antes que la base dejaría el almacén sin poder guardar. */
+    if (esGestion()){
+      const compra = val('x-coste') === '' ? null : +val('x-coste');
+      const log    = (S.sinCosteProducto || val('x-log') === '' || val('x-log') == null)
+                       ? null : +val('x-log');
+      if (S.sinCosteProducto){
+        if (compra != null) o.coste = compra;
+      } else if (compra != null || log != null){
+        o.precio_compra = compra;
+        o.logistica = log;
+        o.coste = Math.round(((compra || 0) + (log || 0)) * 100) / 100;
+      }
+      if (val('x-rec') !== '') o.recargo = +val('x-rec');
+    }
     if (!o.descripcion) return setErr('Pon la descripción del material.');
     try {
       if (id){ const { error } = await sb.from('articulos').update(o).eq('id', id); if (error) throw error; }
@@ -29183,6 +29357,47 @@ function dlgArticulo(id, inicial){
       else setErr(/duplicate|unique/i.test(m) ? 'Ya existe un material con esa descripción.' : m);
     }
   });
+  /* ---- El coste, a la vista mientras se escribe (09-12-2026) ----
+     Sin esto habría que guardar y volver a abrir para saber en cuánto queda el
+     material, y entonces el desglose no serviría de nada: la pregunta que uno
+     se hace al teclear la logística es justo «¿y entonces cuánto me cuesta?».
+     De paso dice el precio de venta que saldría, que es la segunda pregunta. */
+  if (esGestion()){
+    const pintaCoste = () => {
+      const caja = document.getElementById('x-coste-total');
+      const pista = document.getElementById('x-coste-pista');
+      if (!caja) return;
+      const n = id2 => { const v = val(id2); return v === '' || v == null ? null : +v; };
+      const compra = n('x-coste'), log = S.sinCosteProducto ? null : n('x-log');
+      if (compra == null && log == null){
+        caja.value = '—';
+        if (pista) pista.textContent = 'Compra más logística. Es de donde sale el precio de venta y el margen';
+        return;
+      }
+      const total = Math.round(((compra || 0) + (log || 0)) * 100) / 100;
+      caja.value = eur(total);
+      if (!pista) return;
+      /* El precio de venta que saldría, con el recargo que toque, salvo que
+         haya un precio fijo puesto: ese manda y no sigue al coste. */
+      const fijo = val('x-pv');
+      if (fijo !== '' && fijo != null){
+        pista.textContent = 'Este material tiene precio de venta fijo ('+eur(+fijo)+
+          '), así que no sigue al coste: el margen queda en '+eur(Math.round((+fijo - total)*100)/100)+'.';
+        return;
+      }
+      const recProp = val('x-rec');
+      const rec = recProp !== '' && recProp != null ? +recProp
+                : ((S.tarifas||{}).recargo_material != null ? +(S.tarifas||{}).recargo_material : 0);
+      const venta = Math.round(total * (1 + rec/100) * 100) / 100;
+      pista.textContent = 'Compra más logística. Con el recargo del '+rec+' % se vendería a '+
+        eur(venta)+', con '+eur(Math.round((venta - total)*100)/100)+' de margen.';
+    };
+    ['x-coste','x-log','x-rec','x-pv'].forEach(k => {
+      const el = document.getElementById(k);
+      if (el) el.addEventListener('input', pintaCoste);
+    });
+    pintaCoste();
+  }
 }
 
 /* ---- Proveedores ----
