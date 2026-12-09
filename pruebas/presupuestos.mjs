@@ -519,6 +519,83 @@ paso('el resumen deja fuera el detalle y conserva el total',
   JSON.stringify(formatos.resumen));
 paso('y si se quitan las condiciones, no salen', formatos.pelado.condiciones === false);
 
+/* ================================================================
+   8 bis. Que el documento se pueda imprimir      09-12-2026
+
+   DE DÓNDE SALE
+   David, 09-12-2026: «cuando creo un presupuesto y quiero guardarlo
+   en PDF o quiero imprimir, el encabezamiento me sale en pie de
+   página encima de parte del texto de dicho presupuesto. Por lo
+   tanto, no puedo imprimir correctamente o guardar en PDF».
+
+   Era verdad y reproducible: la cabecera y el pie iban con
+   position:fixed y desplazamientos negativos para meterse en el
+   margen de la hoja, y Chrome al imprimir no los ancla al borde de
+   cada página. Se pintaban en mitad del folio, encima de las líneas.
+   Generando el PDF salía la cabecera sobre la línea 13 de la primera
+   hoja y sobre la 34 de la segunda.
+
+   Ahora el documento va envuelto en una tabla con thead y tfoot, que
+   es lo que los navegadores repiten de verdad en cada página dejando
+   el hueco. Esto vigila que nadie vuelva al patrón de antes.
+   ================================================================ */
+bloque('8 bis. El documento se puede imprimir');
+
+const imprimible = await T(async (id) => {
+  const g = window.__T;
+  let h = '';
+  const open0 = window.open;
+  window.open = () => ({ document:{ write: t => { h += t; }, close(){} } });
+  g.documentoPresupuesto(id, { formato:'valorado', condiciones:true, anexos:true, qr:true });
+  window.open = open0;
+  /* Se monta de verdad en un documento aparte para poder mirar el árbol, y no
+     el texto del HTML: lo que importa es dónde ACABA la cabecera, no que la
+     cadena aparezca. */
+  const doc = document.implementation.createHTMLDocument('p');
+  doc.documentElement.innerHTML = h.replace(/^[\s\S]*?<html[^>]*>/i, '').replace(/<\/html>\s*$/i, '');
+  const cab = doc.querySelector('.cabfija');
+  const pie = doc.querySelector('.piefijo');
+  const padre = n => n && n.parentElement ? n.parentElement.tagName : '';
+  const abuelo = n => n && n.parentElement && n.parentElement.parentElement
+    ? n.parentElement.parentElement.parentElement.tagName : '';
+  return {
+    hayCab: !!cab, hayPie: !!pie,
+    cabEnThead: abuelo(cab) === 'THEAD',
+    pieEnTfoot: abuelo(pie) === 'TFOOT',
+    padreCab: padre(cab), padrePie: padre(pie),
+    hayHoja: !!doc.querySelector('table.hoja'),
+    /* El patrón viejo, el que rompía la impresión */
+    fijaLaCabecera: /\.cabfija\{position:fixed/.test(h),
+    fijaElPie: /\.piefijo\{position:fixed/.test(h),
+    margenReservado: /@page\{size:A4;margin:34mm/.test(h),
+    repiteCabTabla: /table\.tabla thead\{display:table-header-group\}/.test(h),
+    /* La marca de agua sí sigue fija, y tiene que seguir */
+    aguaFija: /\.marcaagua\{position:fixed/.test(h),
+    /* El pie dice de qué presupuesto es y de qué día: en una hoja suelta, caída
+       de un taco, es lo único que la identifica. Mientras es borrador lo dice
+       con esa palabra, que también es identificar. */
+    piePie: !!pie && (pie.textContent || '').trim(),
+  };
+}, nuevoBorrador.id);
+paso('el documento va envuelto en la tabla que repite cabecera y pie',
+  imprimible.hayHoja === true);
+paso('la cabecera va dentro del thead',
+  imprimible.cabEnThead === true, imprimible.padreCab);
+paso('y el pie dentro del tfoot',
+  imprimible.pieEnTfoot === true, imprimible.padrePie);
+paso('la cabecera ya NO va con position:fixed, que es lo que rompía la impresión',
+  imprimible.fijaLaCabecera === false);
+paso('ni el pie',                       imprimible.fijaElPie === false);
+paso('y el margen de la hoja ya no reserva sitio a mano para ellos',
+  imprimible.margenReservado === false);
+paso('la cabecera de la tabla de líneas se sigue repitiendo en cada hoja',
+  imprimible.repiteCabTabla === true);
+paso('la marca de BORRADOR sí sigue fija, que ahí no estorba',
+  imprimible.aguaFija === true);
+paso('y el pie sigue identificando la hoja y nombrando a la empresa',
+  /PR-|Borrador/.test(imprimible.piePie) && /Ariza/i.test(imprimible.piePie),
+  imprimible.piePie);
+
 const envio = await T(async (id) => {
   const g = window.__T;
   g.dlgPresupuesto(id, null, true);
@@ -538,9 +615,15 @@ const envio = await T(async (id) => {
     ver: !!document.querySelector('[data-act="pd-ver"]') };
   document.querySelector('[data-act="pd-siguiente"]').click();
   await new Promise(r => setTimeout(r, 250));
+  const bot = s => { const b = document.querySelector('[data-act="'+s+'"]');
+    return b ? (b.textContent || '').trim() : ''; };
   const pasoDos = { qr: !!document.getElementById('pe-url'),
     aDonde: !!document.getElementById('pe-a'),
-    marcar: !!document.querySelector('[data-act="pz-marcar-enviado"]') };
+    marcar: !!document.querySelector('[data-act="pz-marcar-enviado"]'),
+    /* Desde el 09-12-2026 el presupuesto se manda de verdad desde aquí */
+    mandar: !!document.querySelector('[data-act="pz-enviar-correo"]'),
+    txtMandar: bot('pz-enviar-correo'), txtApuntar: bot('pz-marcar-enviado'),
+    loDice: /no hacen lo mismo/i.test(document.getElementById('dlg-form').textContent) };
   document.getElementById('pe-a').value = 'cliente@ejemplo.es';
   document.querySelector('[data-act="pz-marcar-enviado"]').click();
   await new Promise(r => setTimeout(r, 700));
@@ -559,6 +642,44 @@ paso('el segundo paso trae el enlace, el QR y a dónde se manda',
 paso('al darlo por mandado queda enviado, con destino y hora',
   envio.final.estado === 'enviado' && envio.final.a === 'cliente@ejemplo.es' &&
   envio.final.cuando === true, JSON.stringify(envio.final));
+
+/* ---- Mandarlo de verdad, no solo apuntarlo (09-12-2026) ----
+   David: «me dice enviar, se le da enviar, se marca como enviado, pero no abre
+   ninguna aplicación de correo ni envía nada». No era un fallo: estaba sin
+   hacer. Los dos botones conviven, y lo que se vigila aquí es que no se
+   confundan, porque confundirlos es perder un presupuesto. */
+paso('hay un botón que lo manda por correo, no solo uno que lo apunta',
+  envio.pasoDos.mandar === true);
+paso('y los dos botones dicen cosas distintas',
+  /Mandarlo por correo/i.test(envio.pasoDos.txtMandar) &&
+  /Apuntar que lo entregu/i.test(envio.pasoDos.txtApuntar),
+  envio.pasoDos.txtMandar + ' | ' + envio.pasoDos.txtApuntar);
+paso('y el diálogo explica que no hacen lo mismo',
+  envio.pasoDos.loDice === true);
+
+/* El envío mismo no se puede ejecutar aquí, porque llama a la base de datos y
+   el simulador no tiene la función. Lo que sí se comprueba es que la aplicación
+   la llame bien y que sepa explicar cada motivo por el que no sale: un «no se
+   ha podido mandar» a secas deja a la oficina sin saber qué arreglar. */
+const rpcEnvio = await T(() => {
+  const g = window.__T;
+  const f = String(g.enviarPresupuesto || '');
+  return {
+    existe: typeof g.enviarPresupuesto === 'function',
+    llama: /rpc\('enviar_presupuesto'/.test(f),
+    conDestino: /p_destino/.test(f) && /p_contacto/.test(f),
+    motivos: Object.keys(g.PRESU_NO_SALE || {}).sort().join(','),
+    explicaBorrador: /primero hay que emitirlo/i.test((g.PRESU_NO_SALE||{}).borrador || ''),
+  };
+});
+paso('la aplicación tiene la función de mandarlo',  rpcEnvio.existe === true);
+paso('y llama a la del servidor, no manda ella',    rpcEnvio.llama === true);
+paso('pasándole a quién va y qué contacto es',      rpcEnvio.conDestino === true);
+paso('sabe explicar los seis motivos por los que no sale',
+  rpcEnvio.motivos === 'borrador,no_existe,no_gestion,sin_config,sin_correo,sin_enlace',
+  rpcEnvio.motivos);
+paso('y lo dice en castellano, no con el código del motivo',
+  rpcEnvio.explicaBorrador === true);
 
 /* ================================================================
    9. La firma del cliente en el sitio
@@ -700,13 +821,25 @@ const comercial = await T(async () => {
     detalle: /UNE-EN 13241/.test(html),
     dto: /10 %/.test(html),
     importe: g.lineasDe(id).find(l => l.referencia === 'INNOVA').importe,
-    cabFija: /class="cabfija"/.test(html) && /position:fixed;top:-28mm/.test(html) };
+    /* CAMBIADO EL 09-12-2026. Esto exigía que la cabecera fuera
+       position:fixed;top:-28mm, que era como se intentaba meter en el margen
+       de la hoja para que se repitiera. Y no funcionaba: Chrome no ancla los
+       elementos fijos al borde de cada página al imprimir, y la cabecera caía
+       en mitad del folio encima de las líneas. David no podía imprimir ni
+       guardar en PDF. Ahora se repite con thead/tfoot, que es lo que de verdad
+       repiten los navegadores, y lo que se vigila es eso. */
+    cabEnThead: /<thead><tr><td><div class="cabfija">/.test(html),
+    pieEnTfoot: /<tfoot><tr><td><div class="piefijo">/.test(html),
+    sinFijos: !/\.cabfija\{position:fixed/.test(html) };
 });
 paso('el logo y los sellos se guardan en los ajustes',
   comercial.logo === true && comercial.sellos === 2);
 paso('y salen en el papel', comercial.conLogo === true);
-paso('la cabecera va fija, para repetirse en todas las páginas',
-  comercial.cabFija === true);
+paso('con logo y sellos, la cabecera sigue repitiéndose por thead',
+  comercial.cabEnThead === true && comercial.pieEnTfoot === true,
+  JSON.stringify({ cab:comercial.cabEnThead, pie:comercial.pieEnTfoot }));
+paso('y sin volver al position:fixed que rompía la impresión',
+  comercial.sinFijos === true);
 paso('el documento lleva el número del presupuesto', comercial.numero === true);
 /* Cambiado a propósito el 25-10-2026: título y subtítulo eran dos campos que
    acababan diciendo lo mismo. Queda uno, y es el que sale en el papel. */
@@ -1533,11 +1666,17 @@ const letrero = await T(async () => {
     coste_total:22, margen:53, facturado:false });
   await g.cargar();
 
-  /* El letrero en la lista de pendiente de facturar y en el margen del mes */
+  /* El letrero donde se trabaja la visita y en el margen del mes.
+     Desde el 30-11-2026 el chip «Material sin valorar» está en Realizados,
+     que es donde se factura; en Gestión sigue el panel de material sin precio
+     con su botón, porque ahí es donde se ve el dinero que falta por cargar. */
+  g.S.tab = 'realizadas'; g.pintar();
+  await new Promise(r => setTimeout(r, 1000));
+  const textoRealizadas = (document.getElementById('vista') || {}).innerText || '';
   g.S.tab = 'gestion'; g.pintar();
   await new Promise(r => setTimeout(r, 800));
   const vista = document.getElementById('vista');
-  const texto = vista.innerText;
+  const texto = textoRealizadas + '\n' + vista.innerText;
   const hayBoton = !!vista.querySelector('[data-act="mat-sin-precio"][data-id="av-letrero"]');
 
   /* Y ahora el caso que se queda sin precio: se enlaza con un artículo que no
@@ -1558,7 +1697,7 @@ const letrero = await T(async () => {
   return { texto, hayBoton, aviso, puedeReintentar,
     enlazado: m.articulo_id, precio: m.precio == null ? null : m.precio };
 });
-paso('la lista de pendiente de facturar lleva el letrero',
+paso('la visita cerrada lleva el letrero donde se factura',
   /Material sin valorar/.test(letrero.texto));
 paso('y el margen del mes también lo dice, que es donde engaña',
   /sin valorar/.test(letrero.texto));

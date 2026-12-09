@@ -174,6 +174,7 @@ presupuestoDesdeAsistencia documentoPresupuesto vistaPresupuestoPublico
 presuSalido pintarPresupuesto pintarFichaPresu botonesTexto dlgPegarTexto
 dlgGuardarTexto OPC_DOC_DEF FORMATOS_DOC opcionesDoc guardarOpcionesDoc
 dlgDocumentoPresu leerOpcionesDoc marcarPresuEnviado dlgFirmarPresu dlgRechazoPresu
+enviarPresupuesto PRESU_NO_SALE
 lienzoFirma FIRMA
 MAX_SELLOS marcaEmpresa hayLogo marcaImagen guardarMarca cabeceraDocumento
 CSS_CABECERA panelMarca vistaPreviaCabecera

@@ -49,7 +49,8 @@ tarifas2.sql catalogo.sql obra2.sql obra3.sql ficha2.sql ficha3.sql presupuestos
 parado.sql factura.sql rutas.sql ruta-cliente.sql telegram.sql subtipo.sql urgencia.sql \
 medidas.sql puesta-servicio.sql alta-puerta.sql comercial2.sql perifericos.sql ficha4.sql urgencia2.sql falso.sql fotos-aviso.sql barras.sql almacenes.sql nombre-equipo.sql sitio-material.sql conformidad-visita.sql mensajes.sql tecnicos.sql multipuerta.sql \
 alta-por-bloques.sql elementos-unificados.sql fotos-elemento.sql fotos-hueco.sql \
-cobro-en-obra.sql corregir-parte.sql precio-a-mano.sql revisar-y-cobrar.sql informes-mensuales.sql obra-presupuestada.sql tarifa-cliente.sql"
+cobro-en-obra.sql corregir-parte.sql precio-a-mano.sql revisar-y-cobrar.sql informes-mensuales.sql obra-presupuestada.sql tarifa-cliente.sql \
+presupuesto-por-correo.sql"
 
 echo "── Levantando Postgres ─────────────────────────"
 su postgres -s /bin/bash -c "$PGBIN/pg_ctl -D $PGD stop -m immediate" >/dev/null 2>&1
@@ -347,6 +348,21 @@ fi
 # mande sobre la de su tipo, que el reparto de Equipo mande sobre el de fabrica,
 # que el COSTE no siga al cliente, y sobre todo que una visita ya facturada no
 # se recalcule: eso le cambiaria el importe a una factura emitida.
+# Mandar el presupuesto al cliente. Lo que se vigila: a qué correo va y por qué,
+# los cuatro motivos por los que NO sale, y que lo que se le pide al servidor
+# lleve el destino ya resuelto. (09-12-2026)
+if [ "$fallos" -eq 0 ] && [ -f "$AQUI/sql/presupuesto-por-correo-pruebas.sql" ]; then
+  echo ""
+  echo "-- El presupuesto al cliente -------------------"
+  if $PSQL -f "$AQUI/sql/presupuesto-por-correo-pruebas.sql" > /tmp/pzc-pruebas.log 2>&1; then
+    grep -a "NOTICE" /tmp/pzc-pruebas.log | sed 's/^psql:[^ ]* //; s/^NOTICE:  /  OK   /'
+  else
+    fallos=$((fallos+1))
+    echo " FALLA mandar el presupuesto:"
+    grep -a -m3 -E "ERROR|EXCEPTION" /tmp/pzc-pruebas.log | sed 's/^/         /'
+  fi
+fi
+
 if [ "$fallos" -eq 0 ] && [ -f "$AQUI/sql/tarifa-cliente-pruebas.sql" ]; then
   echo ""
   echo "-- La hora segun el cliente --------------------"
