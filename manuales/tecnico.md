@@ -31,7 +31,7 @@ El buscador no busca solo en los títulos: busca también dentro del texto, y te
 enseña el trozo donde aparece la palabra para que sepas si te sirve antes de
 abrirlo. Escribe «furgoneta», «dintel» o «acta» y lo verás.
 
-> **Versión de la aplicación que describe este manual: 2026.12.03-2**
+> **Versión de la aplicación que describe este manual: 2026.12.04-1**
 > La tuya la tienes arriba del todo de esta misma pantalla. Si no coinciden, la
 > aplicación te lo dice ahí y hay que avisar a la oficina. Cuando salga la barra
 > amarilla diciendo que hay una versión nueva, dale a **Recargar ahora**.
@@ -727,6 +727,38 @@ Si esta puerta se miró en otra visita, arriba te dice cuándo fue y cuántos
 puntos fallaban. Así no das la misma noticia como si fuera nueva, y ves de un
 vistazo si el cliente arregló lo que se le dijo.
 
+#### Si la puerta es de hombre presente, lo que se mide es otra cosa (4 de diciembre de 2026)
+
+En una puerta que funciona a hombre presente, la protección **es el propio modo
+de accionamiento** y la norma no le pide ensayo de fuerzas. Lo que le pide son
+tres medidas, y si te lo encuentras en obra conviene que sepas tomarlas, porque
+son las que sostienen la documentación de esa puerta:
+
+**1. Cuánto recorre la hoja al soltar el mando.** Marca en el suelo, o en la
+guía, el punto donde está el borde de la hoja. Pulsa, deja que coja velocidad,
+suelta de golpe y marca dónde se detiene. La distancia entre las dos marcas es
+el dato. Hazlo tres veces y quédate con la peor. El límite lo pone la aplicación
+sola según el tipo de puerta y la holgura: son 50 mm o 100 mm, y a ojo esos dos
+valores no se distinguen, así que hay que medirlos.
+
+**2. A qué velocidad cierra.** Se mide **a mitad del recorrido de cierre**, no
+en el arranque ni en la rampa de frenado. Marca dos puntos a una distancia
+conocida alrededor de la mitad, cronometra el paso del borde entre los dos y
+divide. El límite son 0,5 m/s.
+
+**3. Desde dónde se acciona el mando.** Ponte donde se pulsa y mira: tienes que
+ver **toda** la puerta mientras se mueve, en directo y sin moverte de ahí. Si
+hace falta asomarse, si hay una columna en medio o si lo que hay es un monitor
+con una cámara, la respuesta es **no**: la norma dice expresamente que una cámara
+no sirve.
+
+Y mira dos cosas más: que la puerta **no se mueva con ningún otro mando** (prueba
+el emisor a distancia si lo hay) y que el pulsador no se pueda accionar sin
+querer.
+
+> Si alguna de las tres se sale del límite, no lo arregles cambiando el papel:
+> dilo. Esa puerta no está protegida y el que pulsa se cree que sí.
+
 ### Cómo queda
 
 - **Estado de la puerta:** cómo la dejas. Es lo que ve cualquiera que escanee el QR.
@@ -1412,6 +1444,18 @@ lo dice debajo para que lo vuelvas a poner a mano.
 
 **Cómo se acciona y quién la usa.** Son dos desplegables de la ficha: el modo de accionamiento (Hombre presente, Impulso con el hueco a la vista, Impulso sin ver el hueco, Funcionamiento automático) y el tipo de usuario. De ellos sale qué protección le toca a la puerta y, con ella, qué elementos de seguridad debería llevar. No hace falta esperar a ningún expediente: se ven mirando la puerta. No son obligatorios para cerrar la visita, pero sin ellos el inventario solo puede enseñarte los elementos genéricos del tipo de puerta.
 
+> **Ojo con el hombre presente.** No es hombre presente porque haya un pulsador.
+> Es hombre presente cuando la maniobra **solo avanza mientras lo mantienes
+> pulsado** y se detiene al soltarlo, y además el pulsador está en un sitio desde
+> el que se ve la puerta entera mientras se mueve. Un pulsador que lanza el ciclo
+> completo es impulso, aunque el cuadro lo llame hombre presente. Y si la puerta
+> también se mueve con un emisor a distancia, ya no es hombre presente: la norma
+> no deja que la maniobra arranque desde otro mando.
+>
+> Esto importa mucho más de lo que parece, porque en esas puertas **la protección
+> es el propio modo** y no las fuerzas. Si la declaras mal, declaras mal la
+> seguridad de la puerta.
+
 ### Lo que hay que llevarse de allí
 
 Lo tienes en el parte, arriba, en **«Documentar la puerta en obra»**. Cada punto
@@ -1795,4 +1839,4 @@ que mire ahí antes de nada. Puede ser eso.
 
 ---
 
-*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.03-2 de Safe2door*
+*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.04-1 de Safe2door*

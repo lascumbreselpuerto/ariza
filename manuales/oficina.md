@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.03-2
+Versión 2026.12.04-1
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -962,6 +962,45 @@ oficina, el botón no dice **Emitir** sino **Listo para revisar**. Al pulsarlo:
 
 Eso es todo lo que tienes que hacer. No hay que llamar por teléfono ni recordarlo
 al día siguiente: el expediente ya está pidiendo turno por sí mismo.
+
+### Cuatro formas de acreditar el ensayo de fuerzas, y una es no hacerlo (4 de diciembre de 2026)
+
+En el paso **Ensayo de fuerzas** del expediente, lo primero que se elige es
+**cómo se acredita esa puerta**. Hay cuatro vías y conviene conocerlas, porque
+elegir la que no toca es lo que hace que el documento pida cosas que no vienen
+al caso o que calle cosas que debería decir.
+
+| Vía | Cuándo | Qué imprime el libro |
+|---|---|---|
+| Se mide y se imprime | La protección va por limitación de fuerza o por dispositivo sensible | El apartado de ensayo con sus cuatro magnitudes por punto |
+| No procede: la protección es el modo | La puerta funciona a **hombre presente** | Un apartado propio con la distancia de parada, la velocidad de cierre y la visión, y por qué no procede el ensayo |
+| No procede: detección de presencia | La protección es un sistema que impide el contacto | Un apartado que dice con qué se protege y por qué el ensayo no es la vía |
+| No se incluye | Decisión del firmante | Una nota sobria con el motivo, si se escribe |
+
+**La vía del modo de accionamiento se pone sola.** Cuando en el paso «La puerta»
+se declara el modo **hombre presente**, la aplicación cambia la vía por ti y te
+avisa con un aviso en pantalla. Y si después se cambia el modo a otro, la vía
+vuelve a la de medición, porque en los demás modos la norma sí exige limitación
+de fuerza o detección de presencia. Lo que la aplicación **no** toca nunca es
+una vía que hayas elegido tú a mano: esas son decisiones del firmante.
+
+**Por qué esto importa para la oficina.** Hasta el 4 de diciembre de 2026, una
+puerta a hombre presente salía reclamando mediciones de fuerza, instrumento y
+calibración, y el informe listaba el registro de ensayo entre la documentación
+que falta. Reclamaba algo que su norma no le pide. Ahora no: pide lo que sí le
+corresponde, que es la distancia de parada al soltar el mando, la velocidad de
+cierre y tres respuestas de inspección. Hasta que esa distancia esté medida, el
+expediente **no deja emitir**, y es correcto que no deje: es el dato que
+acredita la protección de esa puerta.
+
+**Dos casos que la aplicación te va a parar en seco:**
+
+- **Hombre presente con personas no informadas y acceso del público general.**
+  La tabla de la norma no da ningún nivel para esa casilla: no es posible. La
+  salida no es cambiar el papel, es cambiar el sistema de la puerta.
+- **Hombre presente en una puerta peatonal automática.** La norma de esas
+  puertas no contempla ese modo. Si alguien lo ha declarado así, está mal
+  declarado.
 
 ### La conformidad no se negocia
 

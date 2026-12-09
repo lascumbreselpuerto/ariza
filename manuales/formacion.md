@@ -3,7 +3,7 @@
 **Material de la academia de Ariza Puertas y Automatismos.**
 Explica el oficio y cómo se documenta. No da por sabido nada.
 
-> **Versión de la aplicación que describe este manual: 2026.12.03-2**
+> **Versión de la aplicación que describe este manual: 2026.12.04-1**
 > Este manual enseña el trabajo, no solo la aplicación. Lo que diga de normas,
 > medidas y límites vale delante de cualquier puerta; lo que diga de pantallas y
 > botones vale para esta versión.
@@ -107,12 +107,13 @@ En una corredera o una batiente no se pide, porque ahí no decide nada.
 
 ## 4. Cómo se protege un peligro
 
-Solo hay cuatro formas de resolver un punto peligroso, y conviene tenerlas claras porque en el documento hay que decir **cuál** se ha usado:
+Hay cinco formas de resolver un punto peligroso, y conviene tenerlas claras porque en el documento hay que decir **cuál** se ha usado:
 
 1. **Distancia de seguridad.** El hueco es tan pequeño o tan grande que no se puede atrapar nada.
 2. **Resguardo.** Una barrera física impide llegar al punto.
 3. **Detección de presencia.** Fotocélula, banda, cortina o radar detectan a la persona y la puerta reacciona.
 4. **Limitación de la fuerza.** La puerta toca, pero con una fuerza que no hace daño.
+5. **El modo de accionamiento.** La puerta solo se mueve mientras alguien mantiene pulsado un mando, con el hueco de paso a la vista, y se detiene al soltarlo. Es el hombre presente, y la norma lo admite como medida de protección por sí mismo.
 
 **Lo que no vale:**
 
@@ -124,6 +125,63 @@ Solo hay cuatro formas de resolver un punto peligroso, y conviene tenerlas clara
 ### Un matiz importante
 
 Cuando la protección se resuelve **por detección de presencia** que impide el contacto, la limitación de fuerza no es la vía por la que se acredita esa puerta. Esto no significa que no haya que mirar nada: significa que el ensayo de fuerzas no es lo que demuestra la seguridad en ese caso concreto, y el documento tiene que decirlo así en vez de callarlo.
+
+---
+
+## 4 bis. El hombre presente: cuando la protección es el propio modo
+
+Esta pregunta la hace todo el mundo tarde o temprano, y casi siempre se contesta mal en los dos sentidos. La formuló David el 4 de diciembre de 2026: *si una puerta funciona en hombre presente, ¿necesita medición de fuerzas o algún sistema de seguridad instalado, o es el que pulsa el botón la seguridad?*
+
+### La respuesta de la norma
+
+El que pulsa es la seguridad. En la tabla 1 del **apartado 5.1.3** de la UNE-EN 12453, el nivel mínimo de protección del lado principal de cierre para el modo de pulsación mantenida es el nivel **A**, o el **B** cuando hay público probable. Y ni el A ni el B son limitación de fuerzas, que es el nivel C, ni detección de presencia, que es el E. El nivel A **es** el modo de accionamiento.
+
+Además, el **apartado 5.2.3**, el del peligro de impacto, excluye expresamente de ese requisito a las puertas que se accionan en este modo.
+
+Conclusión: en una puerta a hombre presente **no se exige el ensayo de fuerzas ni hace falta instalar banda o fotocélulas** por el lado principal de cierre.
+
+### Pero el hombre presente no sale gratis
+
+Aquí está el error que cuesta dinero y responsabilidades. Que el modo sea la protección significa que **el modo tiene que cumplir**, y la norma le pone cinco condiciones en el **apartado 5.2.1.5**, que se comprueban según el **6.2.1.5**:
+
+1. **La hoja tiene que parar al soltar, y dentro de una distancia medida.** No es «que pare»: es cuánto recorre. El límite son 50 mm en puertas que no sean batientes cuando la holgura de apertura no pasa de 500 mm; 100 mm en batientes con esa misma holgura; y 100 mm en cualquier tipo de puerta cuando la holgura pasa de 500 mm. Como alternativa, la norma admite equipar el lado principal con una zona deformable cuya deformación supere la distancia de parada y cuya fuerza estática resultante quede por debajo de 150 N, medida con el equipo del apartado C.2.2.
+2. **El movimiento no puede arrancar desde ningún otro mando**, y eso tiene que constar en las instrucciones de la puerta. Si hay un emisor a distancia que también la mueve, ya no es hombre presente.
+3. **El mando solo se puede accionar desde una posición con visión completa, directa y permanente de la puerta en tiempo real**, durante todo el movimiento de la hoja, y desde la que quien acciona no esté en una posición peligrosa.
+4. **La velocidad de cierre no puede pasar de 0,5 m/s**, medida a mitad del recorrido de cierre.
+5. **Hay que impedir el accionamiento imprevisto del mando.**
+
+### Lo de las cámaras
+
+La norma lo dice con todas las letras en ese mismo apartado: **una cámara de vídeo no proporciona visión completa, directa y permanente en tiempo real.** Si el operario mueve la puerta mirando un monitor, ese modo **no vale** como protección, y la puerta necesita la protección que le toque por su activación real.
+
+Esto se encuentra más de lo que parece en muelles de carga y en naves grandes.
+
+### El tope que nadie se espera
+
+Con **personas no formadas y acceso del público en general**, el hombre presente **no es una opción**. La tabla del 5.1.3 no da ningún nivel para esa casilla: dice que no es posible. No hay forma de documentar una puerta así en hombre presente, y la salida no es cambiar el papel, es cambiar el sistema.
+
+Con **personas formadas y público probable** el nivel es el **B**, que es el mando mantenido **más llave, selector controlado o equivalente**. Un pulsador que cualquiera pueda accionar se queda en el nivel A, y a ese caso el A no le basta.
+
+Recuerda las definiciones de la propia norma: una persona está «formada» cuando el empresario, el supervisor de las instalaciones o el propietario le han permitido usar la puerta y le han aconsejado sobre cómo hacerlo; y un grupo es «limitado» cuando son personal identificado de una empresa, miembros identificados de una familia o personas identificadas que viven en un bloque de viviendas.
+
+### Lo que el modo no cubre
+
+El hombre presente resuelve el lado principal de cierre y el peligro de impacto. **Lo demás sigue pidiéndose igual**, y aquí es donde se cae un informe que diera el modo por bueno y se olvidara del resto:
+
+- **El arrastre de personas** por el movimiento de la hoja (apartado 5.2.2). El modo vale como medida, pero en puertas de movimiento vertical hay además la prueba de la masa: la puerta no debe poder levantar 20 kg desde su posición de cierre, o 40 kg si está fuera del alcance de los niños, y si los levanta tiene que detenerse antes de que el cuerpo llegue a un lugar peligroso.
+- **La caída de la hoja** en puertas de movimiento vertical, que necesita anticaída o equivalente (apartado 5.5.4).
+- **El enclavamiento de la puerta de paso**, si la lleva (apartado 5.5.1).
+- **El desbloqueo desde el interior** cuando la puerta motorizada es la única salida posible (apartado 5.5.2).
+- La estabilidad, el acristalamiento, el accionamiento manual y el desequilibrio.
+- **El circuito de mando.** El procesado de la señal del mando mantenido forma parte de los elementos relacionados con la seguridad del sistema de control, y le toca PL «c» con categoría 2 como mínimo según EN ISO 13849-1 (apartado 5.1.2). El pulsador en sí no tiene que ser de categoría 2, pero el circuito que lo procesa sí.
+
+### Y una puerta peatonal automática, nunca
+
+Las peatonales automáticas van por la **UNE-EN 16005**, y esa norma **no contempla el modo de pulsación mantenida en ninguna de sus formas**. Comprobado en el ejemplar de la empresa el 4 de diciembre de 2026. Una peatonal se protege con los dispositivos de su norma y sus fuerzas se miden.
+
+### Cómo lo pide la aplicación
+
+En el paso **Ensayo de fuerzas** del expediente hay cuatro vías para acreditar la puerta, y una es «no procede: la protección es el modo de accionamiento». Al declarar el modo hombre presente en el paso «La puerta», la aplicación **cambia la vía sola** y te avisa, porque es la que le corresponde. Entonces deja de pedirte instrumento, calibración y mediciones de fuerza, y te pide a cambio la distancia de parada, la velocidad de cierre y las tres respuestas de inspección. El libro imprime ese apartado con los valores medidos y con el apartado de la norma del que sale cada límite, y deja escrito que mover o duplicar el mando deja la puerta sin protección.
 
 ---
 
@@ -1402,13 +1460,30 @@ Para el día a día con la aplicación, el **manual del técnico** es el que toc
 
 Un manual honrado dice también lo que no sabe. A fecha de este documento, la empresa **no tiene cargados** estos valores, porque no se han leído de su norma:
 
-| Dato | Norma de la que sale |
+| Dato | De dónde sale el límite |
 |---|---|
 | Separación segura entre hoja y elementos fijos | UNE-EN 12604 |
 | Separación admisible entre paneles para los dedos | UNE-EN 12604 |
-| Velocidad máxima de cierre | UNE-EN 12453 |
+| Velocidad máxima de cierre | Criterio de la empresa |
+| Tiempo máximo hasta cierre completo (cortafuegos) | Criterio de la empresa |
 
 Mientras no estén cargados, en esos puntos la aplicación te da **el método de medida** y te dice que el límite no está puesto. **Mide y anota igualmente:** el dato sirve, y cuando el límite se cargue, el valor ya estará ahí.
+
+> **Lo que se aclaró el 4 de diciembre de 2026.** La fila de la **velocidad máxima
+> de cierre** figuraba aquí y en la aplicación como dato pendiente de leer de la
+> **UNE-EN 12453**. Al buscarlo en el ejemplar resultó que esa norma **no fija una
+> velocidad máxima de cierre general**: la única velocidad de cierre con límite
+> numérico es la del modo de pulsación mantenida, 0,5 m/s medida a mitad del
+> recorrido de cierre (apartado 5.2.1.5), y esa ya está cargada y la aplica la
+> aplicación sola. Fuera de ese modo, lo que la norma limita es **la fuerza**, no
+> la velocidad.
+>
+> Así que ese límite sigue sin cargar, pero **ha dejado de tener norma detrás**: es
+> un criterio de la empresa, útil en las puertas rápidas y para comparar entre
+> revisiones. Es el mismo tipo de hallazgo que el del tiempo en abierto: no faltaba
+> un dato, sobraba una expectativa. Y es importante no confundirlos, porque un
+> informe que cite la 12453 para una velocidad de cierre está citando algo que esa
+> norma no dice.
 
 > **Lo que se cerró el 3 de diciembre de 2026.** Hasta esa fecha aquí había dos
 > filas más, las de puerta peatonal, y una advertencia que decía que la matriz de
@@ -1566,4 +1641,4 @@ eso cuesta más.
 
 ---
 
-*Ariza Puertas y Automatismos S.L.U. · Material de formación · Describe la versión 2026.12.03-2 de Safe2door*
+*Ariza Puertas y Automatismos S.L.U. · Material de formación · Describe la versión 2026.12.04-1 de Safe2door*
