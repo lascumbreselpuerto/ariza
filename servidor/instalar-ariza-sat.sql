@@ -373,6 +373,35 @@ exception when others then
 end $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.apuntar_cambio_presupuesto(p_presupuesto uuid, p_que text, p_total_antes numeric DEFAULT NULL::numeric, p_base_antes numeric DEFAULT NULL::numeric)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare pz public.presupuestos;
+begin
+  if not public.es_gestion() then return false; end if;
+
+  select * into pz from public.presupuestos where id = p_presupuesto;
+  if not found then return false; end if;
+  if coalesce(pz.estado, 'borrador') = 'borrador' then return false; end if;
+
+  insert into public.presupuesto_cambios (
+    presupuesto_id, estado_antes, total_antes, base_antes,
+    total_despues, base_despues, que_cambio, visto_cliente, aceptado_antes, por)
+  values (
+    p_presupuesto, pz.estado, p_total_antes, p_base_antes,
+    pz.total, pz.base, nullif(btrim(coalesce(p_que, '')), ''),
+    /* Lo abrió el cliente si hay alguna apertura registrada o si consta
+       enviado: en los dos casos la oferta estuvo en su mano. */
+    (pz.enviado_el is not null),
+    (pz.aceptado_el is not null),
+    coalesce(nullif(btrim(current_setting('request.jwt.claim.email', true)), ''), ''));
+  return true;
+end $function$
+;
+
 CREATE OR REPLACE FUNCTION public.articulo_coste()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -585,6 +614,21 @@ AS $function$
                    where cliente_id = p_cliente and firma_ruta is not null)
   )
   where public.es_equipo();
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.cambios_del_presupuesto(p_presupuesto uuid)
+ RETURNS TABLE(id uuid, presupuesto_id uuid, estado_antes text, total_antes numeric, base_antes numeric, total_despues numeric, base_despues numeric, que_cambio text, visto_cliente boolean, aceptado_antes boolean, cuando timestamp with time zone, por text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select c.id, c.presupuesto_id, c.estado_antes,
+         c.total_antes, c.base_antes, c.total_despues, c.base_despues,
+         c.que_cambio, c.visto_cliente, c.aceptado_antes, c.cuando, c.por
+    from public.presupuesto_cambios c
+   where c.presupuesto_id = p_presupuesto and public.es_gestion()
+   order by c.cuando desc;
 $function$
 ;
 
@@ -2281,6 +2325,21 @@ create table if not exists public.presupuesto_adjuntos (
   publico boolean not null default true,
   creado timestamp with time zone not null default now(),
   creado_por text default ''::text
+);
+
+create table if not exists public.presupuesto_cambios (
+  id uuid not null default gen_random_uuid(),
+  presupuesto_id uuid not null,
+  estado_antes text,
+  total_antes numeric,
+  base_antes numeric,
+  total_despues numeric,
+  base_despues numeric,
+  que_cambio text,
+  visto_cliente boolean not null default false,
+  aceptado_antes boolean not null default false,
+  cuando timestamp with time zone not null default clock_timestamp(),
+  por text default ''::text
 );
 
 create table if not exists public.presupuesto_envios (
@@ -4969,6 +5028,18 @@ grant execute on function public.avisar_mensaje() to anon;
 grant execute on function public.avisar_mensaje() to authenticated;
 
 grant execute on function public.avisar_mensaje() to service_role;
+
+grant execute on function public.apuntar_cambio_presupuesto(p_presupuesto uuid, p_que text, p_total_antes numeric, p_base_antes numeric) to anon;
+
+grant execute on function public.apuntar_cambio_presupuesto(p_presupuesto uuid, p_que text, p_total_antes numeric, p_base_antes numeric) to authenticated;
+
+grant execute on function public.apuntar_cambio_presupuesto(p_presupuesto uuid, p_que text, p_total_antes numeric, p_base_antes numeric) to service_role;
+
+grant execute on function public.cambios_del_presupuesto(p_presupuesto uuid) to anon;
+
+grant execute on function public.cambios_del_presupuesto(p_presupuesto uuid) to authenticated;
+
+grant execute on function public.cambios_del_presupuesto(p_presupuesto uuid) to service_role;
 
 grant execute on function public.articulo_coste() to anon;
 
