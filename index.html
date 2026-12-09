@@ -2293,7 +2293,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.03-2';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.04-1';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -9287,28 +9287,30 @@ function panelEmpresa(){
   h += panelReparto();
   h += panelGuionEntrega();
 
-  /* Tabla de protección exigida por combinación. Vacía de fábrica: la rellena quien
-     tiene la norma delante. La aplicación no inventa qué exige cada casilla. */
+  /* Tabla de protección exigida por combinación. Los niveles son los de la norma,
+     contrastados el 03-12-2026 con el ejemplar de la empresa; el texto de los
+     elementos que materializan cada nivel lo escribe la empresa. */
   {
     const tabla = S.ajustes.proteccion || {};
     h += '<div class="panel"><div class="panel-h"><h3>Protección exigida según accionamiento y usuario</h3></div>'+
-      '<p class="nota-oficina" style="margin:0 0 10px">Lo que ves cargado es una <b>interpretación</b> de la matriz '+
-      'de protección mínima de la UNE-EN 12453:2018+A1:2022, que en la norma está en el '+
-      '<b>apartado 5.1.3, «Nivel mínimo de protección del lado principal de cierre»</b>. Procede de un documento '+
-      'de trabajo, no del texto de la norma. <b>Contrástala con tu ejemplar</b> y corrige lo que no cuadre: lo que '+
-      'escribas aquí manda sobre lo cargado de serie, y los expedientes dirán que el texto es tuyo.</p>'+
-      /* ---- Lo que sí está contrastado, y hasta dónde (13-11-2026) ----
-         No es la tabla, pero tampoco es nada: el extracto oficial de la norma
-         confirma que el anexo D separa los ensayos en D.3, «dispositivos
-         adicionales a usar CON limitación de fuerzas», y D.4, «sistema de
-         detección de presencia a usar SIN la limitación de la fuerza». Esa es
-         exactamente la lógica de la matriz: la D acompaña a la C y la E la
-         sustituye. La estructura encaja; faltan los valores de las casillas. */
-      '<p class="mini" style="margin:0 0 10px">Lo que sí está contrastado con el extracto oficial de la norma es '+
-      'la <b>lógica</b> de la tabla, no sus casillas: el anexo D separa el ensayo de los «dispositivos adicionales '+
-      'a usar <b>con</b> limitación de fuerzas» (que es el nivel D) del ensayo del «sistema de detección de '+
-      'presencia a usar <b>sin</b> la limitación de la fuerza» (que es el nivel E). Por eso D acompaña a C y E la '+
-      'sustituye.</p>'+
+      /* ---- Cambiado el 04-12-2026 ----
+         Este panel decía que la tabla procedía de un documento de trabajo y pedía
+         contrastarla con el ejemplar. Eso era verdad hasta el 03-12-2026, cuando
+         David aportó su ejemplar y se cotejaron las doce casillas con la tabla 1
+         del apartado 5.1.3: coinciden una a una. Seguir pidiendo que se contraste
+         lo ya contrastado hace dudar de lo que es correcto. Lo que se mantiene es
+         que el TEXTO de los elementos es de la empresa y se edita aquí: los
+         niveles exigidos no, porque esos los pone la norma. */
+      '<p class="nota-oficina" style="margin:0 0 10px">La columna <b>Mínimo</b> es la de la '+
+      '<b>tabla 1 del apartado 5.1.3</b> de la UNE-EN 12453:2018+A1:2022, «Nivel mínimo de '+
+      'protección del lado principal de cierre», <b>contrastada casilla por casilla con el '+
+      'ejemplar de la empresa el 3 de diciembre de 2026</b>. Esos niveles no se editan: los pone '+
+      'la norma. Lo que sí puedes escribir es con qué elementos los resuelves tú en cada caso, y '+
+      'eso manda sobre el texto cargado de serie: los expedientes dirán que es tuyo.</p>'+
+      '<p class="mini" style="margin:0 0 10px">A <b>hombre presente</b> la protección es el propio '+
+      'modo de accionamiento, no la limitación de fuerzas: en esas puertas el ensayo de fuerzas no '+
+      'procede y lo que hay que comprobar son los requisitos del <b>apartado 5.2.1.5</b>, que la '+
+      'aplicación pide en el paso del ensayo de fuerzas del expediente.</p>'+
       '<p class="mini" style="margin:0 0 10px"><b>Niveles:</b> '+
       Object.values(NIVELES_PROTECCION).map(n => esc(n.nombre)+' — '+esc(n.detalle)).join('<br>')+
       '<br><b>Ojo:</b> C+D no es «poner una fotocélula». Primero hay que proteger el impacto y el '+
@@ -11466,7 +11468,7 @@ const informeAplicaA = familia => INFORME_MINISTERIO.familias.includes(familia);
 const EXP_NORMAS = {
   industrial: [
     ['UNE-EN 13241:2004+A2:2017',    'Norma de producto armonizada. Base de la declaración de prestaciones y del marcado CE por el Reglamento de Productos de Construcción.'],
-    ['UNE-EN 12453:2018+A1:2022',    'Seguridad en el uso de puertas motorizadas: requisitos y métodos de ensayo de fuerzas. Absorbió la EN 12445. El nivel mínimo de protección del lado principal de cierre está en su apartado 5.1.3; las fuerzas admisibles, en el anexo A.2; el método de medición, en el anexo C.'],
+    ['UNE-EN 12453:2018+A1:2022',    'Seguridad en el uso de puertas motorizadas: requisitos y métodos de ensayo de fuerzas. Absorbió la EN 12445. El nivel mínimo de protección del lado principal de cierre está en su apartado 5.1.3; las fuerzas admisibles, en el anexo A.2; el método de medición, en el anexo C. Los requisitos del modo de pulsación mantenida, o hombre presente, están en el apartado 5.2.1.5 y se comprueban según el 6.2.1.5: con ese modo, la protección del lado principal de cierre es el propio modo de accionamiento y no la limitación de la fuerza de maniobra.'],
     ['UNE-EN 12604:2018+A1:2021',    'Aspectos mecánicos: requisitos y métodos de ensayo. Absorbió la EN 12605.'],
     ['UNE-EN 12978:2025',            'Dispositivos de protección para puertas motorizadas: requisitos y métodos de ensayo. Es la edición vigente, pero la UNE-EN 12453 remite con fecha a la EN 12978:2003+A1:2009 y advierte que, para las referencias con fecha, solo se aplica la edición citada.'],
     ['UNE 85635:2012',               'Norma española de requisitos de instalación, uso, mantenimiento y modificación.'],
@@ -12684,9 +12686,14 @@ function evaluarCortafuegos(e){
    las dos como texto y no las usaba para nada.
 
    Lo que se modela aquí es la combinación, no la tabla de la norma. Los requisitos
-   concretos los rellena la empresa en Equipo, contrastándolos con su ejemplar: la
-   tabla nace vacía a propósito. Poner aquí de memoria qué protección exige cada
-   casilla sería inventarse el contenido de una norma que no tengo. */
+   concretos siguen siendo editables en Equipo, pero desde el 03-12-2026 los de
+   fábrica están contrastados casilla por casilla con el ejemplar de la empresa,
+   tabla 1 del apartado 5.1.3.
+
+   El modo de hombre presente tiene además, desde el 04-12-2026, sus propios
+   requisitos cargados en HOMBRE_PRESENTE_12453: con este modo la protección del
+   lado principal ES el modo, y lo que hay que comprobar son la distancia de parada
+   al soltar, la velocidad de cierre y la visión de la puerta, no las fuerzas. */
 const MODOS_ACCIONAMIENTO = {
   hombre_presente: {
     nombre: 'Hombre presente',
@@ -12904,8 +12911,10 @@ function porQueSinPeligros(e){
    UNE-EN 12453:2018+A1:2022. NO es el texto de la norma: es una lectura de ella.
    Por eso la tabla es editable y cada expediente deja constancia de su origen.
 
-   La propia norma no se ha podido consultar: es de pago. Lo que aquí hay sirve para
-   trabajar y para discutirlo con la norma delante, no para darlo por bueno sin más.
+   Hasta el 03-12-2026 la norma no se había podido consultar, porque es de pago, y
+   todo lo que salía de aquí se daba como material de trabajo y no como exigencia
+   acreditada. Ese día David aportó su ejemplar y se cotejó. Lo que sigue se deja
+   escrito porque explica cómo se llegó hasta aquí y qué valía cada fuente.
 
    ---- Qué se ha contrastado desde entonces (13-11-2026) ----
    Dos cosas, y conviene no confundirlas con tener la norma:
@@ -12923,8 +12932,24 @@ function porQueSinPeligros(e){
           presencia a usar SIN la limitación de la fuerza». Es exactamente la
           relación C+D frente a E que esta tabla aplica.
 
-   Lo que sigue faltando es el contenido de la página 18. Hasta tenerlo, lo que
-   sale de aquí es recordatorio, no exigencia acreditada. */
+   ---- CONTRASTADO CON LA NORMA (03-12-2026) ----
+   David aportó su ejemplar de la UNE-EN 12453:2018+A1:2022 y se coteja la tabla 1
+   del apartado 5.1.3 casilla por casilla. LAS DOCE COINCIDEN, incluida la que más
+   se equivoca por ahí: a hombre presente con usuarios no formados la norma no lo
+   da como posible. Esto ya no es un recordatorio, es exigencia acreditada.
+
+   También quedan confirmadas las definiciones que la norma da a lo que esta tabla
+   llama tipos de uso: el grupo es «limitado» cuando son personal identificado de
+   una empresa, miembros identificados de una familia o personas identificadas que
+   viven en un bloque de viviendas, y una persona está «formada» cuando el
+   empresario, el supervisor de las instalaciones o el propietario le han permitido
+   usar la puerta y le han aconsejado sobre cómo hacerlo. La aplicación dice
+   «informadas» donde la norma dice «formadas»: queda pendiente de unificar, y está
+   anotado en los manuales.
+
+   Lo que la tabla sigue sin decir, y por eso existe HOMBRE_PRESENTE_12453, es qué
+   hay que comprobar para poder afirmar que el nivel A o B se cumple. Eso está en
+   el apartado 5.2.1.5 y se comprueba según el 6.2.1.5. */
 const NIVELES_PROTECCION = {
   A: { nombre:'A · Hombre presente',
        detalle:'Pulsador mantenido. Al soltarlo, el movimiento debe detenerse.' },
@@ -14776,6 +14801,121 @@ function textoLimiteDinamico(forma){
 }
 
 /* ============================================================================
+   EL MODO DE PULSACIÓN MANTENIDA, O HOMBRE PRESENTE: UNE-EN 12453
+   Verificado el 04-12-2026 con el ejemplar de la empresa.
+
+   POR QUÉ ESTO EXISTE
+
+   David preguntó el 04-12-2026 si una puerta que funciona a hombre presente
+   necesita medición de fuerzas o algún dispositivo de seguridad, o si el que
+   pulsa es la seguridad. La respuesta de la norma es que el modo ES la medida
+   de protección: en la tabla del apartado 5.1.3, el nivel mínimo de protección
+   del lado principal de cierre para este modo es A, o B si hay público
+   probable, y ni A ni B son limitación de fuerzas (C) ni detección de
+   presencia (E). El apartado 5.2.3, el del peligro de impacto, exime además
+   expresamente a las puertas que se accionan en pulsación mantenida.
+
+   Y LO QUE LA APLICACIÓN HACÍA MAL
+
+   El bloque de ensayo de fuerzas del expediente tenía tres vías: se mide, no
+   procede por detección de presencia, o no se incluye por decisión del
+   firmante. Ninguna era esta. Con la vía de medición puesta por defecto, una
+   puerta a hombre presente salía reclamando mediciones, instrumento,
+   calibración y fecha, y el informe listaba el registro de ensayo de fuerzas
+   entre la documentación que falta. Reclamaba algo que su norma no le pide.
+
+   PERO EL MODO NO SALE GRATIS: tiene sus propios requisitos en el apartado
+   5.2.1.5, y sus propios ensayos en el 6.2.1.5. Son estos, y son los que la
+   aplicación pasa a pedir en su lugar.
+
+   LO QUE NO SE HACE AQUÍ: copiar la norma. Se guardan los valores que hacen
+   falta para comprobar y el apartado del que sale cada uno. */
+const HOMBRE_PRESENTE_12453 = {
+  norma: 'EN 12453:2017+A1:2021',
+  norma_une: 'UNE-EN 12453:2018+A1:2022',
+  apartado: 'apartado 5.2.1.5',
+  apartado_ensayo: 'apartado 6.2.1.5',
+  apartado_matriz: 'apartado 5.1.3',
+  apartado_impacto: 'apartado 5.2.3',
+  fuente: 'ejemplar de la norma de la empresa, leído y aportado por David Ariza Arana',
+  verificado: '2026-12-04',
+  validado: true,
+  /* Distancia de parada de la hoja tras soltar el mando. Depende de dos cosas y
+     de nada más: si la puerta es batiente, y si la holgura de apertura pasa de
+     500 mm. En batiente son 100 mm en los dos casos. */
+  parada_mm: { no_batiente_hasta_500: 50, batiente_hasta_500: 100, mas_500: 100 },
+  /* Alternativa que la propia norma admite en lugar de cumplir la distancia de
+     parada: equipar el lado principal con una zona deformable cuya deformación
+     supere la distancia de parada y cuya fuerza estática resultante quede por
+     debajo de este valor, medida con el equipo del apartado que se indica. */
+  deformable_n: 150,
+  deformable_equipo: 'apartado C.2.2',
+  /* Velocidad de cierre y dónde se mide. */
+  velocidad_ms: 0.5,
+  velocidad_donde: 'a mitad del recorrido de cierre',
+  /* Los requisitos que no son un número. Se comprueban por inspección y por las
+     instrucciones, y sin ellos el modo no es hombre presente aunque el cuadro
+     lo ponga. */
+  requisitos: [
+    { k:'vision',
+      t:'El mando solo se puede accionar desde una posición que dé visión completa, '+
+        'directa y permanente de la puerta en tiempo real durante todo el movimiento '+
+        'de la hoja, y desde la que quien acciona no esté en una posición peligrosa' },
+    { k:'exclusivo',
+      t:'El movimiento no se puede iniciar desde ningún otro mando, y así consta en '+
+        'las instrucciones de la puerta' },
+    { k:'imprevisto',
+      t:'Está impedido el accionamiento imprevisto del mando' },
+  ],
+  /* La norma dice expresamente que las cámaras de vídeo no dan esa visión. Va
+     aparte porque no es una comprobación, es el motivo por el que una de ellas
+     se contesta «no» más veces de lo que la gente cree. */
+  camara_no_vale: 'Una cámara de vídeo no proporciona visión completa, directa y '+
+                  'permanente en tiempo real: lo dice la propia norma en el '+
+                  'apartado 5.2.1.5',
+  /* Lo que el modo NO cubre, aunque esté bien ejecutado. Esto es lo que evita que
+     la vía nueva se lea como un «no hace falta nada más». */
+  no_cubre: [
+    'El arrastre de personas por el movimiento de la hoja: el modo vale como medida, '+
+      'pero en puertas de movimiento vertical hay además la prueba de la masa de 20 kg, '+
+      '40 kg si está fuera del alcance de los niños (apartado 5.2.2)',
+    'La caída de la hoja en puertas de movimiento vertical, que necesita dispositivo '+
+      'anticaída o equivalente (apartado 5.5.4)',
+    'El enclavamiento de la puerta de paso, si la lleva (apartado 5.5.1)',
+    'El desbloqueo desde dentro cuando la puerta es la única salida (apartado 5.5.2)',
+    'La estabilidad, el acristalamiento, el accionamiento manual y el desequilibrio',
+    'El circuito de mando: el procesado de la señal del mando mantenido es parte de '+
+      'los elementos relacionados con la seguridad del control y le toca PL «c» con '+
+      'categoría 2 como mínimo según EN ISO 13849-1, aunque el propio pulsador no '+
+      'tenga que ser de categoría 2 (apartado 5.1.2)',
+  ],
+  /* La 16005, que es la norma de las peatonales automáticas, no contempla este
+     modo en ninguna de sus formas. Comprobado en el ejemplar el 04-12-2026: no
+     aparece la pulsación mantenida. Por eso una peatonal declarada a hombre
+     presente es una contradicción y se avisa. */
+  no_en_peatonal: true,
+};
+/* La distancia de parada que le toca a esta puerta. holgura: '' si no consta,
+   'hasta_500' o 'mas_500'. Si no consta, se aplica el valor más exigente, que es
+   lo prudente y lo mismo que hace el resto de la aplicación con los límites. */
+function paradaHP(forma, holgura){
+  const batiente = FUERZA_12453.eje[forma] === 'perpendicular';
+  const P = HOMBRE_PRESENTE_12453.parada_mm;
+  if (holgura === 'mas_500') return { mm:P.mas_500, supuesto:false, batiente };
+  if (batiente) return { mm:P.batiente_hasta_500, supuesto:false, batiente };
+  return { mm:P.no_batiente_hasta_500, supuesto: holgura !== 'hasta_500', batiente };
+}
+/* Cómo se lee ese límite en una línea, para la pantalla y para el papel. */
+function textoParadaHP(forma, holgura){
+  const p = paradaHP(forma, holgura);
+  return p.mm+' mm como máximo'+
+    (p.batiente ? ' (puerta batiente)'
+     : holgura === 'mas_500' ? ' (holgura de apertura por encima de 500 mm)'
+     : p.supuesto ? ' (no consta la holgura de apertura: se aplica el valor más exigente)'
+     : ' (holgura de apertura de 500 mm o menos)');
+}
+
+/* ============================================================================
    LAS FUERZAS DE LAS PUERTAS PEATONALES: UNE-EN 16005+A1:2024
    Verificado el 03-12-2026 con el ejemplar de la empresa.
 
@@ -15024,7 +15164,19 @@ const limitesFuerza = () => Object.assign({}, LIM_FUERZA_FABRICA, S.ajustes.limi
 const LIM_OBRA_CAMPOS = [
   ['separacion_mm',      'Separación segura entre hoja y elementos fijos', 'mm',   'UNE-EN 12604'],
   ['dedos_mm',           'Separación admisible entre paneles (dedos)',     'mm',   'UNE-EN 12604'],
-  ['velocidad_cierre_ms','Velocidad máxima de cierre',                     'm/s',  'UNE-EN 12453'],
+  /* ---- Corregida la norma atribuida el 04-12-2026 ----
+     Esta fila decía «UNE-EN 12453». Al buscar la velocidad de cierre en el
+     ejemplar resultó que esa norma NO fija una velocidad máxima de cierre
+     general: la única velocidad de cierre con límite numérico es la del modo de
+     pulsación mantenida, 0,5 m/s medida a mitad del recorrido (apartado 5.2.1.5),
+     y esa la pone la aplicación sola desde HOMBRE_PRESENTE_12453. Fuera de ese
+     modo, lo que la norma limita es la FUERZA, no la velocidad.
+
+     Así que el límite que se carga aquí es un criterio de la empresa, útil para
+     las puertas rápidas y para comparar entre revisiones, y se queda sin norma
+     atribuida. Mismo caso que el tiempo en abierto: no faltaba un dato, sobraba
+     una expectativa. */
+  ['velocidad_cierre_ms','Velocidad máxima de cierre (criterio de la empresa)','m/s', ''],
   /* ---- Quitados el 03-12-2026 ----
      «Fuerza dinámica máxima en puerta peatonal» ya no se carga a mano: sale de
      la tabla de la UNE-EN 16005, que tiene tres tramos de holgura y no un solo
@@ -15731,12 +15883,99 @@ function validarExpediente(e){
   }
 
   /* --- Ensayo de fuerzas ---
-     Tres vías, y cada una exige lo suyo:
+     Cuatro vías, y cada una exige lo suyo:
        si          se mide, y entonces el ensayo tiene que estar completo
+       modo_hp     la protección es el modo: se comprueban los requisitos del 5.2.1.5
        no_procede  la protección va por detección de presencia: hay que decir cuál
        no          decisión del firmante: el motivo se recomienda, no se impone */
   const f = d.fuerzas || {};
   const motor = (d.puerta||{}).motorizada !== 'no';
+  /* ---- La vía del modo de accionamiento, añadida el 04-12-2026 ----
+     Aquí se mira lo que la norma sí pide cuando el ensayo de fuerzas no procede
+     porque la protección es el hombre presente. Es más estricto que las otras vías
+     a propósito: si estas comprobaciones no están, la puerta no tiene NINGUNA
+     protección acreditada, y eso es peor que un ensayo de fuerzas sin terminar. */
+  if (motor && f.incluir === 'modo_hp'){
+    const HP = HOMBRE_PRESENTE_12453;
+    const pu = d.puerta || {};
+    const formaHP = formaDePuerta(pu.tipo ||
+      ((e.puerta_id ? puertaDe(e.puerta_id) : null) || {}).tipo);
+    const topeHP = paradaHP(formaHP, f.hp_holgura || '');
+    const cr = k => String(f[k] == null ? '' : f[k]).trim();
+    const n = k => cr(k) === '' ? null : +cr(k);
+
+    if (pu.modo && pu.modo !== 'hombre_presente')
+      B('Ensayo', 'Se acredita la protección por el modo de accionamiento, pero el modo declarado '+
+        'no es hombre presente. Esa vía solo vale a hombre presente: en los demás modos la tabla '+
+        'del '+HP.apartado_matriz+' exige limitación de fuerzas o detección de presencia.');
+    if (!pu.modo)
+      B('Ensayo', 'Se acredita la protección por el modo de accionamiento y no consta qué modo '+
+        'tiene la puerta.');
+    if (e.familia === 'peatonal')
+      B('Ensayo', 'Se acredita la protección por el modo de accionamiento en una peatonal '+
+        'automática. Esas puertas van por la '+FUERZA_16005.norma_une+', y esa norma no contempla '+
+        'la pulsación mantenida: sus fuerzas se miden.');
+    if (pu.usuarios === 'no_informados')
+      B('Protección', 'Hombre presente con personas no informadas y acceso del público general: '+
+        'la tabla del '+HP.apartado_matriz+' no da este modo como opción para ese caso. Hay que '+
+        'cambiar el sistema antes de certificar.');
+
+    const parada = n('hp_parada_mm');
+    if (parada === null)
+      B('Ensayo', 'Falta la distancia de parada de la hoja al soltar el mando. El '+HP.apartado+
+        ' la limita a '+topeHP.mm+' mm en esta puerta, y es la comprobación que sostiene toda la '+
+        'protección.');
+    else if (parada > topeHP.mm)
+      B('Ensayo', 'La hoja recorre '+parada+' mm tras soltar el mando y el límite de esta puerta '+
+        'es '+topeHP.mm+' mm ('+HP.apartado+'). Por este modo la puerta no queda protegida.');
+    if (!f.hp_holgura && !topeHP.batiente)
+      A('Ensayo', 'No consta la holgura de apertura, de la que depende si la distancia de parada '+
+        'admisible son 50 o 100 mm. Se está aplicando el valor más exigente.');
+
+    if (f.hp_via_parada === 'deformable'){
+      const dn = n('hp_deformable_n');
+      if (dn === null)
+        B('Ensayo', 'La parada se resuelve por zona deformable y falta su fuerza estática '+
+          'resultante, que el '+HP.apartado+' quiere por debajo de '+HP.deformable_n+' N.');
+      else if (dn >= HP.deformable_n)
+        B('Ensayo', 'La fuerza estática de la zona deformable llega a '+dn+' N y el '+HP.apartado+
+          ' la quiere por debajo de '+HP.deformable_n+' N.');
+    }
+
+    const vel = n('hp_velocidad');
+    if (vel === null)
+      B('Ensayo', 'Falta la velocidad de cierre, que el '+HP.apartado+' limita a '+
+        String(HP.velocidad_ms).replace('.',',')+' m/s y se mide '+HP.velocidad_donde+'.');
+    else if (vel > HP.velocidad_ms)
+      B('Ensayo', 'La velocidad de cierre es '+String(vel).replace('.',',')+' m/s y el '+
+        HP.apartado+' no deja pasar de '+String(HP.velocidad_ms).replace('.',',')+' m/s.');
+
+    if (cr('hp_vision') === 'no')
+      B('Protección', 'Se ha contestado que no hay visión completa, directa y permanente de la '+
+        'puerta desde el mando. Sin esa visión el hombre presente no vale como protección: hay que '+
+        'mover el mando o cambiar el sistema.');
+    else if (cr('hp_vision') === '')
+      B('Ensayo', 'No consta si el mando se acciona desde una posición con visión completa, directa '+
+        'y permanente de la puerta. Es requisito del '+HP.apartado+', y una cámara no sirve.');
+    if (cr('hp_exclusivo') === 'no')
+      B('Protección', 'Se ha contestado que el movimiento puede arrancar desde otro mando. El '+
+        HP.apartado+' no lo permite en este modo.');
+    else if (cr('hp_exclusivo') === '')
+      A('Ensayo', 'No consta si el movimiento puede arrancar desde algún otro mando, que el '+
+        HP.apartado+' prohíbe en este modo y obliga a indicar en las instrucciones.');
+    if (cr('hp_imprevisto') === 'no')
+      A('Protección', 'Se ha contestado que no está impedido el accionamiento imprevisto del mando, '+
+        'que el '+HP.apartado+' exige.');
+    else if (cr('hp_imprevisto') === '')
+      A('Ensayo', 'No consta si está impedido el accionamiento imprevisto del mando.');
+    if (!f.hp_fecha)
+      A('Ensayo', 'La comprobación del modo de accionamiento no tiene fecha.');
+    /* El sí/no antiguo: si está contestado y no hay distancia, se dice. No se da por
+       bueno, porque 50 o 100 mm no se aprecian a ojo. */
+    if (pu.hp_comprobado && parada === null)
+      A('Ensayo', 'Consta la respuesta antigua de que se comprobó la parada al soltar, pero sin la '+
+        'distancia medida. La norma pide milímetros, no un sí.');
+  }
   if (motor && f.incluir === 'no_procede' && !(f.proteccion||'').trim())
     B('Ensayo', 'Has puesto que el ensayo de fuerzas no procede porque la protección va por '+
       'detección de presencia. Escribe con qué se protege la puerta: sin eso, el libro afirmaría '+
@@ -15744,7 +15983,7 @@ function validarExpediente(e){
   if (motor && f.incluir === 'no' && !(f.motivo||'').trim())
     A('Ensayo', 'No se incluye el ensayo de fuerzas y no consta el motivo. El libro lo dirá igual, '+
       'pero con el motivo escrito el documento te respalda mucho mejor.');
-  if (motor && f.incluir !== 'no' && f.incluir !== 'no_procede'){
+  if (motor && f.incluir !== 'no' && f.incluir !== 'no_procede' && f.incluir !== 'modo_hp'){
     const perfil = perfilFuerza(e);
     const puntos = puntosFuerzaDe(e);
     const conMedida = puntos.filter((p, i) => { const m = f['m'+i]||{};
@@ -15790,9 +16029,17 @@ function validarExpediente(e){
           B('Protección', 'La combinación de accionamiento y tipo de usuario declarada no es '+
             'admisible: hay que cambiar el sistema antes de certificar.');
       }
-      if (pu.modo === 'hombre_presente' && pu.hp_comprobado !== 'si')
-        B('Protección', 'Se ha declarado hombre presente sin comprobar que la puerta se detiene '+
-          'al soltar el mando.');
+      /* ---- Cambiado el 04-12-2026 ----
+         Antes esto miraba el sí/no de puerta.hp_comprobado. Ahora la comprobación
+         vive en el bloque de ensayo de fuerzas con su distancia medida, que es lo
+         que pide el apartado 5.2.1.5, y por eso aquí solo se avisa cuando no se ha
+         elegido esa vía: si se eligió, los avisos finos los da el bloque de arriba
+         y repetirlos aquí sería ruido. */
+      if (pu.modo === 'hombre_presente' && (d.fuerzas||{}).incluir !== 'modo_hp'
+          && !String(((d.fuerzas||{}).hp_parada_mm) || '').trim())
+        B('Protección', 'Se ha declarado hombre presente sin comprobar la distancia de parada de '+
+          'la hoja al soltar el mando, que es lo que acredita la protección en este modo. En el '+
+          'paso del ensayo de fuerzas tienes la vía que le corresponde a esta puerta.');
     }
   }
 
@@ -16656,9 +16903,16 @@ function expPendientes(e){
     if (pu.motorizada !== 'no'){
       if (!pu.modo) falta.push('cómo se da la orden de maniobra, en el paso «La puerta»');
       if (!pu.usuarios) falta.push('quién usa la puerta, en el paso «La puerta»');
-      if (pu.modo === 'hombre_presente' && pu.hp_comprobado !== 'si')
-        falta.push('comprobar que la puerta se detiene al soltar el mando: sin eso no es '+
-          'hombre presente y la protección exigible es otra');
+      /* Cambiado el 04-12-2026: lo que pide el apartado 5.2.1.5 es la distancia
+         de parada medida, no un sí. El sí/no antiguo ya no basta para emitir. */
+      if (pu.modo === 'hombre_presente' && !String((d.fuerzas||{}).hp_parada_mm || '').trim())
+        falta.push('medir la distancia de parada de la hoja al soltar el mando, en el paso del '+
+          'ensayo de fuerzas: es lo que acredita la protección a hombre presente, y sin ella la '+
+          'protección exigible es otra');
+      if (pu.modo === 'hombre_presente' && pu.usuarios === 'no_informados')
+        falta.push('cambiar el sistema: a hombre presente con personas no informadas y acceso del '+
+          'público general, la tabla del '+HOMBRE_PRESENTE_12453.apartado_matriz+' no da este modo '+
+          'como posible');
       if (pu.modo && pu.usuarios && !MATRIZ_NO_APLICA_A.includes(e.familia)){
         const base = MATRIZ_PROTECCION_FABRICA[pu.modo+'|'+pu.usuarios];
         if (base && base.admisible === false)
@@ -17285,11 +17539,30 @@ function expSecPuerta(e, p){
       [['', 'Sin contestar']].concat(Object.entries(MODOS_ACCIONAMIENTO).map(([k,v]) => [k, v.nombre])),
       'De esto depende qué protección exige la norma')+
     /* Hombre presente no se deduce de que haya un pulsador: hay que comprobar que la
-       maniobra se para al soltar. Un pulsador que lanza el ciclo completo es impulso. */
+       maniobra se para al soltar. Un pulsador que lanza el ciclo completo es impulso.
+
+       CAMBIADO EL 04-12-2026. Aquí había un sí/no, «¿se ha comprobado que para al
+       soltar?». La norma no pide un sí: pide una distancia, 50 o 100 mm según el
+       tipo de puerta y la holgura (apartado 5.2.1.5), y eso a ojo no se distingue.
+       La comprobación entera se ha llevado al paso del ensayo de fuerzas, donde
+       está el resto de lo que acredita la protección, y aquí queda el enlace. El
+       sí/no de los expedientes antiguos se sigue leyendo para avisar de que falta
+       el milímetro, no se borra. */
     (expVal('puerta.modo','') === 'hombre_presente'
-      ? expSel('puerta.hp_comprobado', '¿Se ha comprobado que la puerta se para al soltar?',
-          [['', 'Sin contestar'], ['si','Sí, comprobado en obra'], ['no','No se ha comprobado']],
-          'Si no se para al soltar, no es hombre presente aunque lo ponga el cuadro')
+      ? '<div class="campo full"><p class="nota-oficina" style="margin:0">'+
+        '<b>Esta puerta se protege por el modo de accionamiento.</b> Con hombre presente, el nivel '+
+        'mínimo de protección del lado principal que pide la tabla del '+
+        esc(HOMBRE_PRESENTE_12453.apartado_matriz)+' es A o B, y no la limitación de fuerzas: el '+
+        'ensayo de fuerzas no se le exige. Lo que sí hay que comprobar son los requisitos del '+
+        esc(HOMBRE_PRESENTE_12453.apartado)+', y se piden en el paso <b>Ensayo de fuerzas</b>: la '+
+        'distancia de parada al soltar, la velocidad de cierre y la visión de la puerta.'+
+        (expVal('puerta.hp_comprobado','') && !expVal('fuerzas.hp_parada_mm','')
+          ? '<br><br>En este expediente consta la respuesta antigua «'+
+            (expVal('puerta.hp_comprobado','') === 'si' ? 'sí, comprobado en obra' : 'no se ha comprobado')+
+            '», de cuando esto era un sí o un no. Se conserva, pero hay que apuntar la distancia '+
+            'medida: la norma pide milímetros.'
+          : '')+
+        '</p></div>'
       : '')+
     expTxt('puerta.activacion', 'Dispositivos de accionamiento instalados',
       'Ej.: emisor a distancia, pulsador de llave en la entrada, lector de matrícula', 1)+
@@ -17539,7 +17812,10 @@ function expSecCumplimiento(e){
       'norma. Están en el paso «La puerta».</div>';
   } else {
     const m = MODOS_ACCIONAMIENTO[ex.modo] || {};
-    const hpMal = ex.modo === 'hombre_presente' && pu2.hp_comprobado !== 'si';
+    /* Cambiado el 04-12-2026: la parada se acredita con su distancia medida en el
+       paso del ensayo de fuerzas, no con el sí/no antiguo. */
+    const paradaHPmm = String(((e.datos||{}).fuerzas||{}).hp_parada_mm || '').trim();
+    const hpMal = ex.modo === 'hombre_presente' && !paradaHPmm;
     if (ex.fuera){
       cab = '<div class="aviso-caja" style="margin:0 0 14px">'+
         '<b>'+esc(m.nombre||'')+' · '+esc(TIPOS_USUARIO[ex.usuarios]||'')+'</b><br>'+
@@ -17556,17 +17832,33 @@ function expSecCumplimiento(e){
         '<b>'+esc(m.nombre||'')+' · '+esc(TIPOS_USUARIO[ex.usuarios]||'')+'</b>'+
         (ex.niveles ? ' · Protección mínima <b>'+esc(ex.niveles)+'</b>' : '')+'<br>'+
         esc(ex.ficha||'')+
+        /* Cambiado el 04-12-2026. Decía «interpretación cargada de serie,
+           contrástala con tu ejemplar». Ya está contrastada: el 03-12-2026 se
+           cotejaron las doce casillas con la tabla 1 del apartado 5.1.3 del
+           ejemplar de la empresa y coinciden una a una. Pedir que se contraste
+           algo ya contrastado hace dudar de lo que es correcto. Editable sigue
+           siendo, porque la empresa puede querer afinar el texto. */
         (ex.propia
           ? '<br><span class="mini">Texto propio de la empresa.</span>'
-          : '<br><span class="mini">Interpretación de la UNE-EN 12453:2018+A1:2022 cargada de '+
-            'serie. Contrástala con tu ejemplar y edítala en Equipo si no cuadra.</span>')+
+          : '<br><span class="mini">Tabla 1 del apartado 5.1.3 de la UNE-EN 12453:2018+A1:2022, '+
+            'contrastada con el ejemplar de la empresa el 3 de diciembre de 2026. El texto de los '+
+            'elementos es de la empresa y se edita en Equipo; los niveles exigidos son los de la '+
+            'norma.</span>')+
         '</div>';
     }
     if (hpMal)
       cab += '<div class="mal-caja" style="margin:0 0 14px"><b>Hombre presente sin comprobar.</b><br>'+
-        'Has indicado hombre presente, pero no consta que se haya comprobado que la puerta se '+
-        'detiene al soltar el mando. Un pulsador que lanza el ciclo completo es impulso, no hombre '+
-        'presente, y la protección exigible es otra.</div>';
+        'Has indicado hombre presente, y en este modo la protección del lado principal ES el modo: '+
+        'no se exige ensayo de fuerzas, pero sí hay que medir cuánto recorre la hoja al soltar el '+
+        'mando, que el '+esc(HOMBRE_PRESENTE_12453.apartado)+' limita a 50 o 100 mm según el tipo '+
+        'de puerta y la holgura. Está en el paso del ensayo de fuerzas. Un pulsador que lanza el '+
+        'ciclo completo es impulso, no hombre presente, y entonces la protección exigible es otra.'+
+        '</div>';
+    if (ex.modo === 'hombre_presente' && ex.fuera)
+      cab += '<div class="mal-caja" style="margin:0 0 14px"><b>Hombre presente en una peatonal '+
+        'automática.</b><br>La '+esc(FUERZA_16005.norma_une)+' no contempla el modo de pulsación '+
+        'mantenida en ninguna de sus formas, comprobado en el ejemplar de la empresa. Esta puerta '+
+        'se protege con los dispositivos de su norma.</div>';
   }
 
   let h = '<div class="panel-h"><h3>Cumplimiento de normativa</h3>'+
@@ -17712,6 +18004,139 @@ function expSecCumplimiento(e){
   return h;
 }
 
+/* ---- Lo que sí hay que comprobar cuando la protección es el modo ----
+   Añadido el 04-12-2026. Esta es la contrapartida de la vía nueva: si el ensayo de
+   fuerzas no procede porque la protección es el hombre presente, entonces lo que
+   sostiene la conformidad son los requisitos del apartado 5.2.1.5, comprobados
+   como dice el 6.2.1.5. Si no se comprueban, la puerta se queda sin ninguna
+   protección acreditada, que es peor que antes. Por eso esto no es opcional.
+
+   Dos de las tres magnitudes son números y la aplicación las compara sola. La
+   distancia de parada tiene además dos caminos, porque la norma admite el canto
+   deformable en lugar de cumplir la distancia. */
+function expSecFuerzasHP(e, forma){
+  const H = HOMBRE_PRESENTE_12453;
+  const holgura = expVal('fuerzas.hp_holgura', '');
+  const p = paradaHP(forma, holgura);
+  const viaP = expVal('fuerzas.hp_via_parada', 'parada');
+  const cr = r => String(expVal(r, '')).trim();
+  const num = r => cr(r) === '' ? null : +cr(r);
+
+  const parada = num('fuerzas.hp_parada_mm');
+  const deform = num('fuerzas.hp_deformable_n');
+  const vel = num('fuerzas.hp_velocidad');
+  /* El veredicto de cada magnitud. En blanco no es cero: sin medida no hay
+     dictamen, igual que en el ensayo de fuerzas desde el 01-11-2026. */
+  const dic = (v, tope, menor) => v === null ? '<span class="mini">Sin medir</span>'
+    : ((menor ? v < tope : v <= tope)
+        ? '<span class="chip ok sin">Cumple</span>'
+        : '<span class="chip mal sin">No cumple</span>');
+
+  let h = '<div class="nota-oficina" style="margin:0 0 14px">'+
+    '<b>Lo que sí hay que comprobar.</b> El ensayo de fuerzas no procede, pero el modo tiene sus '+
+    'propios requisitos en el '+esc(H.apartado)+' de la '+esc(H.norma_une)+', y se comprueban como '+
+    'dice el '+esc(H.apartado_ensayo)+'. Son estos. Sin ellos esto no es hombre presente aunque lo '+
+    'ponga el cuadro, y la puerta se quedaría sin ninguna protección acreditada.'+
+    '<br><span class="mini">Límites leídos del ejemplar de la empresa el 4 de diciembre de 2026.</span>'+
+    '</div>'+
+    '<div class="campos" style="margin:0 0 14px">'+
+    expSel('fuerzas.hp_holgura', 'Holgura de apertura de esta puerta',
+      [['', 'Sin contestar'], ['hasta_500','500 mm o menos'], ['mas_500','Más de 500 mm']],
+      'De esto depende la distancia de parada admisible')+
+    expSel('fuerzas.hp_via_parada', 'Cómo se resuelve la parada al soltar',
+      [['parada','La hoja para dentro de la distancia admisible'],
+       ['deformable','Por zona deformable en el lado principal']],
+      'La norma admite las dos')+
+    '<div class="campo"><label>Fecha de la comprobación</label>'+
+      '<input type="date" data-exp="fuerzas.hp_fecha" value="'+esc(expVal('fuerzas.hp_fecha',''))+'"></div>'+
+    '</div>'+
+    '<div class="tabla-wrap"><table class="tabla"><thead><tr>'+
+    '<th>Qué se comprueba</th><th>Límite</th><th>Medido</th><th>Resultado</th>'+
+    '</tr></thead><tbody>'+
+    '<tr><td>Distancia de parada tras soltar el mando</td>'+
+      '<td class="num">'+esc(textoParadaHP(forma, holgura))+'</td>'+
+      '<td><input type="number" step="any" style="width:84px" data-exp="fuerzas.hp_parada_mm" value="'+
+        esc(cr('fuerzas.hp_parada_mm'))+'"> mm</td>'+
+      '<td>'+dic(parada, p.mm, false)+'</td></tr>'+
+    (viaP === 'deformable'
+      ? '<tr><td>Fuerza estática resultante de la zona deformable<br>'+
+          '<span class="mini">Con el equipo del '+esc(H.deformable_equipo)+
+          '. La deformación tiene que ser mayor que la distancia de parada medida</span></td>'+
+        '<td class="num">menos de '+H.deformable_n+' N</td>'+
+        '<td><input type="number" step="any" style="width:84px" data-exp="fuerzas.hp_deformable_n" value="'+
+          esc(cr('fuerzas.hp_deformable_n'))+'"> N</td>'+
+        '<td>'+dic(deform, H.deformable_n, true)+'</td></tr>'
+      : '')+
+    '<tr><td>Velocidad de cierre<br><span class="mini">Se mide '+esc(H.velocidad_donde)+
+      '</span></td>'+
+      '<td class="num">'+String(H.velocidad_ms).replace('.',',')+' m/s como máximo</td>'+
+      '<td><input type="number" step="any" style="width:84px" data-exp="fuerzas.hp_velocidad" value="'+
+        esc(cr('fuerzas.hp_velocidad'))+'"> m/s</td>'+
+      '<td>'+dic(vel, H.velocidad_ms, false)+'</td></tr>'+
+    '</tbody></table></div>';
+
+  /* Si va por zona deformable, la norma pide que la deformación supere la distancia
+     de parada. Con las dos medidas delante, la aplicación lo mira sola. */
+  if (viaP === 'deformable' && parada !== null && deform !== null && deform >= H.deformable_n)
+    h += '<p class="mal-caja" style="margin:14px 0 0">La fuerza estática de la zona deformable llega '+
+      'a '+esc(String(deform))+' N y el '+esc(H.apartado)+' la quiere por debajo de '+H.deformable_n+' N. '+
+      'Por esta vía la puerta no queda protegida.</p>';
+  if (parada !== null && parada > p.mm)
+    h += '<p class="mal-caja" style="margin:14px 0 0">La hoja recorre '+esc(String(parada))+' mm tras '+
+      'soltar el mando y el límite de esta puerta es '+p.mm+' mm. Hay que ajustar la parada'+
+      (viaP === 'deformable' ? '' : ', o resolverlo con una zona deformable, que la norma también admite')+
+      '.</p>';
+  if (vel !== null && vel > H.velocidad_ms)
+    h += '<p class="mal-caja" style="margin:14px 0 0">La velocidad de cierre es '+
+      esc(String(vel).replace('.',','))+' m/s y el '+esc(H.apartado)+' no deja pasar de '+
+      String(H.velocidad_ms).replace('.',',')+' m/s.</p>';
+
+  h += '<div class="campos" style="margin-top:14px">'+
+    H.requisitos.map(r =>
+      expSel('fuerzas.hp_'+r.k,
+        r.k === 'vision'   ? 'Visión completa, directa y permanente de la puerta'
+        : r.k === 'exclusivo' ? 'El movimiento no arranca desde ningún otro mando'
+        : 'Impedido el accionamiento imprevisto del mando',
+        [['', 'Sin contestar'], ['si','Sí, comprobado'], ['no','No']],
+        r.t)).join('')+
+    '</div>';
+
+  /* La cámara. Va aquí, debajo de la pregunta de la visión, porque es el motivo por
+     el que esa casilla se contesta «no» más veces de lo que la gente cree. */
+  h += '<p class="aviso-caja" style="margin:0 0 14px"><b>Ojo con las cámaras.</b> '+
+    esc(H.camara_no_vale)+'. Si quien pulsa ve la puerta por un monitor, la respuesta de arriba es '+
+    'no, y entonces este modo no vale como protección en esta puerta.</p>';
+
+  /* El tope por tipo de usuario. La matriz ya lo dice en su sitio, pero aquí es
+     donde se está decidiendo la vía de cumplimiento y es donde hace falta. */
+  if (puHPUsuarios(e) === 'no_informados')
+    h += '<p class="mal-caja" style="margin:0 0 14px"><b>Con estos usuarios este modo no es '+
+      'posible.</b> La puerta está declarada para personas no informadas con acceso del público '+
+      'general, y para ese caso la tabla del '+esc(H.apartado_matriz)+' no da el hombre presente '+
+      'como opción. Hay que cambiar el sistema, no la vía de acreditación.</p>';
+  else if (puHPUsuarios(e) === 'informados_publico')
+    h += '<p class="aviso-caja" style="margin:0 0 14px">Con personas informadas y público probable '+
+      'el nivel que pide la tabla del '+esc(H.apartado_matriz)+' es el <b>B</b>: el mando mantenido '+
+      'más llave, selector controlado o equivalente. Un pulsador que cualquiera pueda accionar se '+
+      'queda en el nivel A, que a este caso no le basta.</p>';
+
+  h += '<details style="margin:0 0 14px"><summary>Lo que este modo no cubre</summary>'+
+    '<p class="mini" style="margin:8px 0 6px">El hombre presente resuelve el lado principal de '+
+    'cierre y el peligro de impacto, que el '+esc(H.apartado_impacto)+' exime expresamente en las '+
+    'puertas de pulsación mantenida. Lo demás sigue pidiéndose igual:</p>'+
+    '<ul class="mini" style="margin:0 0 4px 18px">'+
+    H.no_cubre.map(x => '<li>'+esc(x)+'</li>').join('')+
+    '</ul></details>'+
+    '<div class="campos" style="margin:0 0 14px">'+
+    expArea('fuerzas.hp_obs', 'Observaciones de la comprobación', '', 2)+'</div>'+
+    expFotoBloque('fuerzas:hp', 'Fotos de la comprobación',
+      'La posición del mando con la puerta a la vista, y la regla en la medida de la parada.');
+  return h;
+}
+/* El tipo de usuario declarado, que vive en el paso «La puerta». Se lee aparte
+   porque la sección de fuerzas no lo tenía a mano y hace falta en dos sitios. */
+function puHPUsuarios(e){ return (((e||{}).datos||{}).puerta||{}).usuarios || ''; }
+
 /* ---- Ensayo de fuerzas ---- */
 function expSecFuerzas(e){
   const lim = limitesFuerza();
@@ -17720,26 +18145,65 @@ function expSecFuerzas(e){
   // La forma de moverse de la hoja: es lo que decide el límite dinámico
   const formaFuerza = formaDePuerta(((e.datos||{}).puerta||{}).tipo
                         || ((e.puerta_id ? puertaDe(e.puerta_id) : null) || {}).tipo);
-  /* Tres caminos, no dos. Medir no es la única forma de acreditar que la puerta no
+  /* Cuatro caminos, no dos. Medir no es la única forma de acreditar que la puerta no
      hace daño: cuando la protección se resuelve con detección de presencia que
      impide el contacto, la limitación de fuerza no es la vía, y el ensayo no es que
      se omita, es que no procede. Y si el firmante decide no incluirlo, puede
      hacerlo: es su firma y su responsabilidad. Lo que la aplicación no hace es
      callárselo en el documento, porque un libro que no menciona el ensayo deja al
-     lector suponiendo que se hizo, y eso perjudica a quien firma. */
+     lector suponiendo que se hizo, y eso perjudica a quien firma.
+
+     LA CUARTA VÍA, añadida el 04-12-2026: el modo de accionamiento. Si la puerta
+     va a hombre presente, el nivel mínimo de protección del lado principal que
+     pide la tabla del apartado 5.1.3 es A o B, y ninguno de los dos es limitación
+     de fuerzas. El ensayo no procede, igual que no procede en la vía de detección
+     de presencia. Lo que sí procede son los requisitos del apartado 5.2.1.5, que
+     se piden aquí abajo: sin ellos esto no es hombre presente aunque el cuadro lo
+     ponga, y entonces la puerta se queda sin ninguna protección acreditada. */
   const via = expVal('fuerzas.incluir', 'si');
   const incluir = via === 'si';
+  const puHP = (e.datos||{}).puerta || {};
   let h = '<div class="panel-h"><h3>Ensayo de fuerzas</h3>'+
     (incluir ? '<span class="chip ok sin">Se mide y va en el libro</span>'
      : via === 'no_procede' ? '<span class="chip gris sin">No procede</span>'
+     : via === 'modo_hp' ? '<span class="chip gris sin">No procede: lo cubre el modo</span>'
      : '<span class="chip gris sin">No se incluye</span>')+'</div>'+
     '<div class="campos" style="margin:0 0 14px">'+
     expSel('fuerzas.incluir', 'Cómo se acredita en esta puerta',
       [['si','Se mide y se imprime en el libro'],
+       ['modo_hp','No procede: la protección es el modo de accionamiento (hombre presente)'],
        ['no_procede','No procede: la protección va por detección de presencia'],
        ['no','No se incluye, por decisión del firmante']],
       'Lo que midas se guarda igualmente, elijas lo que elijas')+
     '</div>'+
+    /* El aviso de coherencia, en los dos sentidos. Si la puerta está declarada a
+       hombre presente la vía se pone sola (lo hace el manejador del select del
+       modo), pero un expediente antiguo puede llegar aquí con la vía de medición
+       puesta, y al revés: alguien puede elegir esta vía en una puerta que no es
+       de hombre presente. Las dos cosas se dicen. */
+    (puHP.modo === 'hombre_presente' && via !== 'modo_hp'
+      ? '<p class="aviso-caja" style="margin:0 0 14px">Esta puerta está declarada a '+
+        '<b>hombre presente</b>. Según la tabla del '+esc(HOMBRE_PRESENTE_12453.apartado_matriz)+
+        ' de la '+esc(HOMBRE_PRESENTE_12453.norma_une)+', su nivel mínimo de protección es A o B, '+
+        'que es el propio modo de accionamiento, y no la limitación de fuerzas. El ensayo de '+
+        'fuerzas no se le exige. Arriba tienes la vía que le corresponde.</p>'
+      : '')+
+    (via === 'modo_hp' && puHP.modo && puHP.modo !== 'hombre_presente'
+      ? '<p class="mal-caja" style="margin:0 0 14px"><b>Esto no cuadra.</b> Has elegido acreditar '+
+        'la protección por el modo de accionamiento, pero en el paso «La puerta» el modo declarado '+
+        'es «'+esc((MODOS_ACCIONAMIENTO[puHP.modo]||{}).nombre || puHP.modo)+'». Esa vía solo vale '+
+        'a hombre presente: en los demás modos la tabla del '+
+        esc(HOMBRE_PRESENTE_12453.apartado_matriz)+' exige limitación de fuerzas o detección de '+
+        'presencia.</p>'
+      : '')+
+    (via === 'modo_hp' && e.familia === 'peatonal'
+      ? '<p class="mal-caja" style="margin:0 0 14px"><b>Esta vía no existe en una peatonal '+
+        'automática.</b> Esas puertas van por la '+esc(FUERZA_16005.norma_une)+', y esa norma no '+
+        'contempla el modo de pulsación mantenida en ninguna de sus formas. Comprobado en el '+
+        'ejemplar de la empresa. Una peatonal se protege con los dispositivos de su norma, y sus '+
+        'fuerzas se miden.</p>'
+      : '')+
+    (via === 'modo_hp' ? expSecFuerzasHP(e, formaFuerza) : '')+
     (via === 'no_procede'
       ? '<div class="campos" style="margin:0 0 14px">'+
         expArea('fuerzas.proteccion', 'Con qué se protege la puerta, entonces',
@@ -17765,8 +18229,12 @@ function expSecFuerzas(e){
         'prestaciones. Si esta puerta se protege por detección de presencia, arriba tienes la opción '+
         '«No procede», que deja el libro sin nota ninguna.</p>'
       : '')+
-    '<p class="mini" style="margin:0 0 6px">Mide en cada punto y apunta lo que marque el instrumento. '+
-    'La aplicación compara sola con los límites y te dice si pasa.</p>'+
+    (via === 'modo_hp'
+      ? '<p class="mini" style="margin:0 0 6px">Por esta vía no se te exige medir las fuerzas. '+
+        'La tabla sigue abajo y lo que apuntes se guarda igual: medir sirve para ajustar la puerta, '+
+        'aunque la conformidad de esta no dependa de ello.</p>'
+      : '<p class="mini" style="margin:0 0 6px">Mide en cada punto y apunta lo que marque el instrumento. '+
+        'La aplicación compara sola con los límites y te dice si pasa.</p>')+
     /* ---- El límite dinámico ya NO lo elige el técnico ----
        Hasta el 14-10-2026 esto preguntaba «¿puede aplastar o no?» y de ahí salían
        los 400 o los 1.400 N. Ese no es el criterio de la norma, y el error iba en
@@ -19798,12 +20266,14 @@ async function libroExpediente(id){
       campo('Número de hojas', pu.hojas)+
       campo('Accionamiento', pu.motorizada === 'no' ? 'Manual' : 'Motorizada')+
       campo('Tipo de uso', pu.uso_puerta)+
+      /* Con hombre presente el documento dice la distancia medida, no un sí: es el
+         dato que acredita la protección de esta puerta (apartado 5.2.1.5). */
       campo('Cómo se da la orden de maniobra',
         ((MODOS_ACCIONAMIENTO[pu.modo]||{}).nombre || '')+
         (pu.modo === 'hombre_presente'
-          ? (pu.hp_comprobado === 'si'
-              ? ' (comprobado que se detiene al soltar)'
-              : ' (sin comprobar que se detiene al soltar)')
+          ? (String((d.fuerzas||{}).hp_parada_mm || '').trim()
+              ? ' (la hoja se detiene en '+esc(String((d.fuerzas||{}).hp_parada_mm))+' mm al soltar el mando)'
+              : ' (sin medir la distancia de parada al soltar el mando)')
           : ''))+
       campo('Quién usa la puerta', TIPOS_USUARIO[pu.usuarios] || '')+
       campo('Dispositivos de accionamiento', pu.activacion)+
@@ -20127,7 +20597,64 @@ async function libroExpediente(id){
      recuadros rojos ni avisos: es una decisión documentada, no una incidencia. */
   else if (motor){
     const f = d.fuerzas || {};
-    if (f.incluir === 'no_procede'){
+    /* La vía del modo de accionamiento, añadida el 04-12-2026. Igual que la de
+       detección de presencia: no lleva aviso de nada, porque no es una carencia
+       sino una vía de cumplimiento. Lo que sí imprime son las comprobaciones que
+       la sostienen con sus valores medidos, porque un documento que dijera «la
+       protección es el modo» sin acreditar que el modo cumple no acredita nada. */
+    if (f.incluir === 'modo_hp'){
+      const HP = HOMBRE_PRESENTE_12453;
+      const pu = d.puerta || {};
+      const formaHP = formaDePuerta(pu.tipo ||
+        ((e.puerta_id ? puertaDe(e.puerta_id) : null) || {}).tipo);
+      const topeHP = paradaHP(formaHP, f.hp_holgura || '');
+      const nivel = pu.usuarios === 'informados_publico' ? 'B' : 'A';
+      const fila = (q, limite, medido) =>
+        '<tr><td>'+esc(q)+'</td><td>'+esc(limite)+'</td><td>'+
+        (String(medido||'').trim() ? esc(String(medido)) : '<span class="pendiente">NO CONSTA</span>')+
+        '</td></tr>';
+      const si_no = v => v === 'si' ? 'Sí' : v === 'no' ? 'No' : '';
+      H += abreSec('Protección por el modo de accionamiento')+
+        '<p>Esta puerta funciona en modo de accionamiento con control de pulsación mantenida, '+
+        'conocido como hombre presente: la maniobra solo avanza mientras se mantiene accionado el '+
+        'mando y se detiene al soltarlo, y quien acciona tiene el hueco de paso a la vista. Para '+
+        'ese modo de activación, la '+esc(HP.norma_une)+' establece en su '+esc(HP.apartado_matriz)+
+        ' que el nivel mínimo de protección del lado principal de cierre es el nivel '+nivel+', que '+
+        'es el propio modo de accionamiento, y no la limitación de la fuerza de maniobra ni la '+
+        'detección de presencia. El '+esc(HP.apartado_impacto)+' excluye además expresamente del '+
+        'requisito de protección frente al peligro de impacto a las puertas que se accionan en este '+
+        'modo. Por ese motivo no procede el ensayo de fuerzas de maniobra.</p>'+
+        '<p>Lo que acredita la protección son los requisitos que la misma norma impone a este modo '+
+        'en su '+esc(HP.apartado)+', comprobados según su '+esc(HP.apartado_ensayo)+
+        (f.hp_fecha ? ' el '+fechaCorta(f.hp_fecha) : '')+':</p>'+
+        '<table class="datos chk"><thead><tr><th>Requisito</th><th>Límite</th><th>Comprobado</th>'+
+        '</tr></thead><tbody>'+
+        fila('Distancia de parada de la hoja al soltar el mando',
+             topeHP.mm+' mm como máximo',
+             String(f.hp_parada_mm||'').trim() ? f.hp_parada_mm+' mm' : '')+
+        (f.hp_via_parada === 'deformable'
+          ? fila('Fuerza estática resultante de la zona deformable del lado principal',
+                 'menos de '+HP.deformable_n+' N',
+                 String(f.hp_deformable_n||'').trim() ? f.hp_deformable_n+' N' : '')
+          : '')+
+        fila('Velocidad de cierre, medida '+HP.velocidad_donde,
+             String(HP.velocidad_ms).replace('.',',')+' m/s como máximo',
+             String(f.hp_velocidad||'').trim() ? String(f.hp_velocidad).replace('.',',')+' m/s' : '')+
+        fila('Visión completa, directa y permanente de la puerta en tiempo real desde el mando, '+
+             'sin que quien acciona quede en posición peligrosa', 'Exigido', si_no(f.hp_vision))+
+        fila('El movimiento no puede iniciarse desde ningún otro mando', 'Exigido',
+             si_no(f.hp_exclusivo))+
+        fila('Impedido el accionamiento imprevisto del mando', 'Exigido', si_no(f.hp_imprevisto))+
+        '</tbody></table>'+
+        (f.hp_obs ? '<p><b>Observaciones.</b> '+esc(f.hp_obs)+'</p>' : '')+
+        '<p>Los peligros que este modo de accionamiento no cubre, en particular el arrastre de '+
+        'personas, la caída de la hoja en puertas de movimiento vertical, el enclavamiento de la '+
+        'puerta de paso y el desbloqueo desde el interior, se recogen en el apartado de '+
+        'comprobaciones de cumplimiento de este documento.</p>'+
+        galeria('fuerzas:hp', 3)+
+        '</section>';
+    }
+    else if (f.incluir === 'no_procede'){
       H += abreSec('Ensayo de fuerzas')+
         '<p>La seguridad frente a los riesgos de aplastamiento, cizallamiento y arrastre de esta '+
         'puerta no se resuelve por limitación de la fuerza de maniobra, sino por detección de '+
@@ -20313,6 +20840,14 @@ async function libroExpediente(id){
     (motor && (d.fuerzas||{}).incluir === 'no_procede'
       ? '<p>No procede el ensayo de fuerzas de maniobra: la protección de esta puerta se '+
         'resuelve por detección de presencia, según se detalla en su apartado.</p>' : '')+
+    (motor && (d.fuerzas||{}).incluir === 'modo_hp'
+      ? '<p>No procede el ensayo de fuerzas de maniobra: la protección del lado principal de cierre '+
+        'de esta puerta la constituye su modo de accionamiento con control de pulsación mantenida, '+
+        'según el '+esc(HOMBRE_PRESENTE_12453.apartado_matriz)+' de la '+
+        esc(HOMBRE_PRESENTE_12453.norma_une)+' y según se detalla en su apartado. Esa protección '+
+        'depende de que el mando se accione siempre desde una posición con la puerta a la vista: '+
+        'si el mando se traslada, se duplica o se sustituye por un accionamiento a distancia, la '+
+        'puerta deja de estar protegida y requiere una evaluación nueva.</p>' : '')+
     '</section>';
 
   /* ---------- ANEXO: DOCUMENTACIÓN DE LOS FABRICANTES ---------- */
@@ -20867,9 +21402,18 @@ async function informeSituacion(id){
               (BASE_NORMAS[n].familia||[]).indexOf(e.familia) >= 0 ||
               !BASE_NORMAS[n].familia).join('; ') : ''), 'pendiente')+
       campo('Inspección visual', 'Sí')+
-      campo('Ensayo de fuerzas',
-            ((d.fuerzas||{}).fecha ? 'Realizado el '+fechaCorta(d.fuerzas.fecha) : ''),
-            'no_verificado')+
+      /* El alcance dice por qué vía se acredita, no solo si hay fecha: un «sin
+         realizar» en una puerta cuyo ensayo no procede es información falsa. */
+      campo('Ensayo de fuerzas', (() => {
+        const fz = d.fuerzas || {};
+        if (fz.incluir === 'modo_hp')
+          return 'No procede: la protección es el modo de accionamiento'+
+                 (fz.hp_fecha ? '. Modo comprobado el '+fechaCorta(fz.hp_fecha) : '');
+        if (fz.incluir === 'no_procede')
+          return 'No procede: la protección va por detección de presencia';
+        if (fz.incluir === 'no') return 'No se incluye, por decisión del firmante';
+        return fz.fecha ? 'Realizado el '+fechaCorta(fz.fecha) : '';
+      })(), 'no_verificado')+
       campo('Desmontaje de elementos', 'No se ha desmontado ningún elemento')+
     '</table>'+
     '<p>El alcance de este informe se limita a lo que ha podido observarse y comprobarse en '+
@@ -20884,7 +21428,18 @@ async function informeSituacion(id){
   if (orig.marcado === 'ausente' || orig.marcado === 'ilegible' || orig.marcado === 'desconocido')
     faltaDoc.push('Marcado CE y placa de características del fabricante original');
   if (!docs.length) faltaDoc.push('Manuales e instrucciones de los componentes');
-  if (!(d.fuerzas||{}).fecha) faltaDoc.push('Registro de ensayo de fuerzas');
+  /* ---- Corregido el 04-12-2026 ----
+     Esto reclamaba el registro de ensayo de fuerzas SIEMPRE, incluso cuando el
+     propio expediente declaraba que el ensayo no procede. En una puerta a hombre
+     presente el informe decía que faltaba un documento que su norma no le pide.
+     Ahora solo se reclama por la vía en que de verdad hace falta, y en las otras
+     se dice qué acredita la protección, que es lo que el lector necesita saber. */
+  {
+    const viaF = (d.fuerzas||{}).incluir || 'si';
+    if (viaF === 'si' && !(d.fuerzas||{}).fecha) faltaDoc.push('Registro de ensayo de fuerzas');
+    if (viaF === 'modo_hp' && !String((d.fuerzas||{}).hp_parada_mm || '').trim())
+      faltaDoc.push('Comprobación del modo de accionamiento: distancia de parada al soltar el mando');
+  }
 
   H += sec('Documentación disponible')+
     (docs.length
@@ -35355,6 +35910,28 @@ raiz.addEventListener('change', e => {
   if (e.target.dataset.exp && e.target.tagName === 'SELECT'){
     const ruta = e.target.dataset.exp;
     expPon(ruta, e.target.value);
+    /* ---- El modo de accionamiento decide la vía del ensayo de fuerzas ----
+       Añadido el 04-12-2026 a petición de David. Si la puerta va a hombre
+       presente, la protección del lado principal ES el modo (nivel A o B de la
+       tabla del apartado 5.1.3) y el ensayo de fuerzas no procede. La aplicación
+       cambia la vía sola y lo dice, en vez de dejar al técnico peleándose con un
+       ensayo que su norma no le pide.
+
+       Y al revés: si la puerta estaba a hombre presente con esa vía puesta y se
+       cambia el modo a cualquier otro, la vía vuelve a la de medición, porque en
+       los demás modos la tabla exige limitación de fuerzas o detección de
+       presencia. Lo que NO se toca es una vía que el firmante eligió a mano
+       (detección de presencia, o no se incluye): esas son decisiones suyas. */
+    if (ruta === 'puerta.modo'){
+      const viaAhora = expVal('fuerzas.incluir', 'si');
+      if (e.target.value === 'hombre_presente' && viaAhora === 'si'){
+        expPon('fuerzas.incluir', 'modo_hp');
+        toast('Hombre presente: el ensayo de fuerzas no procede, lo cubre el modo.');
+      } else if (e.target.value !== 'hombre_presente' && viaAhora === 'modo_hp'){
+        expPon('fuerzas.incluir', 'si');
+        toast('Este modo sí necesita el ensayo de fuerzas: se ha vuelto a activar.');
+      }
+    }
     // Solo repintamos cuando la respuesta cambia lo que hay que enseñar.
     // acceso_personas entra aquí porque decide si la barrera lleva declaración
     // de prestaciones, y con ella todo un paso del cuestionario.
