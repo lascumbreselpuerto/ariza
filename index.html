@@ -2293,7 +2293,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.04-1';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.09-1';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -8630,6 +8630,11 @@ function dlgEnlacePresu(id, op){
     'rechaza desde el móvil. Queda escrito quién lo aceptó y cuándo. El enlace es lo único que hace falta '+
     'para entrar, así que va a su correo y a ningún otro sitio.'+
     (mail ? ' El correo que tenemos suyo es <b>'+esc(mail)+'</b>.' : ' No tenemos correo suyo en la ficha.')+'</p>'+
+    '<p class="nota-oficina" style="margin:10px 0 0"><b>Los dos botones de abajo no hacen lo mismo.</b> '+
+    '«Mandarlo por correo» lo manda ahora mismo desde el servidor, a la dirección que haya aquí abajo, '+
+    'con el enlace dentro. «Apuntar que lo entregué» no manda nada: deja escrito que salió por otro camino, '+
+    'que es lo que hace falta cuando se manda por WhatsApp o se deja en mano. El texto de arriba está ahí '+
+    'para eso, para copiarlo.</p>'+
     /* A quién va. En una obra hay varias personas y la oferta no siempre va a
        la misma: se elige de la lista, o se escribe la dirección a mano. */
     '<div class="campos" style="margin-top:10px">'+
@@ -8651,10 +8656,25 @@ function dlgEnlacePresu(id, op){
       'placeholder="Un correo, un teléfono, o «entregado en mano»">'+
       '<span class="pista">Queda apuntado en el presupuesto, para cuando haya que recordar por dónde fue.</span>'+
     '</div></div>'+
+    /* ---- Mandarlo de verdad, desde aquí (09-12-2026) ----
+       Hasta hoy este diálogo solo sabía APUNTAR que se había mandado: el envío
+       había que hacerlo por fuera, copiando el texto a un correo. David se lo
+       encontró esperando que saliera: «se marca como enviado, pero no abre
+       ninguna aplicación de correo ni envía nada». Ahora sale por el mismo
+       servidor de correo que manda el parte y el contrato.
+
+       Los dos botones se quedan, y no es duplicidad: uno manda el correo, y el
+       otro apunta que se entregó por otro camino, que es lo que pasa cuando se
+       manda por WhatsApp o se deja en mano. Lo que no puede pasar es que
+       apuntar y mandar parezcan lo mismo, así que cambia el texto del de
+       apuntar. */
     '<div class="pie" style="flex-wrap:wrap;gap:6px">'+
     '<button type="button" class="btn sm plana" data-act="pz-documento" data-id="'+p.id+'">Ver el documento</button>'+
+    '<button type="button" class="btn sm plana" data-act="pz-marcar-enviado" data-id="'+p.id+'">'+
+      'Apuntar que lo entregué</button>'+
     '<span class="sp"></span><button type="button" class="btn plana" data-cerrar>Ahora no</button>'+
-    '<button type="button" class="btn pri" data-act="pz-marcar-enviado" data-id="'+p.id+'">Ya se lo he mandado</button>'+
+    '<button type="button" class="btn pri" data-act="pz-enviar-correo" data-id="'+p.id+'">'+
+      'Mandarlo por correo</button>'+
     '</div>', null);
   /* Al elegir a una persona, su correo baja solo al campo de abajo */
   const selC = document.getElementById('pe-cont');
@@ -8666,9 +8686,54 @@ function dlgEnlacePresu(id, op){
   });
 }
 
-/* Registrar que salió. La aplicación no manda el correo por ti: lo que hace es
-   dejar escrito cuándo salió y a dónde, que es lo que falta cuando el cliente
-   dice que no le llegó. */
+/* ---- Mandarlo por correo, de verdad (09-12-2026) ----
+   Lo manda el servidor con el mismo sistema que el parte y el contrato: la
+   aplicación no conoce el secreto de la función de correo, se lo pide a la base
+   de datos. Lo que va en el correo es el ENLACE del presupuesto, no un PDF: es
+   por donde el cliente lo ve entero y lo acepta o lo rechaza, y donde queda
+   escrito quién lo aceptó y cuándo. Un PDF no se puede aceptar.
+
+   La hora de envío y el estado los escribe el servidor cuando el correo se
+   acepta de verdad, así que aquí se recarga para verlos. */
+const PRESU_NO_SALE = {
+  no_gestion: 'Solo la oficina y el administrador pueden mandar presupuestos.',
+  no_existe:  'Ese presupuesto ya no está.',
+  borrador:   'Un borrador no se manda: primero hay que emitirlo. Los importes se '+
+              'congelan al emitir, y así no cambian después de que el cliente lo vea.',
+  sin_enlace: 'Este presupuesto no tiene enlace, y el enlace es justo lo que se manda. '+
+              'Vuelve a emitirlo para que se le genere.',
+  sin_correo: 'No hay ningún correo al que mandarlo. Escríbelo arriba, o ponlo en la '+
+              'ficha del cliente o en uno de sus contactos.',
+  sin_config: 'El servidor de correo no está configurado. Esto lo arregla el '+
+              'administrador en Supabase; mientras tanto, mándalo por tu correo y '+
+              'apúntalo con el otro botón.',
+};
+async function enviarPresupuesto(id, boton){
+  const p = presuDe(id);
+  if (!p) return;
+  const a = val('pe-a') || null;
+  const cid = val('pe-cont') || null;
+  const texto = boton ? (boton.dataset.orig || boton.textContent) : '';
+  if (boton){ boton.dataset.orig = texto; boton.disabled = true; boton.textContent = 'Mandando…'; }
+  try {
+    const { data, error } = await sb.rpc('enviar_presupuesto',
+      { p_presupuesto: id, p_destino: a, p_contacto: cid || null });
+    if (error) throw error;
+    const r = data || {};
+    if (!r.ok) throw new Error(PRESU_NO_SALE[r.motivo] ||
+      'No se ha podido mandar'+(r.motivo ? ' ('+r.motivo+')' : '')+'.');
+    cerrarDlg(); await cargar(); pintar();
+    toast('Presupuesto mandado a '+(r.correo || 'el cliente')+'.');
+  } catch(e){
+    fallo(e);
+    if (boton){ boton.disabled = false; boton.textContent = texto || 'Mandarlo por correo'; }
+  }
+}
+
+/* Registrar que salió por otro camino. Esto NO manda nada: deja escrito cuándo
+   salió y a dónde, que es lo que falta cuando el cliente dice que no le llegó.
+   Sigue haciendo falta, porque un presupuesto también se manda por WhatsApp o
+   se entrega en mano. Para mandarlo por correo está enviarPresupuesto. */
 async function marcarPresuEnviado(id){
   const p = presuDe(id);
   if (!p) return;
@@ -29633,14 +29698,44 @@ function documentoPresupuesto(id, op){
 
   w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8">'+
     '<title>Presupuesto '+esc(p.referencia || 'borrador')+'</title><style>'+
-    /* Margen de página grande arriba y abajo: ahí es donde se meten la cabecera
-       y el pie fijos, que así se repiten en todas las hojas. */
-    '@page{size:A4;margin:34mm 14mm 18mm}*{box-sizing:border-box}'+
+    /* ================================================================
+       CÓMO SE REPITEN LA CABECERA Y EL PIE EN CADA HOJA
+                                                          09-12-2026
+
+       ESTO ESTABA ROTO Y NO SE PODÍA IMPRIMIR. David, 09-12-2026:
+       «cuando creo un presupuesto y quiero guardarlo en PDF o quiero
+       imprimir, el encabezamiento me sale en pie de página encima de
+       parte del texto».
+
+       Lo tenía hecho con `position:fixed` y desplazamientos negativos
+       (top:-28mm, bottom:-13mm) para meter cabecera y pie dentro del
+       margen de la hoja. Eso NO funciona al imprimir en Chrome: los
+       elementos fijos no se anclan al borde de cada página, se pintan
+       donde cae su posición en el flujo del documento, y acaban en
+       mitad de la hoja, encima del texto. Reproducido generando el PDF:
+       la cabecera salía sobre la línea 13 de la primera hoja y sobre la
+       34 de la segunda.
+
+       Lo que sí funciona, y es lo estándar para esto, es una TABLA que
+       envuelve el documento entero con thead y tfoot: el navegador
+       repite esas dos filas en cada página Y deja el hueco de verdad,
+       que es lo que faltaba. Comprobado en el PDF de las tres hojas.
+
+       De ahí que el margen de @page vuelva a ser normal: ya no hay que
+       reservar sitio a mano, lo reserva la tabla.
+       ================================================================ */
+    '@page{size:A4;margin:14mm}*{box-sizing:border-box}'+
     'body{font:10.5px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;color:#1C1817;margin:0;'+
-      'padding:14mm 14mm 10mm}'+
+      'padding:0}'+
+    /* La tabla que envuelve el documento. El selector lleva el hijo directo
+       para no tocar las tablas de dentro, que tienen sus propios thead. */
+    '.hoja{width:100%;border-collapse:collapse}'+
+    '.hoja>thead>tr>td,.hoja>tbody>tr>td,.hoja>tfoot>tr>td{padding:0;border:0}'+
+    '.hoja>thead{display:table-header-group}'+
+    '.hoja>tfoot{display:table-footer-group}'+
     CSS_CABECERA+
     '.piefijo{font-size:8.5px;color:#6B6560;border-top:1px solid #FCBA1D;padding-top:4px;'+
-      'margin-top:14px;display:flex;justify-content:space-between}'+
+      'margin-top:10px;display:flex;justify-content:space-between}'+
     'h2{font-size:11.5px;margin:14px 0 5px;color:#C98F08;text-transform:uppercase;'+
       'letter-spacing:.04em;border-bottom:1px solid #d8d4d0;padding-bottom:3px}'+
     '.dos{display:flex;gap:8mm;margin:4px 0 12px}'+
@@ -29673,23 +29768,34 @@ function documentoPresupuesto(id, op){
     '.largo{white-space:pre-wrap;margin:0}'+
     '.barra{position:fixed;top:0;left:0;right:0;background:#1C1817;color:#fff;padding:8px 12px;z-index:9}'+
     '.barra button{font:inherit;padding:5px 10px;border:0;border-radius:5px;background:#FCBA1D;cursor:pointer}'+
-    'body{padding-top:52px}'+
+    /* En pantalla el documento se separa de los bordes y de la barra. Al
+       imprimir, el hueco lo pone el margen de la hoja. */
+    'body{padding:52px 14mm 10mm}'+
     /* La marca de borrador va impresa, no solo en pantalla: un borrador que se
-       imprime y se enseña sin querer tiene que delatarse él solo. */
+       imprime y se enseña sin querer tiene que delatarse él solo. Se queda
+       fija a propósito: en una marca de agua caer en mitad de la hoja no
+       estorba, que es justo donde tiene que ir. */
     '.marcaagua{position:fixed;top:45%;left:0;right:0;text-align:center;font-size:76px;'+
       'font-weight:800;color:rgba(28,24,23,.09);letter-spacing:.12em;transform:rotate(-24deg);'+
       'pointer-events:none;z-index:0}'+
     '@media print{.barra{display:none}body{padding:0}'+
-      /* Fijas y metidas en el margen de la hoja: se repiten en cada página */
-      '.cabfija{position:fixed;top:-28mm;left:0;right:0}'+
-      '.piefijo{position:fixed;bottom:-13mm;left:0;right:0;margin:0}'+
       'tr,.caja,.acepta,.firma{page-break-inside:avoid}'+
-      'thead{display:table-header-group}}'+
+      'table.tabla thead{display:table-header-group}}'+
     '</style></head><body>'+
     '<div class="barra"><button onclick="window.print()">Imprimir o guardar en PDF</button></div>'+
     (esBorrador ? '<div class="marcaagua">BORRADOR</div>' : '')+
 
-    '<div class="cabfija">'+cabeceraDocumento(em, '', '')+'</div>'+
+    /* La tabla que hace que cabecera y pie se repitan en cada hoja sin
+       pisar el texto. Se cierra justo antes de </body>. */
+    '<table class="hoja"><thead><tr><td>'+
+      '<div class="cabfija">'+cabeceraDocumento(em, '', '')+'</div>'+
+    '</td></tr></thead>'+
+    '<tfoot><tr><td>'+
+      '<div class="piefijo"><span>'+esc(p.referencia || 'Borrador')+
+      ' · '+esc(fechaCorta(p.fecha || hoy()))+'</span>'+
+      '<span>'+esc(em.razon_social||'')+' · NIF '+esc(em.nif||'')+' · '+esc(em.telefono||'')+'</span></div>'+
+    '</td></tr></tfoot>'+
+    '<tbody><tr><td>'+
     '<h1 class="doc-tit">PRESUPUESTO DE VENTA</h1>'+
     (p.titulo ? '<p class="doc-sub">'+esc(p.titulo)+'</p>' : '')+
 
@@ -29772,9 +29878,7 @@ function documentoPresupuesto(id, op){
         esc(em.representante || '')+'</div>'+
         '<div>Conforme, el cliente<br>Nombre, fecha y firma</div></div>')+
 
-    '<div class="piefijo"><span>'+esc(p.referencia || 'Borrador')+
-      ' · '+esc(fechaCorta(p.fecha || hoy()))+'</span>'+
-      '<span>'+esc(em.razon_social||'')+' · NIF '+esc(em.nif||'')+' · '+esc(em.telefono||'')+'</span></div>'+
+    '</td></tr></tbody></table>'+
     '</body></html>');
   w.document.close();
 }
@@ -36830,6 +36934,7 @@ dlgForm.addEventListener('click', async e => {
     cerrarDlg(); dlgEnlacePresu(b.dataset.id, op); return;
   }
   if (a === 'pz-marcar-enviado'){ await marcarPresuEnviado(b.dataset.id); return; }
+  if (a === 'pz-enviar-correo'){ await enviarPresupuesto(b.dataset.id, b); return; }
   if (a === 'pz-firmar'){ cerrarDlg(); dlgFirmarPresu(b.dataset.id); return; }
   if (a === 'pz-rechazado'){ cerrarDlg(); dlgRechazoPresu(b.dataset.id); return; }
   /* Textos guardados */
