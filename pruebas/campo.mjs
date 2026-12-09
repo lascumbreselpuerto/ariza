@@ -500,6 +500,78 @@ paso('el alta llega con el molde puesto y lo dice',
   camino.copiado === true && camino.tipo === 'Seccional', camino.tipo);
 paso('y sin etiqueta elegida', camino.cod === '', JSON.stringify(camino.cod));
 
+
+/* ================================================================
+   A quién se llama en una asistencia             09-12-2026
+
+   DE DÓNDE SALE
+   David, 09-12-2026: «hemos querido llamar al cliente desde la
+   aplicación, con el botón de llamar al cliente, en las asistencias
+   sobre todo, y no nos llama. O incluso que no ha aparecido ese
+   botón de llamar al cliente». Y, en la misma lista: «En asistencia,
+   que aparezcan ver datos de clientes. Ahora mismo no aparece».
+
+   Era lo mismo y era culpa mía: la asistencia solo miraba el
+   contacto escrito EN ESE AVISO. Si se creó sin rellenarlo, porque
+   el cliente ya estaba en la base, no había teléfono, no había datos
+   y no salía el botón. Nunca caía a la ficha del cliente, aunque
+   para el correo del parte sí estuviera bien hecho desde hace
+   tiempo.
+   ================================================================ */
+bloque('A quién se llama: el aviso, y si no, la ficha del cliente');
+
+const llamar = await T(async () => {
+  const g = window.__T;
+  const av = g.S.avisos.find(x => x.id === 'av-campo');
+  const cli = g.clienteDe(av.cliente_id) || {};
+  /* 1. El caso de David: aviso SIN contacto y cliente CON teléfono */
+  cli.telefono = '956 85 00 11';
+  cli.email = 'oficina@cliente.test';
+  av.contacto_nombre = null; av.contacto_telefono = null; av.contacto_email = null;
+  const sinContacto = { tarjeta: g.tarjetaTrabajo(av), linea: g.contactoAviso(av),
+                        c: g.contactoDeAviso(av) };
+  /* 2. Con contacto propio del aviso, manda el del aviso */
+  av.contacto_nombre = 'Marisa, la encargada';
+  av.contacto_telefono = '600 11 22 33';
+  const conContacto = { tarjeta: g.tarjetaTrabajo(av), c: g.contactoDeAviso(av) };
+  /* 3. Un teléfono escrito de cualquier manera tiene que poder marcarse */
+  av.contacto_telefono = '(+34) 600-11 22 33';
+  const raro = { tarjeta: g.tarjetaTrabajo(av) };
+  /* 4. Y uno que no es un teléfono no se ofrece como si lo fuera */
+  av.contacto_telefono = 'preguntar en portería';
+  const noEsTel = { tarjeta: g.tarjetaTrabajo(av) };
+  /* 5. Sin teléfono en ningún sitio, no hay botón y no se inventa */
+  av.contacto_telefono = null; cli.telefono = '';
+  const sinNada = { tarjeta: g.tarjetaTrabajo(av) };
+  /* Se deja como estaba */
+  av.contacto_nombre = null; av.contacto_telefono = null; av.contacto_email = null;
+  return { sinContacto, conContacto, raro, noEsTel, sinNada,
+           verCliente: /data-act="abrir-cliente"/.test(g.tarjetaAviso(av)) };
+});
+paso('con el aviso sin contacto, el teléfono sale de la ficha del cliente',
+  llamar.sinContacto.c.telefono === '956 85 00 11' && llamar.sinContacto.c.telDe === 'cliente',
+  llamar.sinContacto.c.telefono + ' (' + llamar.sinContacto.c.telDe + ')');
+paso('y entonces SÍ hay botón de llamar, que era lo que faltaba',
+  /href="tel:\+?34?9?56850011"|href="tel:956850011"/.test(llamar.sinContacto.tarjeta),
+  (llamar.sinContacto.tarjeta.match(/href="tel:[^"]*"/) || ['(no hay)'])[0]);
+paso('el botón avisa de que el número sale de la ficha',
+  /\(ficha\)/.test(llamar.sinContacto.tarjeta));
+paso('y el correo del cliente también aparece',
+  /oficina@cliente\.test/.test(llamar.sinContacto.linea));
+paso('con contacto propio del aviso, manda el del aviso',
+  llamar.conContacto.c.telefono === '600 11 22 33' && llamar.conContacto.c.telDe === 'aviso');
+paso('y el botón dice a quién se llama',
+  /Llamar a Marisa/.test(llamar.conContacto.tarjeta));
+paso('un número con prefijo, guiones y paréntesis se puede marcar igual',
+  /href="tel:\+34600112233"/.test(llamar.raro.tarjeta),
+  (llamar.raro.tarjeta.match(/href="tel:[^"]*"/) || ['(no hay)'])[0]);
+paso('lo que no es un teléfono no se ofrece como si lo fuera',
+  !/href="tel:/.test(llamar.noEsTel.tarjeta) && /Tel[eé]fono raro/.test(llamar.noEsTel.tarjeta));
+paso('y sin teléfono en ningún sitio no hay botón ni se inventa uno',
+  !/href="tel:/.test(llamar.sinNada.tarjeta));
+paso('la asistencia tiene botón para ver la ficha del cliente',
+  llamar.verCliente === true);
+
 console.log('\n'+ok+' bien, '+mal+' mal.');
 const graves = errores.filter(x => !/fonts\.googleapis|ERR_TUNNEL|ERR_NAME|net::ERR|provocado por la prueba/.test(x));
 if (graves.length) console.log('Errores de JavaScript:\n'+graves.join('\n'));

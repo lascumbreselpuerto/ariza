@@ -171,6 +171,9 @@ const noBorra = await T(async () => {
   const enAlta = !!document.getElementById('c-nombre');
   document.getElementById('c-nombre').value = 'Comunidad del Pilar';
   document.getElementById('c-pob').value = 'El Puerto';
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 2200));
   const v = id => (document.getElementById(id) || {}).value || '';

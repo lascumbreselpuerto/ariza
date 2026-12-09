@@ -483,6 +483,9 @@ const nuevaFicha = await T(async () => {
   /* Se rellena la corredera y se guarda */
   document.getElementById('f-arrastre').value = '400';
   document.getElementById('f-otros').value = 'Muelles Alpine 2019, cable de 4 mm, tambores altos.';
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form [type="submit"]').click();
   await new Promise(r => setTimeout(r, 1400));
   const p4 = g.puertaDe('pu-4') || {};
@@ -491,6 +494,9 @@ const nuevaFicha = await T(async () => {
   g.dlgPuerta('pu-3');
   await new Promise(r => setTimeout(r, 450));
   document.getElementById('f-muelle').value = '7.5';
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form [type="submit"]').click();
   await new Promise(r => setTimeout(r, 1400));
   const p3 = g.puertaDe('pu-3') || {};

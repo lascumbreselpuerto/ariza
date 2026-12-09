@@ -436,6 +436,14 @@ paso('la lista de clientes de la asistencia va ordenada alfabéticamente',
     return n.join('|') === n.slice().sort((a,b)=>a.localeCompare(b,'es')).join('|');
   }));
 await pag.fill('#a-desc', 'No cierra del todo, deja un hueco de dos dedos.');
+/* ---- CAMBIADO EL 09-12-2026 ----
+   Antes se guardaba sin decir nada de quién va, y el aviso nacía sin asignar.
+   Nacer sin asignar sigue siendo lo correcto y se comprueba abajo, pero ahora
+   hay que DECIRLO: David pidió que al crear haya que marcar un técnico o
+   marcar «Todavía no se sabe», porque «no sé quién va» y «se me ha olvidado
+   mirarlo» dejaban el aviso igual y la segunda acaba en una visita que no hace
+   nadie. Así que la prueba marca esa casilla, que es lo que haría la oficina. */
+await pag.check('#a-sinasignar');
 await pag.click('#dlg button[type="submit"]'); await esperar(1400);
 paso('la asistencia se crea', await T(() => window.__T.S.avisos.length) === 1,
   await T(() => window.__T.S.avisos.length));
@@ -818,6 +826,8 @@ await pag.selectOption('#a-puerta', { index: 1 }); await esperar(300);
 await pag.selectOption('#a-origen', { index: 1 }).catch(()=>{});
 const orig1 = await T(() => document.getElementById('a-origen').value);
 await pag.fill('#a-desc', 'Prueba del origen'); await esperar(200);
+/* 09-12-2026: al crear hay que decir quién va */
+await pag.check('#a-sinasignar');
 await pag.click('#dlg button[type="submit"]'); await esperar(1400);
 const avOrig = await T(() => window.__T.S.avisos.find(a => a.descripcion === 'Prueba del origen'));
 paso('una asistencia nueva guarda cómo ha entrado', avOrig.origen === orig1, avOrig.origen);

@@ -144,6 +144,9 @@ const casilla = await T(async () => {
   await new Promise(r => setTimeout(r, 300));
   const motivoVisible = !document.getElementById('z-caja-falso').hidden;
   /* Cerrar sin explicar */
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 900));
   const err = (document.querySelector('#dlg-form .err') || {}).textContent || '';
@@ -159,6 +162,9 @@ paso('sin explicar, el parte no se cierra',
 const cerrado = await T(async () => {
   const g = window.__T;
   document.getElementById('z-falsomot').value = 'Nave cerrada a las 9:15, nadie contesta al teléfono';
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 2500));
   const abierto = !!document.getElementById('dlg').open;
@@ -187,6 +193,9 @@ const obra = await T(async () => {
   c.checked = true; c.dispatchEvent(new Event('change', { bubbles:true }));
   document.getElementById('z-falsomot').value = 'La obra civil no estaba hecha, no había hueco';
   await new Promise(r => setTimeout(r, 300));
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 2500));
   const err = document.getElementById('dlg-form')
@@ -260,6 +269,9 @@ const nueva = await T(async () => {
   const desc = (document.getElementById('a-desc') || {}).value || '';
   const notas = (document.getElementById('a-notas') || {}).value || '';
   const cli = (document.getElementById('a-cliente') || {}).value || '';
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 2500));
   const origen = g.S.avisos.find(x => x.id === 'fa-obra');

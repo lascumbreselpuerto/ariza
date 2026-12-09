@@ -294,6 +294,9 @@ const enCreacion = await T(async () => {
   const visible = !!(caja && !caja.hidden);
   /* Se marca desde la oficina al crear, que es lo que pidió David */
   if (c) c.checked = true;
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 1800));
   const { data } = await g.sb.from('avisos').select('repercutible').eq('id','pt-ps');

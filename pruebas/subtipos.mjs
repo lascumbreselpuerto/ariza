@@ -301,6 +301,9 @@ const guardado = await T(async () => {
   cajas[0].checked = true;
   cajas[4].checked = true;
   document.getElementById('a-desc').value = 'Automatizar la corredera del patio';
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 1800));
   const nuevo = g.S.avisos.filter(x => x.descripcion === 'Automatizar la corredera del patio')[0];
@@ -330,6 +333,9 @@ const cruzado = await T(async () => {
   await new Promise(r => setTimeout(r, 250));
   const enPantalla = document.getElementById('a-sub').value;
   document.getElementById('a-desc').value = 'La que cambia de tipo';
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 1800));
   const nuevo = g.S.avisos.filter(x => x.descripcion === 'La que cambia de tipo')[0];

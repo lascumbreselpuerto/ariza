@@ -117,6 +117,7 @@ clausulasDelForm pintarClausulas
 sumaMesesDia sumaMeses sumaDias opts dondeAsistencia periodicidadDe contratoVivo
 iso deIso mesActual valoracionDe nombreCliente guardarCierre materialesDelForm
 lineaValoracionAsis tarjetaAviso estadoCobro chipCobro totalACobrar cobradoDe
+contactoAviso contactoDeAviso limpiaTel tarjetaTrabajo
 dlgNoFacturar vistaRealizadas
 subirFotos subirDocs cambiarVisibilidad pintarFotos pintarDocs
 correoDelParte enviarParte accionesAsis

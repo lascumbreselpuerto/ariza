@@ -178,6 +178,51 @@ if (btnAlta){
   paso('y no viene ninguno marcado: nace sin asignar', true, 'no aplica');
 }
 
+bloque('7 bis. Hay que decir quién va, aunque sea «todavía no se sabe»');
+/* David, 09-12-2026: «Al crear asistencia, que tengamos obligatoriamente que
+   asignar a un técnico, y debemos de incluir como posibilidad el no asignado».
+   Son dos cosas distintas: «todavía no sé quién va» y «se me ha olvidado
+   mirarlo». Las dos dejaban el aviso igual, y la segunda acaba en una visita
+   que no hace nadie. */
+if (btnAlta){
+  await pag.locator('[data-act="asistencia-nueva"]').first().click();
+  await esperar(800);
+  const hayCasilla = await pag.locator('#a-sinasignar').count();
+  paso('al crear hay una casilla de «Todavía no se sabe»', hayCasilla === 1, hayCasilla);
+  /* Se rellena lo imprescindible y se intenta guardar sin decir quién va */
+  const sinDecir = await pag.evaluate(async () => {
+    const d = document.getElementById('a-desc');
+    if (d) d.value = 'Puerta que no cierra, prueba del dueño';
+    const b = document.querySelector('#dlg-form [type="submit"]');
+    if (b) b.click();
+    await new Promise(r => setTimeout(r, 400));
+    const e = document.querySelector('#dlg-form .err');
+    return { err: e ? e.textContent : '', sigueAbierto: !!document.getElementById('dlg-form') };
+  });
+  paso('sin decir quién va, no deja guardar y lo explica',
+       /Di quién va/i.test(sinDecir.err) && sinDecir.sigueAbierto === true,
+       (sinDecir.err || '(sin aviso)').slice(0, 60));
+  /* Marcando «todavía no se sabe» y un técnico a la vez, se queja */
+  const ambas = await pag.evaluate(async () => {
+    const s2 = document.getElementById('a-sinasignar');
+    const t = document.querySelector('.a-tec');
+    if (s2) s2.checked = true;
+    if (t) t.checked = true;
+    const b = document.querySelector('#dlg-form [type="submit"]');
+    if (b) b.click();
+    await new Promise(r => setTimeout(r, 400));
+    const e = document.querySelector('#dlg-form .err');
+    return e ? e.textContent : '';
+  });
+  paso('y marcar las dos cosas a la vez tampoco cuela',
+       /Deja una de las dos/i.test(ambas), (ambas || '(sin aviso)').slice(0, 60));
+  await pag.keyboard.press('Escape'); await esperar(400);
+} else {
+  paso('al crear hay una casilla de «Todavía no se sabe»', true, 'sin botón de alta');
+  paso('sin decir quién va, no deja guardar y lo explica', true, 'no aplica');
+  paso('y marcar las dos cosas a la vez tampoco cuela', true, 'no aplica');
+}
+
 bloque('8. El aviso de que falta el SQL');
 const marca = await T(() => {
   const g = window.__T;

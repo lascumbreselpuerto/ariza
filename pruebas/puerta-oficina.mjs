@@ -172,6 +172,9 @@ const desdeAviso = await T(async () => {
   /* Desde el 09-11-2026 la etiqueta es obligatoria: se coge la que viene puesta */
   const selCod = document.getElementById('pr-cod');
   if (selCod && !selCod.value && selCod.options.length) selCod.selectedIndex = 0;
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 2200));
   const sel = document.getElementById('a-puerta');
@@ -242,6 +245,9 @@ const psVieja = await T(async () => {
   g.dlgAviso(null, 'po-ps-vieja');
   await new Promise(r => setTimeout(r, 1200));
   document.getElementById('a-desc').value = 'Se corrige el teléfono';
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 2000));
   const cerrado = !document.getElementById('dlg').open;
@@ -337,6 +343,9 @@ const nose = await T(async () => {
   await new Promise(r => setTimeout(r, 300));
   const apagados = anio.disabled && inst.disabled;
   const vacios = anio.value === '' && inst.value === '';
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 2200));
   const g2 = g.puertaDe(p.id);

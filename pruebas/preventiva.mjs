@@ -88,6 +88,9 @@ const alta = await T(async () => {
   /* Se marcan las otras dos y se guarda */
   document.querySelector('#a-pts .a-pt[value="pv-seccional"]').checked = true;
   document.querySelector('#a-pts .a-pt[value="pv-peatonal"]').checked = true;
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 2000));
   return { visible: caja && !caja.hidden, cajas, marcadas, texto,

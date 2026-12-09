@@ -167,6 +167,9 @@ const sinCausa = await T(async () => {
   await new Promise(r => setTimeout(r, 200));
   document.getElementById('a-pscausa').value = '';
   document.getElementById('a-desc').value = 'Remate del cuadro';
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 700));
   return { err: (document.querySelector('#dlg-form .err') || {}).textContent || '' };
@@ -179,6 +182,9 @@ paso('y se explica para qué sirve saberlo',
 const otraSinDet = await T(async () => {
   document.getElementById('a-pscausa').value = 'otra';
   document.getElementById('a-psdet').value = '';
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 700));
   return { err: (document.querySelector('#dlg-form .err') || {}).textContent || '' };
@@ -194,6 +200,9 @@ const otroCliente = await T(async () => {
   sel.value = 'ob-ajena'; sel.dataset.tocado = '1';
   document.getElementById('a-pscausa').value = 'albanileria';
   document.getElementById('a-psdet').value = '';
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 700));
   return { err: (document.querySelector('#dlg-form .err') || {}).textContent || '' };
@@ -207,6 +216,9 @@ const guardado = await T(async () => {
   sel.value = 'ob-1';
   document.getElementById('a-pscausa').value = 'sin_corriente';
   document.getElementById('a-psdet').value = 'El cuadro general no estaba montado';
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 1800));
   const nuevo = (g.S.avisos || []).filter(x => x.tipo === 'puesta_servicio' && x.id !== 'rm-1')

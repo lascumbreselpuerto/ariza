@@ -264,6 +264,9 @@ paso('y se leen con su cantidad: tres seccionales y una peatonal manual',
 const guardado = await T(async () => {
   const g = window.__T;
   document.getElementById('a-desc').value = 'Oferta de tres portones y una peatonal';
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 2000));
   const nuevo = (g.S.avisos || []).filter(x => x.tipo === 'comercial' && /tres portones/.test(x.descripcion||''))[0];

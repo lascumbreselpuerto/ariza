@@ -57,7 +57,14 @@ await ctx.addInitScript(() => {
        la prueba de la foto no probaría nada. */
     db.articulos.push({ id:'art-foto', descripcion:'Fotocelula de espejo', unidad:'ud',
       familia:'Seguridad', codigo:'MAT-0007', token:'B4L0', activo:true, minimo:10,
-      detalle:null, foto_ruta:null });
+      detalle:null, foto_ruta:null,
+      /* Con desglose, para el bloque del coste (09-12-2026) */
+      coste:42.50, precio_compra:40, logistica:2.50, recargo:40 });
+    /* Y uno a la antigua: coste puesto y sin desglose, como los que ya hay en
+       la base de David antes de ejecutar el SQL. */
+    db.articulos.push({ id:'art-viejo', descripcion:'Muelle de torsion de antes', unidad:'ud',
+      familia:'Mecanica', codigo:'MAT-0008', token:'C5M2', activo:true,
+      coste:18, precio_compra:18, logistica:null, detalle:null, foto_ruta:null });
     db.catalogo = db.articulos;
     db.proveedores = db.proveedores || [];
     db.proveedores.push({ id:'prov-1', nombre:'Erreka', activo:true });
@@ -211,6 +218,77 @@ const sinSql = await T(async () => {
 paso('sin el SQL no sale el selector de almacén', sinSql.sel === false);
 paso('pero el campo de siempre sigue ahí', sinSql.sitio === true);
 paso('y vuelve a llamarse como antes', sinSql.dicelaNave === true);
+
+
+/* ================================================================
+   El coste de un producto: compra + logística    09-12-2026
+
+   DE DÓNDE SALE
+   David, 09-12-2026: «quiero que salga el precio de compra y coste
+   en cada producto» y «tendríamos que incluir el coste de logística
+   de estos productos de alguna manera, ponerle una cantidad que se
+   sume al coste».
+
+   Las dos cosas estaban mal: el precio de compra se pintaba VACÍO a
+   propósito, con una nota que decía que no se mostraba por
+   seguridad (en un bloque que solo ve gestión), y la logística no
+   existía, así que iba metida a ojo en el precio de compra o no iba,
+   y entonces el margen era mentira.
+   ================================================================ */
+bloque('El coste del producto, desglosado');
+
+const coste = await T(async () => {
+  const g = window.__T;
+  g.cerrarDlg(); await new Promise(r => setTimeout(r, 250));
+  g.dlgArticulo('art-foto');
+  await new Promise(r => setTimeout(r, 500));
+  const v = id => { const e = document.getElementById(id); return e ? e.value : null; };
+  const pista = () => { const e = document.getElementById('x-coste-pista');
+    return e ? e.textContent : ''; };
+  const inicial = { compra: v('x-coste'), log: v('x-log'), total: v('x-coste-total'),
+                    rec: v('x-rec'), pista: pista() };
+  /* Se cambia la logística y el coste tiene que moverse SIN guardar */
+  const campoLog = document.getElementById('x-log');
+  campoLog.value = '5';
+  campoLog.dispatchEvent(new Event('input', { bubbles:true }));
+  await new Promise(r => setTimeout(r, 120));
+  const trasLog = { total: v('x-coste-total'), pista: pista() };
+  /* Y con precio de venta fijo, el coste ya no manda sobre la venta */
+  const pv = document.getElementById('x-pv');
+  if (pv){ pv.value = '70'; pv.dispatchEvent(new Event('input', { bubbles:true })); }
+  await new Promise(r => setTimeout(r, 120));
+  const conFijo = pista();
+  g.cerrarDlg(); await new Promise(r => setTimeout(r, 250));
+  /* El de antes, sin logística: su coste es el que tenía */
+  g.dlgArticulo('art-viejo');
+  await new Promise(r => setTimeout(r, 450));
+  const viejo = { compra: v('x-coste'), log: v('x-log'), total: v('x-coste-total') };
+  g.cerrarDlg();
+  return { inicial, trasLog, conFijo, viejo,
+    yaNoDiceLoDeSeguridad: !/no se muestra aquí por seguridad/i
+      .test(document.documentElement.outerHTML) };
+});
+paso('el precio de compra YA SE VE, con su valor',
+  coste.inicial.compra === '40', coste.inicial.compra);
+paso('y ya no dice que no se muestra por seguridad',
+  coste.yaNoDiceLoDeSeguridad === true);
+paso('la logística tiene su propio campo, con lo que hubiera',
+  coste.inicial.log === '2.5', coste.inicial.log);
+paso('y el coste sale calculado: 40 + 2,50 = 42,50',
+  /42,50/.test(coste.inicial.total || ''), coste.inicial.total);
+paso('la pista dice a cuánto se vendería con el recargo: 42,50 x 1,40 = 59,50',
+  /59,50/.test(coste.inicial.pista) && /40 %/.test(coste.inicial.pista),
+  coste.inicial.pista);
+paso('al cambiar la logística el coste se recalcula sin guardar: 40 + 5 = 45',
+  /45,00/.test(coste.trasLog.total || ''), coste.trasLog.total);
+paso('y la venta que saldría cambia con él',
+  /63,00/.test(coste.trasLog.pista), coste.trasLog.pista);
+paso('con precio de venta fijo, avisa de que ese no sigue al coste',
+  /no sigue al coste/.test(coste.conFijo) && /margen/.test(coste.conFijo),
+  coste.conFijo);
+paso('un material de antes conserva su coste y la logística sale vacía',
+  /18,00/.test(coste.viejo.total || '') && coste.viejo.log === '',
+  coste.viejo.total + ' | log: «' + coste.viejo.log + '»');
 
 console.log('\n'+ok+' bien, '+mal+' mal.');
 if (errores.length){ console.log('Errores de JavaScript:'); errores.forEach(e => console.log('   '+e)); }

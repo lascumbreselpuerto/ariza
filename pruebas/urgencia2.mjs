@@ -142,6 +142,9 @@ const alta = await T(async () => {
   const ops = [...document.querySelectorAll('#a-urgmodo option')].map(o => o.textContent.trim());
   /* Guardar sin elegir motivo */
   document.getElementById('a-cliente').value = g.S.clientes[0].id;
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 700));
   const err = (document.querySelector('#dlg-form .err') || {}).textContent || '';
@@ -151,6 +154,9 @@ const alta = await T(async () => {
   sel.dispatchEvent(new Event('change', { bubbles:true }));
   await new Promise(r => setTimeout(r, 200));
   const pista = (document.getElementById('a-urgpista') || {}).textContent || '';
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 2000));
   const nueva = g.S.avisos.filter(a => a.tipo === 'urgencia' && !['ur-vieja','ur-nueva'].includes(a.id))
@@ -184,6 +190,9 @@ const cambioTipo = await T(async () => {
   tipo.dispatchEvent(new Event('change', { bubbles:true }));
   await new Promise(r => setTimeout(r, 300));
   const oculto = document.getElementById('a-caja-urg').hidden;
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 2000));
   const a = g.S.avisos.find(x => x.id === 'ur-nueva');

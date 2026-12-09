@@ -228,6 +228,9 @@ const otro = await T(async () => {
   await new Promise(r => setTimeout(r, 200));
   const abierto = !document.getElementById('a-caja-pfo').hidden;
   /* Guardar sin explicar qué es: no debe dejarse */
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 600));
   const err = (document.querySelector('#dlg-form .err') || {}).textContent || '';
@@ -242,6 +245,9 @@ const guardado = await T(async () => {
   const g = window.__T;
   document.getElementById('a-pfotro').value = 'bucle de masa en la rampa';
   document.getElementById('a-cliente').value = g.S.clientes[0].id;
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 1800));
   const nuevo = g.S.avisos.filter(a => a.subtipo === 'perifericos' && a.id !== 'pf-1')
@@ -290,6 +296,9 @@ const cambio = await T(async () => {
   document.getElementById('a-sub').value = 'sust_motor';
   document.getElementById('a-sub').dispatchEvent(new Event('change', { bubbles:true }));
   await new Promise(r => setTimeout(r, 200));
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 1800));
   const a = g.S.avisos.find(x => x.id === 'pf-1');
@@ -332,10 +341,16 @@ const otros = await T(async () => {
   const visible = !document.getElementById('a-caja-sd').hidden;
   const listaOculta = document.getElementById('a-caja-pf').hidden;
   document.getElementById('a-cliente').value = g.S.clientes[0].id;
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 700));
   const err = (document.querySelector('#dlg-form .err') || {}).textContent || '';
   document.getElementById('a-subdet').value = 'Reponer la señalización de la nave 3';
+  /* 09-12-2026: al crear hay que decir quien va */
+  { const s = document.getElementById('a-sinasignar');
+    if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 1800));
   const nuevo = g.S.avisos.filter(a => a.subtipo === 'otros' && a.id !== 'pf-otros')
