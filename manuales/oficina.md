@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.09-1
+Versión 2026.12.09-2
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -118,13 +118,33 @@ trabajo, y el cliente recibe las tres en un solo papel, con su código delante.
 
 No sale en la visita comercial ni en el viaje en balde, que no van de puertas.
 
-**El técnico y la fecha.** Se pueden dejar en blanco y asignar después, desde el
-Calendario.
+**¿Quién va? Hay que contestar (9 de diciembre de 2026).** Antes se podía dejar
+en blanco sin más. Ahora, al **crear**, hay que marcar un técnico o marcar
+**«Todavía no se sabe»**. Las dos respuestas son válidas y dejan el aviso en el
+mismo sitio, pero no son lo mismo: una es una decisión y la otra era un
+descuido, y antes no se distinguían. El descuido es el que acaba en una visita
+que no hace nadie.
+
+Editando una asistencia que ya existe no se obliga a nada: quitarle el técnico a
+una asignada es una decisión legítima.
+
+**La fecha** sí se puede dejar en blanco y poner después, desde el Calendario.
 
 **Las asistencias nuevas nacen SIN asignar.** Hasta el 24 de noviembre de 2026
 nacían asignadas al administrador, y eso le llenaba «Mi trabajo» de avisos que
 no iba a hacer él. Ahora una asistencia recién creada se queda en **Sin
 asignar**, con su cuenta en la tira de arriba, hasta que decidís quién va.
+
+> **Y la tercera vez fue la vencida (9 de diciembre de 2026).** David siguió
+> viendo averías asignadas a él solas después de arreglarlo dos veces. El
+> motivo: las dos veces se arregló **en la aplicación**, y esto no estaba en la
+> aplicación, estaba **en la base de datos**. Un disparador asignaba al
+> administrador toda asistencia de tipo avería que naciera sin técnico, entrara
+> por donde entrara: la pantalla, un presupuesto aceptado, una revisión
+> programada o el formulario de la web. Ya está quitado.
+>
+> Las asistencias que te quedaron asignadas por eso **no se han tocado**: se
+> reasignan desde la pantalla, para que se vea quién las mueve.
 
 > **Y eso vale también para los trabajos que salen de un presupuesto aceptado
 > (26 de noviembre de 2026).** Hasta esa fecha, aceptar una oferta abría el
@@ -1151,6 +1171,41 @@ problema de mesa.
 
 **El catálogo.** La lista de material con su precio, su margen y su proveedor.
 Lo gobierna la oficina: un técnico no puede dar de alta material.
+
+### Lo que cuesta de verdad un material (9 de diciembre de 2026)
+
+La ficha de un material tiene ahora tres casillas de dinero en vez de una:
+
+| Casilla | Qué es |
+|---|---|
+| **Precio de compra** | Lo que te factura el proveedor, por unidad, sin IVA |
+| **Logística** | Portes, aduana o manipulación, por unidad |
+| **Coste** | La suma de los dos. **No se teclea: se calcula** |
+
+Y el coste se recalcula **mientras escribes**, sin guardar. Debajo te dice a
+cuánto se vendería ese material con el recargo que tenga y cuánto margen deja.
+Esa es la pregunta que uno se hace al teclear unos portes, y antes había que
+guardar, salir y echar la cuenta aparte.
+
+**Dos cosas que estaban mal y se arreglan aquí:**
+
+- El precio de compra **se pintaba vacío a propósito**, con una nota que decía
+  que no se mostraba por seguridad. Pero esa parte de la ficha solo la ve
+  gestión, así que lo único que conseguía era que no supieras lo que tenías
+  puesto y lo volvieras a teclear a ojo. Ahora se ve.
+- La logística no existía. O la metías a mano dentro del precio de compra, y
+  entonces no sabías cuánto era una cosa y cuánto la otra, o no la metías, y
+  entonces **el margen de ese material era mentira**: creías ganar más de lo que
+  ganabas.
+
+**El precio de venta sigue al coste**, salvo que le hayas puesto un precio de
+venta fijo. Si lo tiene, la ficha te avisa: ese no se mueve aunque suba el
+coste, y el margen baja. Es lo suyo en un precio pactado, pero hay que verlo.
+
+**Lo que ya estaba cargado no se ha tocado.** A cada material que tenía un coste
+se le ha puesto ese mismo número como precio de compra y la logística vacía, así
+que la suma da exactamente lo que había. Ningún presupuesto ni ninguna
+valoración ha cambiado de importe.
 
 **Las entradas.** Cuando llega un pedido, se mete como entrada. **Mientras no
 haya entradas, el almacén está a cero y los márgenes de las visitas salen

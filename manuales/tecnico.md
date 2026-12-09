@@ -31,7 +31,7 @@ El buscador no busca solo en los títulos: busca también dentro del texto, y te
 enseña el trozo donde aparece la palabra para que sepas si te sirve antes de
 abrirlo. Escribe «furgoneta», «dintel» o «acta» y lo verás.
 
-> **Versión de la aplicación que describe este manual: 2026.12.09-1**
+> **Versión de la aplicación que describe este manual: 2026.12.09-2**
 > La tuya la tienes arriba del todo de esta misma pantalla. Si no coinciden, la
 > aplicación te lo dice ahí y hay que avisar a la oficina. Cuando salga la barra
 > amarilla diciendo que hay una versión nueva, dale a **Recargar ahora**.
@@ -192,7 +192,7 @@ Botones de la tarjeta:
 
 | Botón | Para qué |
 |---|---|
-| **Llamar** | Al contacto de la asistencia |
+| **Llamar** | Al contacto de la asistencia y, si no lo tiene, al teléfono de la ficha del cliente |
 | **Llamar al sitio** | Al conserje o encargado de allí, que no es el mismo |
 | **Cómo llegar** | Abre el mapa |
 | **Ficha de la puerta** | Todo lo de esa puerta |
@@ -200,6 +200,17 @@ Botones de la tarjeta:
 | **Obra sin terminar** | Hoy no se acaba: deja el parte del día y la obra abierta |
 | **Parte de hoy** | Lo mismo, cuando la obra ya está marcada como de varios días |
 | **Cerrar visita** / **Cerrar la obra** | El final, con firma y cobro |
+
+> **El botón de llamar aparece más que antes (9 de diciembre de 2026).** Hasta
+> hoy solo salía si alguien había escrito un teléfono **en esa asistencia**. Si
+> se creó sin rellenar el contacto, porque el cliente ya estaba en la base, no
+> salía ningún botón y había que buscar el número en la ficha. Era un fallo
+> nuestro. Ahora, si la asistencia no trae teléfono, se usa el de la ficha del
+> cliente, y el botón pone **(ficha)** para que sepas que estás llamando al
+> teléfono general y no a quien dio el aviso: no se saluda igual.
+>
+> Y si lo que hay escrito no es un teléfono, sino «preguntar en portería» o
+> parecido, sale en gris y no como un botón, porque no se puede marcar.
 
 Al acabar el día tienes dos finales distintos y conviene elegir a propósito:
 **Obra sin terminar** si vuelves, **Cerrar** si ya está. El apartado 4 explica lo
@@ -1839,4 +1850,4 @@ que mire ahí antes de nada. Puede ser eso.
 
 ---
 
-*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.09-1 de Safe2door*
+*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.09-2 de Safe2door*
