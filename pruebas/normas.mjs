@@ -110,15 +110,30 @@ bloque('2. La matriz no se vende como norma');
 const matriz = await T(() => {
   const g = window.__T;
   return {
-    /* El origen tiene que seguir constando. Si alguien lo quita, esto salta. */
-    diceQueEsInterpretacion: /interpretación/i.test(document.documentElement.outerHTML),
+    /* CAMBIADO EL 04-12-2026. Hasta hoy esto vigilaba que la matriz se vendiera
+       como «interpretación» y que la pantalla pidiera contrastarla con el
+       ejemplar. Era verdad mientras la norma no se tenía. El 03-12-2026 David
+       aportó su ejemplar y se cotejaron las doce casillas con la tabla 1 del
+       apartado 5.1.3: coinciden una a una. Seguir pidiendo que se contraste algo
+       ya contrastado hace dudar de lo que es correcto, así que la pantalla ahora
+       dice de dónde sale y con qué fecha se cotejó. Lo que se vigila es eso. */
+    citaLaTabla: /tabla 1 del apartado 5\.1\.3/i.test(document.documentElement.outerHTML),
+    conFecha: /contrastada con el ejemplar de la empresa el 3 de diciembre de 2026/i
+                .test(document.documentElement.outerHTML),
+    /* Esta se mira con FUENTE, fuera, porque el comentario que explica el cambio
+       contiene la propia frase retirada y haría saltar la prueba. Mismo caso que
+       lo de la 12635 el 13-11-2026: un comentario que explica un cambio no es el
+       cambio sin hacer. */
     validada: !!(g.FUERZA_12453 && g.FUERZA_12453.validado),
     fuenteFuerzas: g.FUERZA_12453 ? g.FUERZA_12453.fuente : '',
     apartados: g.FUERZA_12453 ? g.FUERZA_12453.apartados : '',
     noAplicaA: (g.MATRIZ_NO_APLICA_A || []).slice(),
   };
 });
-paso('la matriz sigue diciendo que es una interpretación', matriz.diceQueEsInterpretacion === true);
+paso('la matriz dice de qué tabla y apartado sale',  matriz.citaLaTabla === true);
+paso('y con qué fecha se cotejó con el ejemplar',    matriz.conFecha === true);
+paso('y la pantalla de Equipo ya no pide contrastar lo que ya está contrastado',
+  !/Contrástala con tu ejemplar/.test(FUENTE));
 paso('las fuerzas, en cambio, constan como validadas', matriz.validada === true);
 paso('y con el apartado del que salen', /anexo A\.2/.test(matriz.apartados), matriz.apartados.slice(0,46)+'…');
 paso('y con quién las leyó', /ejemplar de la norma/.test(matriz.fuenteFuerzas));
@@ -369,6 +384,274 @@ paso('cada límite dice su apartado de la norma',
   /5\.9/.test(evac.antipanico.fuente) && /5\.8\.9/.test(evac.reposo.fuente) &&
   /5\.6/.test(evac.manual.fuente),
   evac.antipanico.fuente + ' | ' + evac.reposo.fuente);
+
+/* ================================================================
+   El modo de hombre presente: UNE-EN 12453, 5.2.1.5
+                                                     04-12-2026
+
+   DE DÓNDE SALE
+   David preguntó si una puerta que funciona a hombre presente
+   necesita medición de fuerzas o algún dispositivo de seguridad, o
+   si el que pulsa es la seguridad. La norma dice que el modo ES la
+   protección: nivel A o B de la tabla del 5.1.3, y ninguno de los
+   dos es limitación de fuerzas. Pero la aplicación no tenía esa vía
+   y le reclamaba el ensayo igualmente.
+
+   LO QUE SE VIGILA AQUÍ
+   Que la vía exista, que los requisitos del modo estén cargados con
+   su apartado, y que ninguno de los dos extremos se cuele: ni pedir
+   un ensayo que la norma no pide, ni dar el modo por bueno sin
+   comprobar lo que sí pide.
+   ================================================================ */
+bloque('Hombre presente: la protección es el modo, pero hay que comprobarlo');
+
+const hp = await T(() => {
+  const g = window.__T, H = g.HOMBRE_PRESENTE_12453 || {};
+  return {
+    hay: !!H.apartado,
+    validado: H.validado === true,
+    fuente: H.fuente || '',
+    verificado: H.verificado || '',
+    apartado: H.apartado || '',
+    ensayo: H.apartado_ensayo || '',
+    matriz: H.apartado_matriz || '',
+    impacto: H.apartado_impacto || '',
+    parada: H.parada_mm || {},
+    deformable: H.deformable_n,
+    equipo: H.deformable_equipo || '',
+    velocidad: H.velocidad_ms,
+    donde: H.velocidad_donde || '',
+    reqs: (H.requisitos || []).map(r => r.k),
+    camara: H.camara_no_vale || '',
+    noCubre: (H.no_cubre || []).join(' | '),
+    noEnPeatonal: H.no_en_peatonal === true,
+  };
+});
+paso('los requisitos del modo están cargados',            hp.hay === true);
+paso('y validados contra el ejemplar de la empresa',      hp.validado === true && /ejemplar/.test(hp.fuente));
+paso('con la fecha en que se leyeron',                    hp.verificado === '2026-12-04', hp.verificado);
+paso('el apartado de los requisitos es el 5.2.1.5',       /5\.2\.1\.5/.test(hp.apartado), hp.apartado);
+paso('y el de sus ensayos, el 6.2.1.5',                   /6\.2\.1\.5/.test(hp.ensayo), hp.ensayo);
+paso('la tabla que da el nivel es la del 5.1.3',          /5\.1\.3/.test(hp.matriz), hp.matriz);
+paso('y la exención del peligro de impacto, el 5.2.3',    /5\.2\.3/.test(hp.impacto), hp.impacto);
+
+paso('la distancia de parada de una no batiente con holgura corta son 50 mm',
+  hp.parada.no_batiente_hasta_500 === 50, String(hp.parada.no_batiente_hasta_500));
+paso('la de una batiente son 100 mm',
+  hp.parada.batiente_hasta_500 === 100, String(hp.parada.batiente_hasta_500));
+paso('y con holgura por encima de 500 mm son 100 en cualquier tipo',
+  hp.parada.mas_500 === 100, String(hp.parada.mas_500));
+paso('la alternativa de la zona deformable son menos de 150 N',
+  hp.deformable === 150, String(hp.deformable));
+paso('y dice con qué equipo se mide',                     /C\.2\.2/.test(hp.equipo), hp.equipo);
+paso('la velocidad de cierre no pasa de 0,5 m/s',         hp.velocidad === 0.5, String(hp.velocidad));
+paso('y se mide a mitad del recorrido de cierre',         /mitad del recorrido/.test(hp.donde), hp.donde);
+
+paso('están los tres requisitos que no son un número',
+  hp.reqs.join(',') === 'vision,exclusivo,imprevisto', hp.reqs.join(','));
+paso('y queda escrito que una cámara no vale',
+  /cámara/i.test(hp.camara) && /5\.2\.1\.5/.test(hp.camara));
+paso('lo que el modo NO cubre menciona el arrastre',      /arrastre/i.test(hp.noCubre));
+paso('la caída de la hoja en verticales',                 /anticaída/i.test(hp.noCubre));
+paso('y el nivel de prestaciones del circuito de mando',
+  /PL «c»/.test(hp.noCubre) && /categoría 2/.test(hp.noCubre));
+paso('y consta que la 16005 no contempla este modo',      hp.noEnPeatonal === true);
+
+/* El cambio automático de vía. Esto se mira en la fuente y no ejecutándolo: el
+   manejador cuelga del evento change del documento y haría falta llegar hasta el
+   paso «La puerta» con un expediente abierto. Vale como regresión de que nadie lo
+   borre, no como prueba de que funcione; eso se comprueba a mano. (04-12-2026) */
+paso('al declarar hombre presente, la vía del ensayo se cambia sola',
+  /ruta === 'puerta\.modo'/.test(FUENTE) && /expPon\('fuerzas\.incluir', 'modo_hp'\)/.test(FUENTE));
+paso('y al cambiar a otro modo vuelve la vía de medición',
+  /expPon\('fuerzas\.incluir', 'si'\)/.test(FUENTE));
+
+/* El límite que la aplicación aplica a cada puerta */
+const lim = await T(() => {
+  const g = window.__T;
+  return {
+    corredera_corta: g.paradaHP('corredera', 'hasta_500'),
+    corredera_larga: g.paradaHP('corredera', 'mas_500'),
+    corredera_nada:  g.paradaHP('corredera', ''),
+    batiente:        g.paradaHP('batiente', 'hasta_500'),
+    txtNada:         g.textoParadaHP('corredera', ''),
+    txtBat:          g.textoParadaHP('batiente', 'hasta_500'),
+  };
+});
+paso('una corredera con holgura corta lleva 50 mm',       lim.corredera_corta.mm === 50);
+paso('la misma corredera con holgura larga, 100 mm',      lim.corredera_larga.mm === 100);
+paso('una batiente, 100 mm aunque la holgura sea corta',  lim.batiente.mm === 100);
+paso('sin saber la holgura se aplica el más exigente',
+  lim.corredera_nada.mm === 50 && lim.corredera_nada.supuesto === true);
+paso('y el texto lo dice en vez de callárselo',
+  /más exigente/.test(lim.txtNada), lim.txtNada);
+paso('y en una batiente dice que es batiente',            /batiente/.test(lim.txtBat), lim.txtBat);
+
+/* La matriz: con este modo el nivel es A o B, y con usuarios no formados no hay */
+const niv = await T(() => {
+  const g = window.__T, M = g.MATRIZ_PROTECCION_FABRICA || {};
+  return {
+    privado: (M['hombre_presente|informados_privado']||{}).niveles,
+    publico: (M['hombre_presente|informados_publico']||{}).niveles,
+    noForm:  (M['hombre_presente|no_informados']||{}).admisible,
+    nivelA: ((g.NIVELES_PROTECCION||{}).A||{}).nombre || '',
+    nivelB: ((g.NIVELES_PROTECCION||{}).B||{}).nombre || '',
+  };
+});
+paso('a hombre presente en privado, el nivel es A',       niv.privado === 'A', niv.privado);
+paso('con público probable, el B',                        niv.publico === 'B', niv.publico);
+paso('y con usuarios no formados la norma no lo da como posible',
+  niv.noForm === false);
+paso('el nivel B es el del acceso restringido',           /restringido/i.test(niv.nivelB), niv.nivelB);
+
+/* La vía nueva, en el expediente. Se monta una puerta a hombre presente y se
+   comprueba lo que la aplicación hace con ella: que no reclame el ensayo, que
+   sí reclame la distancia de parada, y que el libro lo imprima. */
+const via = await T(() => {
+  const g = window.__T;
+  const e = (g.S.expedientes || [])[0];
+  if (!e) return { sinExpediente:true };
+  const antes = JSON.parse(JSON.stringify(e.datos || {}));
+  const mide = d => { e.datos = d; const v = g.validarExpediente(e);
+    return (v.bloqueos||[]).concat(v.avisos||[]).map(x => x.texto).join(' || '); };
+
+  /* 1. Hombre presente con la vía de medición puesta: la aplicación avisa de que
+        esa no es su vía, pero NO le exige que mida. */
+  const conMedicion = mide({ puerta:{ tipo:'Corredera autoportante', modo:'hombre_presente',
+    usuarios:'informados_privado', motorizada:'si' }, fuerzas:{ incluir:'si' } });
+
+  /* 2. La vía del modo, sin comprobar nada: tiene que reclamar lo del 5.2.1.5 y
+        no decir ni una palabra de instrumento ni de calibración. */
+  const sinComprobar = mide({ puerta:{ tipo:'Corredera autoportante', modo:'hombre_presente',
+    usuarios:'informados_privado', motorizada:'si' }, fuerzas:{ incluir:'modo_hp' } });
+
+  /* 3. Todo comprobado y dentro de límite: ni un aviso del ensayo. */
+  const bien = mide({ puerta:{ tipo:'Corredera autoportante', modo:'hombre_presente',
+    usuarios:'informados_privado', motorizada:'si' },
+    fuerzas:{ incluir:'modo_hp', hp_holgura:'hasta_500', hp_via_parada:'parada',
+      hp_parada_mm:'35', hp_velocidad:'0.3', hp_vision:'si', hp_exclusivo:'si',
+      hp_imprevisto:'si', hp_fecha:'2026-12-04' } });
+
+  /* 4. Pasado de distancia. */
+  const pasado = mide({ puerta:{ tipo:'Corredera autoportante', modo:'hombre_presente',
+    usuarios:'informados_privado', motorizada:'si' },
+    fuerzas:{ incluir:'modo_hp', hp_holgura:'hasta_500', hp_parada_mm:'80',
+      hp_velocidad:'0.3', hp_vision:'si', hp_exclusivo:'si', hp_imprevisto:'si',
+      hp_fecha:'2026-12-04' } });
+
+  /* 5. Sin visión de la puerta: el modo no vale. */
+  const sinVista = mide({ puerta:{ tipo:'Corredera autoportante', modo:'hombre_presente',
+    usuarios:'informados_privado', motorizada:'si' },
+    fuerzas:{ incluir:'modo_hp', hp_holgura:'hasta_500', hp_parada_mm:'35',
+      hp_velocidad:'0.3', hp_vision:'no', hp_exclusivo:'si', hp_imprevisto:'si',
+      hp_fecha:'2026-12-04' } });
+
+  /* 6. Hombre presente con usuarios no formados: no es posible. */
+  const noForm = mide({ puerta:{ tipo:'Corredera autoportante', modo:'hombre_presente',
+    usuarios:'no_informados', motorizada:'si' },
+    fuerzas:{ incluir:'modo_hp', hp_holgura:'hasta_500', hp_parada_mm:'35',
+      hp_velocidad:'0.3', hp_vision:'si', hp_exclusivo:'si', hp_imprevisto:'si',
+      hp_fecha:'2026-12-04' } });
+
+  /* 7. La vía del modo en una puerta que NO va a hombre presente. */
+  const otroModo = mide({ puerta:{ tipo:'Corredera autoportante', modo:'automatico',
+    usuarios:'informados_privado', motorizada:'si' },
+    fuerzas:{ incluir:'modo_hp', hp_holgura:'hasta_500', hp_parada_mm:'35',
+      hp_velocidad:'0.3', hp_vision:'si', hp_exclusivo:'si', hp_imprevisto:'si' } });
+
+  /* El estado se deja preparado para la prueba del libro, que va aparte porque
+     libroExpediente abre una ventana de verdad y hay que esperarla. */
+  e.datos = { puerta:{ tipo:'Corredera autoportante', modo:'hombre_presente',
+    usuarios:'informados_privado', motorizada:'si', denominacion:'Corredera' },
+    fuerzas:{ incluir:'modo_hp', hp_holgura:'hasta_500', hp_via_parada:'parada',
+      hp_parada_mm:'35', hp_velocidad:'0.3', hp_vision:'si', hp_exclusivo:'si',
+      hp_imprevisto:'si', hp_fecha:'2026-12-04' } };
+  return { conMedicion, sinComprobar, bien, pasado, sinVista, noForm, otroModo,
+    id: e.id, antes };
+});
+if (via.sinExpediente) paso('el simulador no trae expediente: no se mira la vía', true, 'saltado');
+else {
+  paso('a hombre presente con la vía de medición, la aplicación dice cuál es su vía',
+    /tienes la vía que le corresponde|paso del ensayo de fuerzas/i.test(via.conMedicion));
+  /* Con la vía de medición puesta sí se le pide el ensayo completo, y está bien:
+     si el firmante elige medir, se le pide bien medido. Lo que ya no vale es el
+     sí/no antiguo: lo que se reclama es la distancia. (04-12-2026) */
+  paso('y lo que reclama es la distancia de parada, no un sí',
+    /distancia de parada/i.test(via.conMedicion) &&
+    !/comprobar que la puerta se detiene al soltar/i.test(via.conMedicion));
+
+  paso('por la vía del modo se reclama la distancia de parada',
+    /distancia de parada/i.test(via.sinComprobar));
+  paso('la velocidad de cierre',       /velocidad de cierre/i.test(via.sinComprobar));
+  paso('y la visión de la puerta',     /visión completa/i.test(via.sinComprobar));
+  paso('pero ni una palabra del instrumento de medida de fuerzas',
+    !/instrumento de medida/i.test(via.sinComprobar));
+  paso('ni de que falte ninguna medición de fuerza',
+    !/ninguna medición/i.test(via.sinComprobar));
+
+  paso('con todo comprobado y dentro de límite no queda ningún aviso del ensayo',
+    !/Ensayo/i.test(via.bien) || !/distancia de parada|velocidad de cierre/i.test(via.bien),
+    via.bien ? via.bien.slice(0,70)+'…' : 'sin avisos');
+
+  paso('una parada de 80 mm donde el límite son 50 se caza',
+    /80 mm/.test(via.pasado) && /50 mm/.test(via.pasado));
+  paso('sin visión de la puerta, el modo no vale como protección',
+    /no vale como protección/i.test(via.sinVista));
+  paso('con usuarios no formados, este modo no es posible',
+    /no da este modo como opción|no es una combinación admisible/i.test(via.noForm));
+  paso('y la vía del modo en una puerta que no es de hombre presente se caza',
+    /el modo declarado no es hombre presente/i.test(via.otroModo));
+
+  /* Y ahora el libro de verdad, abriéndolo. Es la diferencia entre comprobar lo
+     que se imprime y comprobar lo que uno cree que se imprime. */
+  const [doc] = await Promise.all([pag.waitForEvent('popup'),
+    pag.evaluate(i => window.__T.libroExpediente(i), via.id)]);
+  await doc.waitForTimeout(1800);
+  const t = await doc.textContent('body');
+  await doc.close();
+  /* Y el informe de situación, que es donde está el apartado del alcance: ahí un
+     «sin realizar» en una puerta cuyo ensayo no procede sería información falsa. */
+  const [doc2] = await Promise.all([pag.waitForEvent('popup'),
+    pag.evaluate(i => window.__T.informeSituacion(i), via.id)]);
+  await doc2.waitForTimeout(1800);
+  const t2 = await doc2.textContent('body');
+  await doc2.close();
+  await T(a => { const g = window.__T;
+    const e = (g.S.expedientes||[])[0]; if (e) e.datos = a; }, via.antes);
+
+  paso('el libro imprime el apartado de la protección por el modo',
+    /Protección por el modo de accionamiento/.test(t));
+  paso('y dice que por eso no procede el ensayo de fuerzas',
+    /no procede el ensayo de fuerzas/i.test(t));
+  paso('con la distancia de parada medida',          /35 mm/.test(t));
+  paso('y la velocidad de cierre medida',            /0,3 m\/s/.test(t));
+  paso('citando el apartado de los requisitos',      /5\.2\.1\.5/.test(t));
+  paso('y la tabla que da el nivel',                 /5\.1\.3/.test(t));
+  paso('ya no reclama un registro de ensayo que su norma no le pide',
+    !/Registro de ensayo de fuerzas/.test(t));
+  paso('deja escrito lo que este modo no cubre',     /arrastre de/i.test(t));
+  paso('y avisa de que mover el mando deja la puerta sin protección',
+    /si el mando se traslada/i.test(t));
+  paso('el alcance del informe dice por qué vía se acredita, no un hueco',
+    /No procede: la protección es el modo de accionamiento/.test(t2));
+  paso('y el informe no reclama el registro de ensayo de fuerzas',
+    !/Registro de ensayo de fuerzas/.test(t2));
+  /* Y el mismo informe con la distancia sin medir: ahí sí tiene que reclamarla,
+     porque es lo que sostiene la protección de esa puerta. Se abre de verdad. */
+  await T(() => { const e = (window.__T.S.expedientes||[])[0];
+    e.datos = { puerta:{ tipo:'Corredera autoportante', modo:'hombre_presente',
+      usuarios:'informados_privado', motorizada:'si' }, fuerzas:{ incluir:'modo_hp' } }; });
+  const [doc3] = await Promise.all([pag.waitForEvent('popup'),
+    pag.evaluate(i => window.__T.informeSituacion(i), via.id)]);
+  await doc3.waitForTimeout(1800);
+  const t3 = await doc3.textContent('body');
+  await doc3.close();
+  await T(a => { const e = (window.__T.S.expedientes||[])[0]; if (e) e.datos = a; }, via.antes);
+  paso('pero sin la distancia medida, el informe la reclama',
+    /Comprobación del modo de accionamiento/.test(t3));
+  paso('y sigue sin reclamar el registro de ensayo de fuerzas',
+    !/Registro de ensayo de fuerzas/.test(t3));
+}
 
 /* ================================================================
    Final

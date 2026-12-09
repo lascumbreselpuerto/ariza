@@ -113,9 +113,17 @@ const libro = async (pag, id) => {
 const expId = pag => pag.evaluate(() => (window.__T.S.expedientes[0]||{}).id);
 
 /* ================================================================
-   1. Las tres vías existen y se eligen
+   1. Las vías existen y se eligen
+
+   CAMBIADO EL 04-12-2026. Eran tres y ahora son cuatro: se ha
+   añadido «no procede: la protección es el modo de accionamiento»,
+   para las puertas a hombre presente. En esas puertas el nivel
+   mínimo de protección del lado principal que da la tabla del
+   apartado 5.1.3 es el propio modo, no la limitación de fuerzas, y
+   la aplicación les reclamaba un ensayo que su norma no les pide.
+   Lo que esa vía pide en su lugar se comprueba en normas.mjs.
    ================================================================ */
-bloque('1. Las tres vías del ensayo');
+bloque('1. Las cuatro vías del ensayo');
 {
   const { ctx, pag } = await abrir();
   await crear(pag, 'adecuacion', 'industrial');
@@ -124,10 +132,10 @@ bloque('1. Las tres vías del ensayo');
     const s = document.querySelector('[data-exp="fuerzas.incluir"]');
     return s ? Array.from(s.options).map(o => o.value) : [];
   });
-  paso('el ensayo tiene tres vías, no dos',
-    opciones.length === 3, opciones.join('|'));
-  paso('medir, no proceder y no incluir',
-    ['si','no_procede','no'].every(v => opciones.includes(v)), opciones.join('|'));
+  paso('el ensayo tiene cuatro vías',
+    opciones.length === 4, opciones.join('|'));
+  paso('medir, el modo, la detección de presencia y no incluir',
+    ['si','modo_hp','no_procede','no'].every(v => opciones.includes(v)), opciones.join('|'));
   paso('la pregunta es cómo se acredita, no si se imprime',
     /Cómo se acredita en esta puerta/.test(await vista(pag)));
   await ctx.close();
