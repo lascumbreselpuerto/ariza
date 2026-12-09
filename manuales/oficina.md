@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.09-2
+Versión 2026.12.09-3
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -772,6 +772,53 @@ Ya está arreglado: cabecera y pie se repiten arriba y abajo de cada hoja, con
 cualquier número de páginas y con el logo y los sellos puestos. Si alguna vez
 vuelves a ver algo montado encima del texto al imprimir, dilo: es un fallo, no
 es tu impresora.
+
+### Modificar un presupuesto ya mandado (9 de diciembre de 2026)
+
+Hasta hoy, en cuanto un presupuesto dejaba de ser borrador se quedaba en solo
+lectura: para cambiar una coma había que duplicarlo y mandar otro, con otra
+referencia, y explicarle al cliente por qué le llegan dos.
+
+**Ahora se puede cambiar cualquier cosa, en cualquier estado.** Lo que no se
+pierde es la historia: cada vez que guardas uno que ya había salido, queda
+apuntado **quién lo cambió, cuándo, en qué estado estaba y qué importe tenía
+antes**. Eso sale en la ficha del presupuesto y es lo que te respalda el día que
+alguien lo discuta. Sin ese rastro, esto sería poder cambiarle el precio a una
+oferta aceptada sin que quedara nada, y eso es peor que el candado de antes.
+
+Al abrirlo para editar, el aviso de arriba cambia según dónde esté:
+
+| Si está… | El aviso dice |
+|---|---|
+| Emitido, sin mandar | Que cambiarlo no tiene mayor problema |
+| En manos del cliente | Que su enlace pasará a enseñar lo nuevo: **avísale** |
+| Aceptado | Que lo que aceptó era otra cosa |
+| Firmado | Que el papel que firmó dejará de decir lo que dice ahora |
+
+**El criterio, para que no haya dudas:** una errata, un teléfono mal puesto o
+una línea que sobra se corrigen y ya. **Un cambio de precio o de alcance sobre
+algo que el cliente ya aceptó se duplica y se manda uno nuevo.** La aplicación
+te deja hacer las dos cosas porque hay casos para todo, pero la segunda tiene
+nombre y el nombre no es «corregir».
+
+**El documento lo dice.** Si un presupuesto se cambió después de emitirlo, el
+papel lleva una línea de **Actualizado** con la fecha. No dice cuántas veces ni
+quién: eso es de casa. Pero permite comparar dos impresiones del mismo
+presupuesto y saber cuál es la buena.
+
+### El historial de presupuestos del cliente (9 de diciembre de 2026)
+
+En la ficha de un cliente, debajo del historial de asistencias, está ahora el de
+presupuestos: todos los que se le han hecho, con su referencia, su título, su
+fecha, su importe y su estado con color. Arriba, dos números que son los que se
+miran primero: **cuántos ha aceptado y por cuánto**, y **cuántos siguen en el
+aire**.
+
+Los que se hayan cambiado después de mandarlos salen marcados.
+
+Era un hueco raro: la ficha contaba todo lo que se le había **hecho** a ese
+cliente y nada de lo que se le había **ofrecido**. Para saber si una oferta
+seguía viva había que irse a Presupuestos y filtrar.
 
 ### El seguimiento
 
