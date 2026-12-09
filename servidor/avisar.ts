@@ -266,7 +266,8 @@ Deno.serve(async (req) => {
 
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
     const ADMIN_MAIL = Deno.env.get('AVISOS_ADMIN') || 'arizapuertasautomaticas@gmail.com';
-    const { tipo, aviso_id, contrato_id, jornada_id, mensaje_id, mes, presupuesto_id } = await req.json();
+    const { tipo, aviso_id, contrato_id, jornada_id, mensaje_id, mes, presupuesto_id,
+            destino, contacto_id, por } = await req.json();
 
     /* ========================================================================
        LOS DOS INFORMES MENSUALES AL ADMINISTRADOR            27-11-2026
@@ -501,6 +502,92 @@ Deno.serve(async (req) => {
           : '');
       const r = await enviar([mail], `Tu contrato de mantenimiento ${k.referencia || ''}`.trim(), cuerpo);
       return ok({ ok: true, ...r });
+    }
+
+    /* ========================================================================
+       EL PRESUPUESTO, AL CLIENTE                             09-12-2026
+
+       David, 09-12-2026: «a la hora de enviar, no envía el correo, no envía el
+       presupuesto... se marca como enviado, pero no abre ninguna aplicación de
+       correo ni envía nada.»
+
+       Estaba sin hacer: el botón solo dejaba constancia. Esta es la pieza que
+       faltaba. Lo que va en el correo NO es el PDF: es el enlace con su token,
+       que es por donde el cliente lo ve y lo ACEPTA o lo rechaza desde el
+       móvil, y donde queda escrito quién lo aceptó y cuándo. Un PDF adjunto no
+       puede aceptarse.
+
+       La hora de envío y el estado se escriben AQUÍ, cuando Resend acepta el
+       correo, y no cuando se pide: si el envío falla, el presupuesto no puede
+       quedar diciendo que salió. Es el mismo criterio que el parte.
+       ======================================================================== */
+    if (tipo === 'presupuesto') {
+      const { data: pz } = await admin.from('presupuestos')
+        .select('*, clientes(nombre, email)').eq('id', presupuesto_id).maybeSingle();
+      if (!pz) return ok({ error: 'presupuesto no encontrado' }, 404);
+
+      /* El destino lo resuelve la base de datos y lo manda hecho, para que no
+         haya dos sitios decidiendo lo mismo. Si llegara vacío, se cae al correo
+         de la ficha antes que no mandar nada. */
+      const mail = String(destino || '').trim() || pz.clientes?.email || '';
+      if (!mail || !mail.includes('@')) return ok({ error: 'sin correo al que mandarlo' }, 400);
+      if (!pz.token) return ok({ error: 'el presupuesto no tiene enlace' }, 400);
+
+      const url = 'https://safe2door.es/#P-' + pz.token;
+      const eur = (n: unknown) => (Number(n) || 0).toLocaleString('es-ES',
+        { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+      const dia = (d: unknown) => {
+        const s = String(d || '').slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '';
+        const [a, m, g] = s.split('-');
+        return `${+g}/${+m}/${a}`;
+      };
+
+      const filas: string[][] = [
+        ['Presupuesto', pz.referencia || ''],
+        ['Concepto', pz.titulo || ''],
+        ['Importe total', eur(pz.total) + ' (IVA incluido)'],
+        ['Válido hasta', dia(pz.valido_hasta)],
+      ];
+      /* El botón del correo lleva al presupuesto, no a la aplicación: la
+         plantilla general termina en «Abrir ARIZA SAT», que al cliente no le
+         sirve de nada. Por eso el enlace va en su propio bloque debajo. */
+      const cuerpo = plantilla(
+        `Presupuesto ${pz.referencia || ''}`.trim(), filas,
+        'Le mandamos el presupuesto que nos pidió. Puede verlo entero, con su detalle, y aceptarlo o rechazarlo desde el enlace de abajo, sin instalar nada.',
+        'ARIZA puertas automáticas · arizapa.es · 661 352 795') +
+        `<div style="max-width:560px;margin:0 auto;padding:4px 12px 24px;text-align:center">
+           <a href="${url}" style="display:inline-block;background:${AMARILLO};color:#1C1817;text-decoration:none;
+              font:600 16px -apple-system,Segoe UI,Roboto,sans-serif;padding:13px 26px;border-radius:7px">
+              Ver el presupuesto y aceptarlo</a>
+           <p style="margin:12px 0 0;font:12px/1.6 -apple-system,Segoe UI,Roboto,sans-serif;color:#8A837D">
+             Si el botón no funciona, copie esta dirección en el navegador:<br>
+             <span style="color:#45403C">${url}</span></p>
+         </div>`;
+
+      const r = await enviar([mail], `Presupuesto ${pz.referencia || ''} · ${pz.titulo || ''}`.trim(), cuerpo);
+
+      /* Solo si salió. Un presupuesto marcado como enviado que no salió es peor
+         que uno sin marcar: nadie vuelve a mirarlo. */
+      if (r.enviado) {
+        const ahora = new Date().toISOString();
+        await admin.from('presupuestos').update({
+          estado: pz.estado === 'emitido' ? 'enviado' : pz.estado,
+          enviado_el: ahora, actualizado: ahora,
+          ...(contacto_id ? { contacto_id } : {}),
+        }).eq('id', pz.id);
+        /* Cada salida se apunta aparte: mandarlo otra vez, o a otra persona, no
+           borra la vez anterior. Si la tabla no existiera, el correo ya salió y
+           no se para por eso. */
+        try {
+          await admin.from('presupuesto_envios').insert({
+            presupuesto_id: pz.id, contacto_id: contacto_id || null,
+            destino: mail, nota: 'Mandado por correo desde la aplicación',
+            por: String(por || ''),
+          });
+        } catch (_) { /* sin historial, pero mandado */ }
+      }
+      return ok({ ok: r.enviado, ...r });
     }
 
     // ---- Avisos ----

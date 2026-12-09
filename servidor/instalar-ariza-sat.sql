@@ -629,6 +629,30 @@ AS $function$
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.correo_del_presupuesto(p_presupuesto uuid, p_destino text DEFAULT NULL::text, p_contacto uuid DEFAULT NULL::uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(
+           -- a mano, solo si de verdad parece un correo: en ese campo también
+           -- se escriben teléfonos y «entregado en mano»
+           (select nullif(btrim(p_destino), '')
+              where btrim(coalesce(p_destino,'')) like '%@%.%'),
+           (select nullif(btrim(co.email), '') from public.contactos co
+             where co.id = p_contacto),
+           (select nullif(btrim(co.email), '') from public.contactos co
+             where co.cliente_id = pz.cliente_id and co.principal
+             order by co.creado limit 1),
+           (select nullif(btrim(c.email), '') from public.clientes c
+             where c.id = pz.cliente_id)
+         )
+    from public.presupuestos pz
+   where pz.id = p_presupuesto;
+$function$
+;
+
 CREATE OR REPLACE FUNCTION public.crear_expediente(p_puerta uuid, p_situacion text, p_familia text, p_aviso uuid DEFAULT NULL::uuid)
  RETURNS json
  LANGUAGE plpgsql
@@ -796,6 +820,68 @@ begin
     body    := jsonb_build_object('tipo','parte','aviso_id', p_aviso)
   );
   return true;
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.enviar_presupuesto(p_presupuesto uuid, p_destino text DEFAULT NULL::text, p_contacto uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+declare
+  pz     public.presupuestos;
+  v_sec  text;
+  v_url  text;
+  v_mail text;
+begin
+  if not public.es_gestion() then
+    return jsonb_build_object('ok', false, 'motivo', 'no_gestion');
+  end if;
+
+  select * into pz from public.presupuestos where id = p_presupuesto;
+  if not found then
+    return jsonb_build_object('ok', false, 'motivo', 'no_existe');
+  end if;
+
+  /* Un borrador no se manda. No es una restricción caprichosa: los importes se
+     congelan al emitir, y un borrador puede cambiar después de que el cliente
+     lo haya visto. */
+  if coalesce(pz.estado, 'borrador') = 'borrador' then
+    return jsonb_build_object('ok', false, 'motivo', 'borrador');
+  end if;
+
+  /* Sin token no hay enlace, y el correo del presupuesto es precisamente el
+     enlace por el que el cliente lo ve y lo acepta. */
+  if nullif(btrim(coalesce(pz.token, '')), '') is null then
+    return jsonb_build_object('ok', false, 'motivo', 'sin_enlace');
+  end if;
+
+  v_mail := public.correo_del_presupuesto(p_presupuesto, p_destino, p_contacto);
+  if v_mail is null then
+    return jsonb_build_object('ok', false, 'motivo', 'sin_correo');
+  end if;
+
+  select valor into v_url from public.config_interna where clave = 'avisos_url';
+  select valor into v_sec from public.config_interna where clave = 'avisos_secreto';
+  if v_url is null or v_sec is null then
+    return jsonb_build_object('ok', false, 'motivo', 'sin_config');
+  end if;
+
+  /* El destino se manda resuelto, para que la función de correo no tenga que
+     repetir la misma decisión y las dos puedan discrepar. El contacto va
+     aparte porque es lo que se apunta en el historial de envíos. */
+  perform net.http_post(
+    url     := v_url,
+    headers := jsonb_build_object('Content-Type','application/json','x-ariza-secreto', v_sec),
+    body    := jsonb_build_object(
+                 'tipo','presupuesto',
+                 'presupuesto_id', p_presupuesto,
+                 'destino', v_mail,
+                 'contacto_id', p_contacto,
+                 'por', coalesce(nullif(btrim(current_setting('request.jwt.claim.email', true)), ''), ''))
+  );
+  return jsonb_build_object('ok', true, 'correo', v_mail);
 end $function$
 ;
 
@@ -4927,6 +5013,12 @@ grant execute on function public.correo_del_parte(p_aviso uuid) to authenticated
 
 grant execute on function public.correo_del_parte(p_aviso uuid) to service_role;
 
+grant execute on function public.correo_del_presupuesto(p_presupuesto uuid, p_destino text, p_contacto uuid) to anon;
+
+grant execute on function public.correo_del_presupuesto(p_presupuesto uuid, p_destino text, p_contacto uuid) to authenticated;
+
+grant execute on function public.correo_del_presupuesto(p_presupuesto uuid, p_destino text, p_contacto uuid) to service_role;
+
 grant execute on function public.crear_expediente(p_puerta uuid, p_situacion text, p_familia text, p_aviso uuid) to anon;
 
 grant execute on function public.crear_expediente(p_puerta uuid, p_situacion text, p_familia text, p_aviso uuid) to authenticated;
@@ -4956,6 +5048,12 @@ grant execute on function public.enviar_parte(p_aviso uuid) to anon;
 grant execute on function public.enviar_parte(p_aviso uuid) to authenticated;
 
 grant execute on function public.enviar_parte(p_aviso uuid) to service_role;
+
+grant execute on function public.enviar_presupuesto(p_presupuesto uuid, p_destino text, p_contacto uuid) to anon;
+
+grant execute on function public.enviar_presupuesto(p_presupuesto uuid, p_destino text, p_contacto uuid) to authenticated;
+
+grant execute on function public.enviar_presupuesto(p_presupuesto uuid, p_destino text, p_contacto uuid) to service_role;
 
 grant execute on function public.es_admin() to anon;
 
