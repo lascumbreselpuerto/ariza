@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.04-1
+Versión 2026.12.09-1
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -705,6 +705,53 @@ recalcular.
 > Recuerda el criterio de la casa: se factura lo pactado, salvo que el trabajo
 > haya cambiado, y entonces hace falta presupuesto nuevo o visto bueno por
 > escrito **antes** de facturarlo.
+
+### Mandarlo: dos botones que no hacen lo mismo (9 de diciembre de 2026)
+
+Hasta hoy la aplicación **no mandaba el presupuesto**. El botón se llamaba «Ya
+se lo he mandado» y lo único que hacía era dejar escrito a quién y cuándo, para
+cuando el cliente dijera que no le había llegado. Mandarlo había que hacerlo a
+mano, copiando el texto a un correo. Eso ya no es así.
+
+En el segundo paso del envío, donde está el enlace y el QR, hay dos botones:
+
+| Botón | Qué hace |
+|---|---|
+| **Mandarlo por correo** | Lo manda **ahora**, desde el servidor, a la dirección que haya en el campo de abajo, con el enlace dentro |
+| **Apuntar que lo entregué** | No manda nada: deja escrito que salió por otro camino |
+
+El segundo sigue haciendo falta, porque un presupuesto también se manda por
+WhatsApp o se deja en mano, y eso hay que poder apuntarlo. Para eso está el
+texto de arriba, para copiarlo.
+
+**Lo que va en el correo es el enlace, no un PDF.** Es a propósito: por el
+enlace el cliente ve el presupuesto entero y lo **acepta o lo rechaza** desde el
+móvil, y queda escrito quién lo aceptó y cuándo. Un PDF adjunto no se puede
+aceptar.
+
+**A qué dirección sale.** A la que haya escrita en el campo de abajo si es un
+correo; si no, al contacto que hayas elegido; si no, al contacto principal del
+cliente; y si no, al correo de su ficha. Si en ese campo escribes un teléfono o
+«entregado en mano», la aplicación no lo toma como correo: se va al siguiente de
+la lista. Y si no hay ninguno, te lo dice en vez de hacer como que salió.
+
+**Un borrador no se manda.** Primero hay que emitirlo. No es un capricho: los
+importes se congelan al emitir, y un borrador puede cambiar después de que el
+cliente lo haya visto.
+
+**La hora de envío se escribe cuando el correo sale de verdad**, no cuando le
+das al botón. Si fallara, el presupuesto no se queda diciendo que salió.
+
+### Imprimirlo y guardarlo en PDF (9 de diciembre de 2026)
+
+Estaba roto y no se podía usar. Al imprimir o guardar en PDF, la cabecera con el
+logo y el pie se pintaban **en mitad de la hoja, encima de las líneas**. David se
+lo encontró y no podía mandar un presupuesto impreso.
+
+Ya está arreglado: cabecera y pie se repiten arriba y abajo de cada hoja, con
+cualquier número de páginas y con el logo y los sellos puestos. Si alguna vez
+vuelves a ver algo montado encima del texto al imprimir, dilo: es un fallo, no
+es tu impresora.
 
 ### El seguimiento
 
