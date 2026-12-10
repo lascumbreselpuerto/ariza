@@ -31,7 +31,7 @@ El buscador no busca solo en los títulos: busca también dentro del texto, y te
 enseña el trozo donde aparece la palabra para que sepas si te sirve antes de
 abrirlo. Escribe «furgoneta», «dintel» o «acta» y lo verás.
 
-> **Versión de la aplicación que describe este manual: 2026.12.09-3**
+> **Versión de la aplicación que describe este manual: 2026.12.10-1**
 > La tuya la tienes arriba del todo de esta misma pantalla. Si no coinciden, la
 > aplicación te lo dice ahí y hay que avisar a la oficina. Cuando salga la barra
 > amarilla diciendo que hay una versión nueva, dale a **Recargar ahora**.
@@ -1696,6 +1696,97 @@ estaba.
 Eso no lo puedes resolver allí, así que ni se intenta: la visita se cierra, queda
 señalada y la etiqueta se pega en la siguiente.
 
+### Aviso sobre las pegatinas pegadas entre el 22 de noviembre y el 10 de diciembre (10 de diciembre de 2026)
+
+Las etiquetas impresas en ese mes llevan debajo del QR un dominio equivocado, que
+no abre nada. Fue un fallo de la aplicación, ya corregido: las que imprimas de
+ahora en adelante salen bien.
+
+Si te encuentras una de esas en una puerta y el QR no abre, **no la quites**:
+apúntale el código a David, que está mirando una redirección para que vuelvan a
+funcionar sin tener que repegar nada. Y si en una revisión pruebas un QR y no
+abre, ya sabes por qué.
+
+---
+
+## 7 bis. Puertas en obra nueva: el Código Técnico (10 de diciembre de 2026)
+
+Esto salió de una pregunta de un compañero del gremio, y conviene que lo sepas
+porque **te lo van a preguntar en una obra**.
+
+### Lo primero, para que no te líen
+
+Cuando un aparejador o un jefe de obra te pida «los valores del Código Técnico»
+de una puerta industrial, de garaje, de un portón o de una peatonal automática,
+la respuesta es que **el Código Técnico no los pone**. Lo dice él mismo: para
+esas puertas remite a la reglamentación propia de cada una y al marcado CE. Los
+números con los que mides tú (fuerzas, tiempos, distancias) salen de la UNE-EN
+12453 y de la UNE-EN 16005, que es lo que la aplicación ya usa.
+
+Lo tienes escrito en la aplicación, en la ficha de normas de cada familia, con el
+apartado exacto. Si hace falta, se lo enseñas.
+
+### Lo segundo, lo que sí pone y es nuevo
+
+Hay un número que es del Código Técnico y de nadie más: **la fuerza que hay que
+hacer para abrir una puerta de salida**. No es la fuerza del motor contra un
+obstáculo, que es otra medida distinta. Es lo que le cuesta a una persona abrir
+esa puerta para salir del edificio.
+
+Y hay tres casos, porque el límite no es siempre el mismo:
+
+| Dónde está la puerta | Fuerza máxima |
+|---|---|
+| Puerta de salida, en general | 140 N |
+| En un itinerario accesible | 25 N |
+| En un itinerario accesible y resistente al fuego | 65 N |
+
+Fíjate en el salto: de 140 a 25 no es un ajuste, es más de cinco veces. Una
+puerta que pasaría de sobra en un sitio suspende en el otro. Por eso la
+aplicación te pregunta dónde está antes de darte el límite.
+
+### Cuándo te lo pregunta la aplicación
+
+No siempre, y eso es a propósito. El Código Técnico se aplica a **obras de
+edificación**. Cambiar o reparar una puerta en un edificio que ya está terminado
+no mete esa puerta en su ámbito.
+
+Así que en el expediente, en **Dónde y para quién**, hay una pregunta nueva:
+*¿hay obra en ámbito del Código Técnico?* Tres respuestas, y la de «no se ha
+podido determinar» está puesta a propósito.
+
+1. Si contestas **que no hay obra en ámbito**, el punto de la fuerza de apertura
+   no se te pregunta, y en el documento queda escrito por qué no procede. No
+   desaparece sin más.
+2. Si contestas **que sí**, te pregunta dos cosas más: si es puerta de salida y si
+   está en un itinerario accesible. De esas dos respuestas sale el límite.
+3. Si **no lo sabes**, déjalo en «no se ha podido determinar». El punto se queda
+   abierto, que es lo honesto, en vez de darlo por bueno o por descartado.
+
+Quien lo sabe de verdad es quien tiene el proyecto delante: la dirección
+facultativa de la obra. Si estás allí y hay alguien, pregúntalo. Si no, déjalo
+sin determinar y que lo cierre la oficina.
+
+### Cómo se mide
+
+Dinamómetro de tracción o empuje en el herraje de apertura, en el sentido de la
+salida, con la puerta como trabaja normalmente. Tres lecturas, se anota la mayor.
+Lo tienes en la propia comprobación, en «Cómo se comprueba y hasta dónde».
+
+Un detalle que importa: el método normalizado que cita el Código Técnico es para
+puertas de maniobra **manual**, y **deja fuera** las de cierre automático y las
+que llevan herrajes de emergencia, como un antipánico. Si la puerta es de esas,
+**mides igual** y dejas escrito con qué instrumento y en qué punto lo hiciste: el
+límite se le sigue exigiendo aunque el método no la cubra.
+
+### Un número que no es el que parece
+
+Si alguien te dice que el Código Técnico pide una holgura mínima entre la hoja y
+lo que tiene al lado, tiene razón a medias: ese valor es **solo para correderas
+que se abren a mano**. A una corredera automática no se le aplica. Para las
+automáticas, la separación segura sale de su norma, no del Código Técnico, y la
+aplicación te lo avisa en ese mismo punto.
+
 ---
 
 ## 8. El almacén
@@ -1850,4 +1941,4 @@ que mire ahí antes de nada. Puede ser eso.
 
 ---
 
-*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.09-3 de Safe2door*
+*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.10-1 de Safe2door*
