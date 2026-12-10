@@ -533,7 +533,12 @@ Deno.serve(async (req) => {
       if (!mail || !mail.includes('@')) return ok({ error: 'sin correo al que mandarlo' }, 400);
       if (!pz.token) return ok({ error: 'el presupuesto no tiene enlace' }, 400);
 
-      const url = 'https://safe2door.es/#P-' + pz.token;
+      /* ---- El enlace del correo (10-12-2026) ----
+         Aquí estaba escrito el dominio a mano, y era el viejo, así que el correo
+         salía bien y el enlace llevaba a una página de aparcamiento. Ahora sale
+         de APP, que es el único sitio donde se dice cuál es el dominio de la
+         aplicación. Si algún día cambia, se cambia arriba y ya. */
+      const url = APP.replace(/\/+$/, '') + '/#P-' + pz.token;
       const eur = (n: unknown) => (Number(n) || 0).toLocaleString('es-ES',
         { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
       const dia = (d: unknown) => {
