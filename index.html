@@ -659,7 +659,39 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 /* ================= Configuración ================= */
 const SUPA_URL = 'https://dgxoiuvuidawovpoewwl.supabase.co';
 const SUPA_KEY = 'sb_publishable_26cGPRb06Y3tNEU0Hw6Zrw_rF3gquaN';
-const BASE_QR  = 'https://safe2door.es/#';
+/* ---- El dominio de los enlaces (rehecho el 10-12-2026) ----
+   DAVID, 09-12-2026: «el correo se envía pero a la hora de abrir no abre. Desde
+   la app se necesita la clave y ver y firmar te dirige a safe2door.es y no abre
+   nada.» Sus capturas lo confirmaron: safe2door.es es una página de aparcamiento
+   de DonDominio. La aplicación se sirve desde arizapa.es, que es lo que dice el
+   CNAME del repositorio, y aquí seguía escrito el dominio viejo a mano.
+
+   CULPA MÍA Y CÓMO PASÓ: el 22-11-2026 cambié yo el dominio de la aplicación y,
+   al ponerse rojas las pruebas que esperaban el dominio anterior, las cambié a
+   mano para que pasaran. Eso convirtió la prueba en un espejo del código en vez
+   de en una comprobación, y el error siguió cuatro semanas en producción.
+
+   A QUÉ AFECTA: al enlace del presupuesto, al del contrato, al del material y,
+   el peor, AL QR QUE SE IMPRIME EN LAS PEGATINAS DE LAS PUERTAS. Las pegadas
+   desde el 22-11 llevan impreso un dominio que no abre la aplicación, y eso no
+   se arregla desde aquí: hace falta una redirección en DonDominio.
+
+   CÓMO SE EVITA QUE VUELVA: ya no hay un dominio escrito a mano que se pueda
+   quedar viejo. El enlace sale del dominio desde el que se está sirviendo la
+   aplicación, que por definición es el que funciona, y el de respaldo solo se usa
+   cuando no hay origen válido (abierta desde un fichero, o en local). Y la prueba
+   nueva ya no comprueba QUÉ dominio sale, sino que sea el mismo desde el que se
+   sirve la aplicación: la carga desde un dominio inventado y lo comprueba. */
+const DOMINIO_RESPALDO = 'https://arizapa.es';
+const BASE_QR = (() => {
+  try {
+    const o = (location && location.origin) || '';
+    if (/^https:\/\//i.test(o) && !/localhost|127\.0\.0\.1|\[::1\]/i.test(o)) return o + '/#';
+  } catch(_){ }
+  return DOMINIO_RESPALDO + '/#';
+})();
+/* El dominio sin protocolo, para los pies de documento y las etiquetas. */
+const DOMINIO_APP = BASE_QR.replace(/^https?:\/\//i, '').replace(/\/#$/, '');
 const ADMIN    = 'arizapuertasautomaticas@gmail.com';
 
 const sb = createClient(SUPA_URL, SUPA_KEY);
@@ -2317,7 +2349,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.09-3';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.10-1';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -2801,7 +2833,7 @@ async function dlgConversacionPuerta(puertaId){
 function puertaDeEtiqueta(txt){
   let s = String(txt || '').trim();
   if (!s) return null;
-  /* Lo que lee la cámara es la URL entera (https://safe2door.es/#AR-0001-KJ47),
+  /* Lo que lee la cámara es la URL entera (https://arizapa.es/#AR-0001-KJ47),
      pero el campo de escribir a mano recibe solo el código. Lo que vale es
      siempre lo que va detrás de la almohadilla. */
   const alm = s.lastIndexOf('#');
@@ -10919,7 +10951,7 @@ async function copiaSeguridad(conFicheros){
       '    volver a invitar a cada técnico.\n'+
       '  - La estructura de las tablas y los permisos. Están en los .sql de\n'+
       '    creación, no aquí.\n'+
-      '  - La aplicación en sí, que está en GitHub y en safe2door.es.\n\n'+
+      '  - La aplicación en sí, que está en GitHub y en '+DOMINIO_APP+'.\n\n'+
       'CADA CUÁNTO HACERLA\n'+
       '-------------------\n'+
       'Una vez a la semana la copia completa, y guardarla en dos sitios\n'+
@@ -11834,6 +11866,31 @@ const citaInforme = () =>
   ', versión '+INFORME_MINISTERIO.version+', de '+INFORME_MINISTERIO.fecha_texto;
 const informeAplicaA = familia => INFORME_MINISTERIO.familias.includes(familia);
 
+/* ---- El Código Técnico en la lista de normas (09-12-2026) ----
+   Se añade al FINAL de las cuatro familias, nunca al principio: el primer
+   elemento de esta lista se imprime como «norma armonizada» en la declaración de
+   prestaciones, y el DB-SUA no lo es. No es una norma: es reglamentación de
+   edificación, y el texto lo dice para que nadie lo cite como si fuera una UNE.
+
+   Y lo que más falta hacía escribir es lo que el DB-SUA NO pide, porque es lo que
+   se discute en una obra: para estas puertas remite a su reglamentación
+   específica. Con esto delante, un técnico puede contestar a un aparejador que le
+   pida un número del CTE que esa puerta no se mide con el CTE. */
+const NORMA_CTE_SUA = [
+  'CTE DB-SUA (texto consolidado de 14 de junio de 2022)',
+  'Reglamentación de edificación, no norma técnica, y solo cuando hay obra en su ámbito. '+
+  'Para las puertas industriales, comerciales, de garaje, los portones y las peatonales '+
+  'automáticas remite a la reglamentación específica de cada una y al marcado CE (sección SUA 2, '+
+  'apartado 1.2, puntos 3 y 4), y pide dispositivos de protección adecuados al accionamiento sin '+
+  'dar cifras (apartado 2.2). El número propio que sí pone es la fuerza de apertura de las '+
+  'puertas de salida, 140 N como máximo, que baja a 25 N en itinerario accesible y a 65 N si la '+
+  'puerta es resistente al fuego (sección SUA 3, apartado 1.3, y anejo A). Su apartado 1.4 cita '+
+  'como método la UNE-EN 12046-2:2000, que cubre las puertas peatonales de maniobra manual y '+
+  'excluye las de cierre automático y las de herrajes de emergencia. Y en el apartado 2.1 de la '+
+  'SUA 2 exige 20 cm de holgura hasta el objeto fijo más próximo solo en puertas correderas de '+
+  'accionamiento manual: a las automáticas no se les aplica ese valor.',
+];
+
 /* Normas de referencia por familia. Se imprimen en el libro y se citan en las
    declaraciones. Las versiones son las que localicé vigentes en octubre de 2026. */
 const EXP_NORMAS = {
@@ -11843,23 +11900,27 @@ const EXP_NORMAS = {
     ['UNE-EN 12604:2018+A1:2021',    'Aspectos mecánicos: requisitos y métodos de ensayo. Absorbió la EN 12605.'],
     ['UNE-EN 12978:2025',            'Dispositivos de protección para puertas motorizadas: requisitos y métodos de ensayo. Es la edición vigente, pero la UNE-EN 12453 remite con fecha a la EN 12978:2003+A1:2009 y advierte que, para las referencias con fecha, solo se aplica la edición citada.'],
     ['UNE 85635:2012',               'Norma española de requisitos de instalación, uso, mantenimiento y modificación.'],
+    NORMA_CTE_SUA,
   ],
   peatonal: [
     ['UNE-EN 16361:2014+A1:2017',    'Norma de producto de puertas peatonales motorizadas, excepto batientes. NO está citada en el DOUE como norma armonizada del Reglamento 305/2011: de ella no sale declaración de prestaciones.'],
     ['UNE-EN 16005+A1:2024',    'Seguridad en el uso de puertas peatonales motorizadas. Es la norma de referencia de esta familia: la matriz de protección de la UNE-EN 12453 no se aplica a las puertas exclusivamente peatonales.'],
     ['UNE 85121:2018',           'Norma española de instalación, uso y mantenimiento de puertas peatonales automáticas.'],
     ['UNE-EN 12978:2025',            'Dispositivos de protección: requisitos y métodos de ensayo.'],
+    NORMA_CTE_SUA,
   ],
   barrera: [
     ['UNE-EN 13241:2004+A2:2017',    'Norma de producto armonizada. Cubre las barreras instaladas en zonas accesibles a personas; las de uso exclusivo para tráfico de vehículos quedan excluidas de su ámbito.'],
     ['UNE-EN 12453:2018+A1:2022',    'Seguridad en el uso: limitación de fuerzas y detección de presencia. Cubre las «barreras motorizadas destinadas a instalarse en zonas accesibles para las personas» y excluye las «barreras destinadas solo a vehículos en vías de automoción». El nivel mínimo de protección está en su apartado 5.1.3; las fuerzas admisibles, en el anexo A.2.'],
     ['UNE-EN 12978:2025',            'Dispositivos de protección. Es la edición vigente, pero la UNE-EN 12453 remite con fecha a la EN 12978:2003+A1:2009 y advierte que, para las referencias con fecha, solo se aplica la edición citada.'],
     ['UNE 85635:2012',               'Requisitos de instalación, uso, mantenimiento y modificación.'],
+    NORMA_CTE_SUA,
   ],
   cortafuegos: [
     ['UNE-EN 16034:2015',            'Prestaciones de resistencia al fuego y control de humos. Solo se aplica junto a la UNE-EN 13241 o la UNE-EN 14351-1, nunca sola. Sistema 1: la declaración la emite el fabricante con certificado de organismo notificado.'],
     ['UNE-EN 13241:2004+A2:2017',    'Norma de producto, cuando se trata de puerta industrial, comercial o de garaje.'],
     ['UNE-EN 12453:2018+A1:2022',    'Seguridad en el uso, si es motorizada. El nivel mínimo de protección del lado principal de cierre está en su apartado 5.1.3; las fuerzas admisibles, en el anexo A.2.'],
+    NORMA_CTE_SUA,
   ],
 };
 
@@ -13685,6 +13746,16 @@ const formaDePuerta = t => {
   return f ? f[0] : '';
 };
 const nombreForma = clave => (FORMAS_PUERTA.find(x => x[0] === clave) || [,''])[1];
+/* La forma de la puerta de un expediente. El tipo puede estar escrito en el
+   propio expediente o venir de la ficha de la puerta, y manda el del expediente:
+   es el que el técnico ha confirmado en la visita. (09-12-2026) */
+function formaExp(e){
+  const d = (e||{}).datos || {};
+  const tipo = (d.puerta||{}).tipo ||
+    (((e||{}).puerta_id && typeof puertaDe === 'function')
+      ? ((puertaDe(e.puerta_id)||{}).tipo || '') : '');
+  return formaDePuerta(tipo || '');
+}
 /* =================================================================
    QUÉ SE LE PREGUNTA A CADA FAMILIA DE PUERTA
                                                        24-11-2026
@@ -14789,6 +14860,26 @@ const APLICA_COMPROBACION = {
     : ['corredera','batiente','plegable','barrera','peatonal'].includes(formaDePuerta(pu.tipo))
       ? { no:'La hoja no se sostiene por muelle ni cable sobre el hueco de paso.' }
       : true,
+  /* ---- La fuerza de apertura del Código Técnico (09-12-2026) ----
+     Dos condiciones, y las dos las contesta una persona en «Dónde y para quién».
+     Mientras no estén contestadas devuelve null: ni se exige ni se descarta, que
+     es lo honesto. Y si se contesta que no hay obra en ámbito, no desaparece sin
+     más: se queda escrito en el documento por qué no procede. */
+  cte_apertura: (pu, ob) => {
+    const am = ob.ambito_cte || '';
+    if (!am) return null;
+    if (am === 'no')
+      return { no:'No hay obra en ámbito del Código Técnico: el DB-SUA no es exigible a esta '+
+                  'actuación. La puerta sigue teniendo que ser segura, pero por su propia '+
+                  'reglamentación, no por el '+CTE_SUA.fuerza_apartado+'.' };
+    if (am === 'nd') return null;
+    const sal = ob.puerta_salida || '';
+    if (!sal || sal === 'nd') return null;
+    if (sal === 'no')
+      return { no:'No es puerta de salida del edificio ni de un recinto: el '+
+                  CTE_SUA.fuerza_apartado+' limita la fuerza de apertura de las puertas de salida.' };
+    return true;
+  },
 };
 /* Lo mismo para los elementos de la instalación. */
 const APLICA_COMPONENTE = {
@@ -14800,12 +14891,17 @@ const APLICA_COMPONENTE = {
       ? { no:'La hoja no cuelga de muelle ni cable sobre el hueco de paso.' }
       : true,
 };
-/* Devuelve true, false o null según la regla y los datos de la puerta. */
+/* Devuelve true, false o null según la regla y los datos de la puerta.
+   Desde el 09-12-2026 la regla recibe además los datos de obra: el ámbito del
+   Código Técnico no es un dato de la puerta, es de la obra, y las reglas de
+   antes siguen funcionando porque ignoran el segundo argumento. */
 function procede(mapa, clave, e){
   const regla = mapa[clave];
   if (!regla) return true;
-  const pu = ((e||{}).datos||{}).puerta || {};
-  const r = regla(pu);
+  const dd = (e||{}).datos || {};
+  const pu = dd.puerta || {};
+  const ob = dd.obra || {};
+  const r = regla(pu, ob);
   return r === null ? null : (r === true ? true : r);
 }
 
@@ -14863,6 +14959,13 @@ const EXP_COMPROBACIONES = {
        'UNE-EN 12604 · UNE-EN 13241', 1, 0],
     ['aprision',    'Nadie puede quedar encerrado: hay salida o desbloqueo accionable desde el lado interior',
        'UNE-EN 12453 · UNE-EN 13241', 0, 0],
+    /* ---- El único número propio que el DB-SUA pone a estas puertas (09-12-2026) ----
+       Va en las cuatro familias con el MISMO ENUNCIADO a propósito: así la guía de
+       AYUDA_PUNTO la encuentra una sola vez y dice lo mismo en todas. Solo procede
+       cuando alguien ha dicho que hay obra en ámbito del CTE y que es puerta de
+       salida: ver APLICA_COMPROBACION.cte_apertura. */
+    ['cte_apertura','Fuerza de apertura de la puerta de salida, medida y dentro del máximo admisible',
+       'CTE DB-SUA 3, apartado 1.3', 1, 1],
     ['levantar',    'La puerta no puede levantar a una persona que se agarre o se suba a la hoja',
        'UNE-EN 12604 · UNE-EN 13241', 0, 0],
     ['emc',         'El conjunto motorizado no genera ni sufre perturbaciones electromagnéticas (declaración del fabricante del cuadro)',
@@ -14899,6 +15002,8 @@ const EXP_COMPROBACIONES = {
        'UNE-EN 16005 · Código Técnico de la Edificación DB-SI', 1, 1],
     ['breakout',    'Apertura antipánico en el sentido de evacuación, con la fuerza admisible',
        'UNE-EN 16005', 1, 0],
+    ['cte_apertura','Fuerza de apertura de la puerta de salida, medida y dentro del máximo admisible',
+       'CTE DB-SUA 3, apartado 1.3', 1, 1],
     ['pulsador',    'Pulsador de emergencia accesible y señalizado',
        'UNE-EN 16005', 1, 0],
     ['vidrio',      'Superficies transparentes señalizadas a la altura de la vista',
@@ -14927,6 +15032,8 @@ const EXP_COMPROBACIONES = {
        'UNE 85635:2012', 1, 0],
     ['peaton',      'El paso de peatones está resuelto fuera de la zona de barrido del mástil',
        'RD 486/1997 anexo I.A.6.8.º', 1, 0],
+    ['cte_apertura','Fuerza de apertura de la puerta de salida, medida y dentro del máximo admisible',
+       'CTE DB-SUA 3, apartado 1.3', 1, 1],
     ['electrico',   'Instalación eléctrica con protecciones y puesta a tierra',
        'Reglamento Electrotécnico de Baja Tensión', 0, 1],
     ['marcado',     'Marcado CE y placa de características colocados y legibles',
@@ -14947,6 +15054,8 @@ const EXP_COMPROBACIONES = {
        'UNE-EN 16034 · DB-SI', 1, 1],
     ['evacuacion',  'Abre en el sentido de evacuación con el herraje y la fuerza admisibles',
        'DB-SI · DB-SUA', 1, 1],
+    ['cte_apertura','Fuerza de apertura de la puerta de salida, medida y dentro del máximo admisible',
+       'CTE DB-SUA 3, apartado 1.3', 1, 1],
     ['sellado',     'Marco sellado al hueco con material compatible con la clase declarada',
        'UNE-EN 16034', 1, 1],
     ['juntas',      'Juntas intumescentes completas y sin cortes',
@@ -15519,6 +15628,86 @@ function puntosFuerza(forma, alturaMm){
   };
 }
 
+/* ===== Código Técnico de la Edificación, DB-SUA (09-12-2026) =====
+   Lo trajo una duda de un compañero de gremio sobre la UNE-EN 12635 y, al tirar
+   del hilo, salió que el DB-SUA solo aparecía en la aplicación en UNA línea, en
+   cortafuegos. Se revisó el documento entero y esto es lo que hay.
+
+   PRIMERO, LO QUE NO FALTABA. El DB-SUA, sección SUA 2, apartado 1.2, puntos 3
+   y 4, remite las puertas industriales, comerciales, de garaje, los portones y
+   las puertas peatonales automáticas a su REGLAMENTACIÓN ESPECÍFICA y al marcado
+   CE. Es decir: para las puertas de esta empresa, el Código Técnico no pone sus
+   propios números, manda a la 12453 y a la 16005, que es lo que la aplicación ya
+   hacía. Lo mismo el apartado 2.2: los elementos de apertura y cierre
+   automáticos llevan dispositivos de protección adecuados al accionamiento y
+   cumplen sus especificaciones técnicas propias, sin dar ninguna cifra.
+
+   SEGUNDO, LO QUE SÍ FALTABA: la fuerza de apertura de una puerta de salida, del
+   apartado 1.3 de la sección SUA 3. Eso no estaba en ninguna parte, y es un
+   número que no sale de ninguna norma de puertas: sale del Código Técnico.
+
+   TERCERO, UN NÚMERO QUE PARECE QUE ENCAJA Y NO ENCAJA. El apartado 2.1 de la
+   SUA 2 pide 20 cm de holgura hasta el objeto fijo más próximo, pero SOLO en
+   puertas correderas DE ACCIONAMIENTO MANUAL, incluidos sus mecanismos. Las
+   automáticas son el apartado siguiente, el 2.2, que no da cifras. Así que ese
+   valor NO se carga en el límite de separación de obra, que la aplicación usa en
+   correderas automáticas: se deja como dato a la vista en la ayuda del punto,
+   diciendo a qué puertas aplica. Meterlo en el límite habría sido poner un
+   milímetro donde no toca, que es contra lo que avisa LIM_OBRA_CAMPOS.
+
+   ÁMBITO. El Código Técnico se aplica a obras de edificación, no a toda puerta
+   que exista. Una sustitución o una reparación en un edificio terminado no mete
+   la puerta en su ámbito. Por eso la fuerza de apertura NO se pregunta siempre:
+   hace falta que alguien diga que hay obra en ámbito del CTE, y eso lo contesta
+   el técnico en «Dónde y para quién», no lo decide la aplicación.
+
+   El documento manejado es el texto consolidado del Ministerio, versión de 14 de
+   junio de 2022, con las modificaciones del Real Decreto 450/2022. El propio
+   texto consolidado advierte de que no tiene valor jurídico: el que lo tiene es
+   el Boletín Oficial del Estado. Aquí se recogen los VALORES y el apartado del
+   que sale cada uno, no el texto. */
+const CTE_SUA = {
+  documento:   'CTE DB-SUA',
+  nombre:      'Código Técnico de la Edificación, DB-SUA (Seguridad de utilización y accesibilidad)',
+  version:     'texto consolidado de 14 de junio de 2022',
+  consolidado: 'Real Decreto 450/2022, de 14 de junio',
+  verificado:  '2026-12-09',
+  /* Sección SUA 3, apartado 1.3. Los 25 N y los 65 N salen de la definición de
+     itinerario accesible del anejo A del propio DB-SUA. */
+  salida_n:        140,
+  accesible_n:     25,
+  accesible_rf_n:  65,
+  fuerza_apartado: 'SUA 3, apartado 1.3 (y anejo A para el itinerario accesible)',
+  /* Sección SUA 3, apartado 1.4. El alcance y las exclusiones importan tanto
+     como la norma: citar este método en una puerta automática sería citarlo mal. */
+  metodo:          'UNE-EN 12046-2:2000',
+  metodo_apartado: 'SUA 3, apartado 1.4',
+  metodo_alcance:  'puertas peatonales de maniobra manual, batientes, pivotantes o deslizantes, '+
+                   'con pestillos de media vuelta',
+  metodo_excluye:  'las puertas con sistema de cierre automático y las que llevan herrajes '+
+                   'especiales, como los dispositivos de salida de emergencia',
+  /* Sección SUA 2, apartado 2.1. Solo correderas de accionamiento manual. */
+  holgura_cm:        20,
+  holgura_apartado:  'SUA 2, apartado 2.1',
+  holgura_figura:    'Holgura para evitar atrapamientos',
+  holgura_solo_para: 'puertas correderas de accionamiento manual, incluidos sus mecanismos de '+
+                     'apertura y cierre',
+  /* Sección SUA 2, apartado 1.2, puntos 3 y 4, y apartado 2.2. */
+  remite_apartado: 'SUA 2, apartado 1.2, puntos 3 y 4',
+  remite:          'Para las puertas industriales, comerciales, de garaje, los portones y las '+
+                   'puertas peatonales automáticas, el DB-SUA remite a la reglamentación '+
+                   'específica de cada una y al marcado CE: no pone límites propios. Los de esta '+
+                   'aplicación salen de la UNE-EN 12453 y de la UNE-EN 16005, que es donde están.',
+};
+/* El límite de fuerza de apertura, escrito entero con sus tres casos. Se da como
+   texto y no como número suelto a propósito, igual que los de evacuación de la
+   16005: un técnico que lea «140 N» y mida una puerta de itinerario accesible
+   mediría bien y compararía mal. */
+const textoFuerzaApertura = () =>
+  CTE_SUA.salida_n+' N como máximo en una puerta de salida. Si está en un itinerario '+
+  'accesible, '+CTE_SUA.accesible_n+' N, o '+CTE_SUA.accesible_rf_n+' N cuando la puerta es '+
+  'resistente al fuego';
+
 const LIM_FUERZA_FABRICA = { fd_aplastamiento_n:400, fd_impacto_n:1400, fs_estatica_n:150,
                              fs_tiempo_s:5, fe_residual_n:25, td_dinamico_s:0.75 };
 const limitesFuerza = () => Object.assign({}, LIM_FUERZA_FABRICA, S.ajustes.limites_fuerza || {});
@@ -15648,6 +15837,21 @@ function limiteDe(ref, forma){
     return { valor: String(v).replace('.', ',') + ' ' + (ref.u || '') + extra, validado: true,
              fuente: FUERZA_12453.norma_une + ', ' + FUERZA_12453.apartados };
   }
+  /* ---- Los del Código Técnico (09-12-2026) ----
+     Estos sí se pueden escribir con su apartado: el DB-SUA es de acceso libre y
+     se ha leído. Y son los únicos límites de la aplicación que no vienen de una
+     norma de puertas, sino de la reglamentación de edificación. */
+  if (ref.tabla === 'sua'){
+    if (ref.campo === 'apertura_n')
+      return { valor: textoFuerzaApertura(), validado: true,
+               fuente: CTE_SUA.documento + ', ' + CTE_SUA.fuerza_apartado };
+    if (ref.campo === 'holgura_cm')
+      return { valor: CTE_SUA.holgura_cm+' cm como mínimo hasta el objeto fijo más próximo, '+
+                      'pero solo en '+CTE_SUA.holgura_solo_para,
+               validado: true,
+               fuente: CTE_SUA.documento + ', ' + CTE_SUA.holgura_apartado };
+    return null;
+  }
   if (ref.tabla === 'manual')
     return { valor: textoFuerzaManual(), validado: true,
              fuente: 'tabla de maniobra manual aportada por la empresa' };
@@ -15715,9 +15919,35 @@ const AYUDA_PUNTO = {
     que:'Que los puntos donde una persona puede quedar atrapada están resueltos.',
     como:'Recorrer la puerta en movimiento buscando huecos que se cierran: canto de cierre, borde posterior, jambas, articulaciones y zona de recogida. Cada punto se resuelve con distancia suficiente, con resguardo o con detección: anotar cuál de los tres.',
     lim:{ tabla:'obra', campo:'separacion_mm', u:'mm' } },
+  /* ---- Fuerza de apertura del Código Técnico (09-12-2026) ----
+     El enunciado tiene que ser IDÉNTICO al del punto en EXP_COMPROBACIONES: la
+     guía se busca por el texto normalizado. Y el «cómo» dice el método con su
+     alcance y sus exclusiones, porque el apartado 1.4 del DB-SUA no cubre todas
+     las puertas: citarlo en una automática sería citarlo mal. */
+  'fuerza de apertura de la puerta de salida, medida y dentro del maximo admisible': {
+    que:'La fuerza que hay que hacer para abrir la puerta en el sentido de la salida. No es la '+
+        'fuerza del motor contra un obstáculo, que es otra medida y otra norma: es lo que le '+
+        'cuesta a una persona abrir esa puerta para salir.',
+    como:'Dinamómetro de tracción o empuje aplicado en el herraje de apertura, en el sentido de '+
+         'evacuación, con la puerta en su estado normal de trabajo. Tres lecturas y se anota la '+
+         'mayor. El método normalizado que cita el '+CTE_SUA.metodo_apartado+' es la '+
+         CTE_SUA.metodo+', y vale para '+CTE_SUA.metodo_alcance+': quedan fuera '+
+         CTE_SUA.metodo_excluye+'. Si esta puerta es de las excluidas, mide igualmente y deja '+
+         'escrito con qué instrumento y en qué punto lo hiciste, porque el valor del apartado 1.3 '+
+         'se le sigue exigiendo aunque el método normalizado no la cubra.',
+    lim:{ tabla:'sua', campo:'apertura_n' } },
   'separacion entre hoja y elementos fijos, o proteccion equivalente': {
     que:'El hueco que queda entre la hoja en movimiento y lo que tiene al lado.',
-    como:'Medir con calibre o galgas en el punto más estrecho del recorrido, con la puerta en movimiento parada en ese punto. Si no se alcanza la separación segura, tiene que haber resguardo o detección, y entonces se anota eso.',
+    como:'Medir con calibre o galgas en el punto más estrecho del recorrido, con la puerta en movimiento parada en ese punto. Si no se alcanza la separación segura, tiene que haber resguardo o detección, y entonces se anota eso. '+
+         /* Aquí NO va la cifra del Código Técnico, aunque sea conocida y esté
+            verificada: la regla de la casa es que el texto de una ayuda no lleva
+            valores, y la vigila ayudas.mjs. El aviso cumple igual su función, que
+            es que nadie use esa holgura como si fuera el límite de este punto. El
+            número está en CTE_SUA y se consulta como límite de la tabla «sua». */
+         'Ojo con una holgura que se confunde: el Código Técnico, en la sección SUA 2, apartado '+
+         '2.1, fija una holgura mínima hasta el objeto fijo más próximo, pero solo en puertas '+
+         'correderas de accionamiento manual. A una corredera automática no se le aplica ese '+
+         'valor, así que no lo uses aquí como si fuera el límite.',
     lim:{ tabla:'obra', campo:'separacion_mm', u:'mm' } },
   'separacion entre hoja y guias, o proteccion equivalente': {
     que:'El hueco entre la hoja y las guías laterales, donde entra la mano.',
@@ -17805,6 +18035,26 @@ function expSecObra(e, p, c){
     expSel('obra.centro_trabajo', '¿Hay trabajadores en el lugar?',
       [['', 'Sin contestar'], ['si','Sí, es centro de trabajo'], ['no','No hay trabajadores']],
       'Si los hay se le exige además el Real Decreto 486/1997')+
+    /* ---- Ámbito del Código Técnico (09-12-2026) ----
+       Se pregunta en vez de decidirlo la aplicación porque no es un dato de la
+       puerta: es un dato de la obra. Y el que lo sabe es quien tiene el proyecto
+       delante, no quien aprieta un tornillo. */
+    expSel('obra.ambito_cte', '¿Hay obra en ámbito del Código Técnico?',
+      [['', 'Sin contestar'],
+       ['si','Sí, hay obra en ámbito del CTE'],
+       ['no','No, no hay obra en ámbito del CTE'],
+       ['nd','No se ha podido determinar']],
+      'Obra nueva, ampliación o reforma lo están; cambiar o reparar una puerta en un edificio '+
+      'terminado, normalmente no. Si hay proyecto, lo dice la dirección facultativa')+
+    (((e.datos||{}).obra||{}).ambito_cte === 'si'
+      ? expSel('obra.puerta_salida', '¿Es puerta de salida del edificio o de un recinto?',
+          [['', 'Sin contestar'], ['si','Sí'], ['no','No'], ['nd','No se ha podido determinar']],
+          'De esto depende que se le exija la fuerza de apertura del '+CTE_SUA.fuerza_apartado)+
+        expSel('obra.itinerario_accesible', '¿Está en un itinerario accesible?',
+          [['', 'Sin contestar'], ['si','Sí'], ['no','No'], ['nd','No se ha podido determinar']],
+          'En itinerario accesible la fuerza admisible baja mucho: de '+CTE_SUA.salida_n+' N a '+
+          CTE_SUA.accesible_n+' N, o '+CTE_SUA.accesible_rf_n+' N si es resistente al fuego')
+      : '')+
     expTxt('obra.titular', 'Titular de la instalación', 'Quien queda como responsable de conservarla')+
     expTxt('obra.nif_titular', 'NIF o CIF del titular')+
     expTxt('obra.contacto', 'Persona de contacto')+
@@ -18343,6 +18593,20 @@ function expSecCumplimiento(e){
         '</select></div>'+
       '<p class="mini" style="margin:4px 0 0">'+esc(norma)+
         (v && RESULTADO_COMPROBACION[v] ? ' · '+esc(RESULTADO_COMPROBACION[v].ayuda) : '')+'</p>'+
+      /* ---- La guía, también aquí (09-12-2026) ----
+         Hasta hoy la guía de «qué se mira, cómo y hasta dónde» solo salía en el
+         guión de revisión y en la hoja de campo, no en las comprobaciones de
+         normativa del expediente, que es donde el técnico las contesta. Sale solo
+         en los puntos que tienen guía escrita: AYUDA_PUNTO devuelve nada para los
+         demás y no cambia cómo se ven. */
+      (() => {
+        const L = lineasAyuda({ t: texto }, formaExp(e));
+        if (!L) return '';
+        return '<details style="margin:6px 0 0"><summary class="mini" style="cursor:pointer">'+
+          'Cómo se comprueba y hasta dónde</summary>'+
+          L.map(([t, x]) => '<p class="mini" style="margin:6px 0 0"><b>'+esc(t)+'.</b> '+
+            esc(x)+'</p>').join('')+'</details>';
+      })()+
       /* Los puntos cuyo enunciado no se ha contrastado con el texto de la norma lo
          dicen aquí, donde el técnico los contesta, y no solo en el documento. */
       (comprobacionSinContrastar(k)
@@ -20037,7 +20301,7 @@ function etiquetaCE(expId){
         '<div class="leg">Reglamento (UE) 305/2011'+
         (motor && M ? '<br>'+esc(M.nombre.split(',')[0]) : '')+
         (motor ? '<br>Directiva 2014/30/UE' : '')+
-        '<br>'+esc(em.web || 'safe2door.es')+'</div></div></div>'+
+        '<br>'+esc(em.web || DOMINIO_APP)+'</div></div></div>'+
     '</div></body></html>');
   w.document.close();
 }
@@ -35001,7 +35265,7 @@ async function hojaParte(avisoId){
       'display:flex;align-items:center;justify-content:center;font:700 18px sans-serif;border:1px solid #ddd}'+
     '@media print{body{padding:0}}</style></head><body>'+
     '<div class="cab"><div><h1>Parte de asistencia</h1><div>'+esc(tipoAsis(a))+' · '+fechaHora(a.creado)+'</div></div>'+
-    '<div style="text-align:right"><b>ARIZA</b> puertas automáticas<br><span style="color:#6B6560">safe2door.es</span></div></div>'+
+    '<div style="text-align:right"><b>ARIZA</b> puertas automáticas<br><span style="color:#6B6560">'+esc(DOMINIO_APP)+'</span></div></div>'+
     (nomTec ? ('<div class="quien">'+
       (caraUrl ? '<img src="'+caraUrl+'" alt="'+esc(nomTec)+'">'
                : '<div class="ini">'+esc(inicialesTec(nomTec))+'</div>')+
@@ -35101,7 +35365,7 @@ async function hojaContrato(id){
   const cuerpo =
     '<div class="cab"><div><h1>Contrato de mantenimiento</h1>'+
       '<div class="ref">'+esc(k.referencia||'')+'</div></div>'+
-      '<div class="marca"><b>ARIZA</b> puertas automáticas<br><span>safe2door.es'+
+      '<div class="marca"><b>ARIZA</b> puertas automáticas<br><span>'+esc(DOMINIO_APP)+
         (S.ajustes.telefono_avisos ? ' · '+esc(S.ajustes.telefono_avisos) : '')+'</span></div></div>'+
 
     '<h2>Las partes</h2><table>'+
@@ -35346,7 +35610,7 @@ function etiquetaTermica(codigo){
       '<div class="cod">'+esc(codigo)+'</div>'+
       '<div class="pie">'+
         (tel ? '<div class="tel"><small>O llámanos</small>'+esc(tel)+'</div>' : '')+
-        '<div class="web">safe2door.es</div>'+
+        '<div class="web">'+esc(DOMINIO_APP)+'</div>'+
       '</div>'+
     '</div></body></html>');
   w.document.close();
@@ -35366,7 +35630,7 @@ function hojaImprimible(){
        (10-11-2026) */
     return '<div class="etq"><div class="logo">ARIZA <span style="color:#C98F08">puertas automáticas</span></div>'+
            '<div class="lema">'+LEMA_QR[0]+'</div>'+
-           svgQR(url, '30mm')+'<div class="cod">'+e.codigo+'</div><div class="url">safe2door.es</div></div>';
+           svgQR(url, '30mm')+'<div class="cod">'+e.codigo+'</div><div class="url">'+esc(DOMINIO_APP)+'</div></div>';
   }).join('');
   w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Etiquetas Safe2door</title>'+
     '<style>@page{size:1000mm 500mm;margin:5mm}body{margin:0;font-family:system-ui,sans-serif;background:#fff;color:#000}'+
