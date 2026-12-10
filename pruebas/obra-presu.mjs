@@ -91,15 +91,17 @@ await ctx.addInitScript(() => {
       imp_materiales:140, imp_total:0, coste_total:430, margen:-430, facturado:false,
       no_facturar:false, imp_manual:0, manual_por:'obra',
       manual_nota:'Va en la factura de la obra PR-9001',
-      obra_presupuesto:'ob-presu', obra_factura:false });
+      obra_presupuesto:'ob-presu', obra_factura:false, revisado_en:cuando(2) });
     db.valoraciones.push({ aviso_id:'ob-v2', imp_mano_obra:90, imp_desplazamiento:30,
       imp_materiales:150, imp_total:1090, coste_total:175, margen:915, facturado:false,
       no_facturar:false, imp_manual:1090, manual_por:'obra',
       manual_nota:'Obra PR-9001: 1000.00 € pactados + 90.00 € de más',
-      obra_presupuesto:'ob-presu', obra_factura:true });
+      obra_presupuesto:'ob-presu', obra_factura:true, revisado_en:cuando(2) });
+    /* revisado_en en las tres: sin eso se quedan en «Por revisar» y no llegan a
+       «Cerrados», que es donde se factura desde el 30-11-2026. (10-12-2026) */
     db.valoraciones.push({ aviso_id:'ob-suelta', imp_mano_obra:90, imp_desplazamiento:30,
       imp_materiales:0, imp_total:120, coste_total:80, margen:40, facturado:false,
-      no_facturar:false });
+      no_facturar:false, revisado_en:cuando(2) });
 
     /* Material del remate: uno de la oferta y uno de más */
     db.articulos.push({ id:'art-cuadro', descripcion:'Cuadro de maniobra', unidad:'ud',
@@ -154,37 +156,66 @@ paso('una visita suelta no es de ninguna obra', laObra.deSuelta === null, laObra
 paso('la obra son sus dos visitas', laObra.cuantas === 'ob-v1,ob-v2', laObra.cuantas);
 
 /* ================================================================
-   2. Pendiente de facturar: una línea por obra
+   2. La obra se cuenta una sola vez en lo que falta por facturar
    ================================================================ */
-bloque('2. La obra, una sola línea');
+bloque('2. La obra se cuenta una vez');
 
+/* ---- El panel se mudó el 30-11-2026, y esto se quedó mirando al hueco ----
+   DAVID, 30-11-2026: «en cerrada se deben dar las cuatro funciones o botones que
+   tiene pendiente de facturar.» Se hizo: el panel «Pendiente de facturar» de
+   Gestión desapareció y su trabajo está en Realizadas, sección «Cerrados». Esta
+   comprobación siguió buscándolo en Gestión y llevaba diez días en rojo,
+   encontrada el 10-12-2026 al pasar la suite entera.
+
+   Lo que fija es lo mismo: las visitas de una obra vendida con presupuesto no se
+   cuentan una por una en lo que falta por facturar, porque su importe está
+   volcado en la última. En la lista siguen saliendo todas, porque esa pantalla es
+   el historial de lo que se ha hecho. */
 const gestion = await T(async () => {
   const g = window.__T;
-  g.S.tab = 'gestion';
+  g.S.tab = 'realizadas';
   g.pintar();
   await new Promise(r => setTimeout(r, 1500));
   const paneles = [...document.querySelectorAll('#vista .panel')]
     .filter(p => !p.classList.contains('eq-indice'));
   const pf = paneles.find(p => {
-    const t = p.querySelector('.panel-h h3');
-    return t && /Pendiente de facturar/.test(t.textContent);
+    const h = p.querySelector('.panel-h h2');
+    return h && h.textContent.trim().indexOf('Cerrados') === 0;
   });
   if (!pf) return { sinPanel:true };
   const html = pf.innerHTML;
   return {
     html, texto: pf.innerText,
+    pendientes: (pf.innerText.match(/(\d+) sin facturar, ([\d.,]+)/) || []).slice(1).join(' · '),
     tieneV1: /data-id="ob-v1"/.test(html),
     tieneV2: /data-id="ob-v2"/.test(html),
     tieneSuelta: /data-id="ob-suelta"/.test(html),
   };
 });
-paso('el panel de pendiente de facturar está', !gestion.sinPanel);
+paso('la sección donde se factura está', !gestion.sinPanel);
 paso('la visita que lleva la factura de la obra sale', gestion.tieneV2);
-paso('la que va a cero NO sale suelta: está dentro de la obra', !gestion.tieneV1);
+/* Antes, en el panel de pendientes de Gestión, la visita volcada a cero NO
+   salía: habría parecido una visita más que facturar. En Cerrados sí sale, y lo
+   dice el propio código de esa pantalla: es el historial de lo que se ha hecho y
+   una visita no desaparece de él por haberse volcado. Lo que la distingue es que
+   no cuenta en lo que falta por facturar, que es la comprobación de abajo. */
+paso('la que va a cero sale en el historial, porque se hizo',
+  gestion.tieneV1);
 paso('y una visita suelta sigue saliendo como siempre', gestion.tieneSuelta);
-paso('la línea de la obra dice de dónde viene', /PR-9001/.test(gestion.texto),
-  (gestion.texto.match(/Obra[^\n]*/) || [''])[0].slice(0, 60));
-paso('y dice que son dos visitas', /2 visitas/.test(gestion.texto));
+/* El panel de Gestión agrupaba las visitas de una obra en UNA LÍNEA que decía
+   «Obra PR-9001 · 2 visitas». La pantalla de Cerrados no agrupa: lista las
+   visitas, porque es el historial de lo que se ha hecho y una visita no
+   desaparece de él. Lo que sigue haciendo falta, y es lo que se comprueba ahora,
+   es que la obra se cuente UNA SOLA VEZ en lo que falta por facturar: 1.090 € de
+   la obra y 120 € de la visita suelta, no los 1.210 € sumados dos veces ni los
+   0 € de la visita volcada. */
+/* El separador de miles se acepta o no: el eur() del navegador del banco no lo
+   pone y el de un móvil sí. Lo que importa es la cifra. */
+paso('lo que falta por facturar cuenta la obra una vez y la suelta otra',
+  /^2 · 1\.?210,00$/.test(gestion.pendientes),
+  gestion.pendientes || gestion.texto.slice(0,70));
+paso('y cada visita dice a qué obra pertenece', /PR-9001/.test(gestion.texto),
+  (gestion.texto.match(/[^\n]*PR-9001[^\n]*/) || [''])[0].slice(0, 70));
 /* El aviso de «valoradas en 0 €» no puede saltar por las visitas de una obra:
    esas van a cero a propósito. */
 paso('no se queja de las visitas a cero de la obra',

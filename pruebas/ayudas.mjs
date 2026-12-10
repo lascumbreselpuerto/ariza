@@ -84,11 +84,20 @@ paso('una cabecera de bloque no lleva ayuda', alcance.cabecera === null);
 /* Las claves se escriben legibles, con comas y dos puntos, y se normalizan al
    vuelo. Una clave que no case con ningún punto real es una ayuda que no sale
    nunca y de la que nadie se entera: por eso se comprueban TODAS. */
+/* ---- Dos listas, no una (09-12-2026) ----
+   Hasta hoy una ayuda solo podía corresponder a un punto de un GUIÓN DE
+   REVISIÓN. Al meter el Código Técnico se le puso guía también a un punto de
+   las COMPROBACIONES DE NORMATIVA del expediente, que es otra lista y se pinta
+   en otro sitio, así que una ayuda que casa solo con esa lista ya no es
+   huérfana. Si no se contara aquí, la prueba se pondría en rojo por un cambio
+   deliberado y acabaríamos aflojándola, que es lo que no se hace. */
 const huerfanas = await T(() => {
   const g = window.__T;
   const puntos = new Set();
   g.TIPOS.concat(['Corredera','Enrollable','Peatonal automática'])
     .forEach(t => g.guionDe(t).forEach(x => { if (x.t) puntos.add(g.normTxt(x.t)); }));
+  Object.values(g.EXP_COMPROBACIONES)
+    .forEach(L => L.forEach(c => { if (c[1]) puntos.add(g.normTxt(c[1])); }));
   return Object.keys(g.AYUDA_PUNTO).filter(k => !puntos.has(g.normTxt(k)));
 });
 paso('NINGUNA ayuda escrita se queda huérfana: todas casan con un punto real',

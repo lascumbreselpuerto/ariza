@@ -89,7 +89,9 @@ const cobro = await T(async () => {
       cerrado:hace(5), creado:hace(6) }, o));
     await g.sb.from('valoraciones').insert(Object.assign({ aviso_id:id, imp_mano_obra:90,
       imp_desplazamiento:30, imp_materiales:0, imp_total:120, coste_total:50, margen:70,
-      facturado:false }, v));
+      /* revisado_en: sin esto la visita se queda en «Por revisar» y no llega a
+         «Cerrados», que es donde está ahora lo de facturar. (10-12-2026) */
+      revisado_en: hace(4), facturado:false }, v));
   };
   /* La que se cobró en obra: es la que desaparecía */
   await pon('f-obra', 'cli-30', { cobrado:true, cobro_importe:145.20, cobro_forma:'efectivo' }, {});
@@ -100,7 +102,7 @@ const cobro = await T(async () => {
     facturado_el: new Date().toISOString().slice(0,10) });
   await g.cargar();
 
-  g.S.tab = 'gestion'; g.pintar();
+  g.S.tab = 'realizadas'; g.pintar();
   await new Promise(r => setTimeout(r, 900));
   const v = document.getElementById('vista');
   const texto = v.innerText;
@@ -111,19 +113,49 @@ const cobro = await T(async () => {
 });
 paso('una visita cobrada en obra sigue pendiente de FACTURAR',
   cobro.saleLaDeObra === true);
+/* La etiqueta de la pantalla nueva dice «Cobrado en obra», en masculino, porque
+   va sobre el importe y no sobre la visita. Se busca sin distinguir el género
+   para que un retoque de redacción no ponga esto en rojo: lo que importa es que
+   la lista diga que ese dinero ya está cobrado y cuánto. (10-12-2026) */
 paso('y la lista lo dice con su etiqueta y el importe que ya se cobró',
-  /Cobrada en obra/.test(cobro.texto) && /145,20/.test(cobro.texto),
-  (cobro.texto.match(/Cobrada en obra.{0,15}/)||[''])[0]);
+  /cobrad[oa] en obra/i.test(cobro.texto) && /145,20/.test(cobro.texto),
+  (cobro.texto.match(/cobrad[oa] en obra.{0,15}/i)||[''])[0]);
 paso('el panel explica la diferencia, que es lo que no se entendía',
   /cobrar no es facturar/i.test(cobro.texto));
 paso('y dice qué pasaba antes, con su fecha',
   /desaparec/i.test(cobro.texto) && /2 de noviembre de 2026/.test(cobro.texto));
 paso('la visita sin cobrar sigue saliendo, como siempre', cobro.saleLaNormal === true);
-paso('y la ya facturada no sale', cobro.saleLaHecha === false);
+/* La ya facturada SÍ sale aquí, y eso es lo correcto desde el 30-11-2026:
+   «Cerrados» no es una lista de pendientes, es el historial de lo repasado, y una
+   visita no desaparece de su historial por haberse facturado. Lo que la distingue
+   es que no cuenta en «sin facturar», que es el número del que sale el trabajo. */
+paso('la ya facturada sale en el historial, que es lo que es esta lista',
+  cobro.saleLaHecha === true);
+paso('PERO NO CUENTA como pendiente: son dos, no tres',
+  /\b2\b[^\n]*sin facturar/.test(cobro.texto),
+  (cobro.texto.match(/\d+ sin facturar[^\n]*/)||[''])[0]);
 /* El texto viejo decía «visitas que nadie ha cobrado todavía», y eso era
    justamente la confusión: la lista no es de cobros, es de facturas. */
 paso('la lista ya no habla de cobros, habla de facturas',
   /sin factura/i.test(cobro.texto) && !/que nadie ha cobrado todav/i.test(cobro.texto));
+
+/* ---- El panel se mudó el 30-11-2026, y esto se quedó mirando al hueco ----
+   DAVID, 30-11-2026: «en cerrada se deben dar las cuatro funciones o botones que
+   tiene pendiente de facturar. Así oficina trabaja sobre la página de cerrados y
+   solo acude a Gestión cuando necesite revisar una factura.» Se hizo: el panel
+   «Pendiente de facturar» de Gestión desapareció y su trabajo está ahora en
+   Realizadas, sección «Cerrados».
+
+   Estas comprobaciones siguieron buscando el panel en Gestión y llevaban DIEZ
+   DÍAS en rojo, encontrado el 10-12-2026 al pasar la suite entera. Eso es lo que
+   no se puede volver a hacer: cuando un cambio deliberado pone una prueba en
+   rojo, se cambia la prueba en el mismo rato y se escribe por qué. Dejarla en
+   rojo «para luego» convierte el banco en ruido, y con el banco en ruido pasó
+   desapercibido lo del dominio durante cuatro semanas.
+
+   Y hay un detalle que importa: para que una visita llegue a «Cerrados» su
+   valoración tiene que tener revisado_en. Sin eso se queda en «Por revisar», que
+   es otra sección y no lleva estos botones. */
 
 /* ================================================================
    2. El plazo lo pone el cliente

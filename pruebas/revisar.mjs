@@ -413,33 +413,62 @@ paso('cada uno pide el suyo, y con el mes elegido arriba',
    de ella se baja el fichero con el que se teclean las facturas. */
 bloque('7. Un parte eliminado no está pendiente de facturar');
 
+/* ---- El panel se mudó el 30-11-2026, y esto se quedó mirando al hueco ----
+   DAVID, 30-11-2026: «en cerrada se deben dar las cuatro funciones o botones que
+   tiene pendiente de facturar. Así oficina trabaja sobre la página de cerrados y
+   solo acude a Gestión cuando necesite revisar una factura.» Se hizo: el panel
+   «Pendiente de facturar» de Gestión desapareció y su trabajo está ahora en
+   Realizadas, en la sección «Cerrados».
+
+   Estas comprobaciones siguieron buscándolo en Gestión y llevaban DIEZ DÍAS en
+   rojo, encontradas el 10-12-2026 al pasar la suite entera. Lo que fijaban sigue
+   haciendo falta, así que no se borran: se mueven a donde está la pantalla ahora.
+
+   Lo que se fija es lo mismo que antes, dicho en la pantalla nueva: un parte que
+   se decidió NO facturar no cuenta como pendiente de facturar, y para eso tiene
+   su propia sección. Lo que cambia es que «Cerrados» no es una lista de
+   pendientes sino el historial de lo repasado, así que el número que dice lo que
+   falta por facturar es el contador «sin facturar» de su cabecera. */
 const pendiente = await T(async () => {
   const g = window.__T;
-  g.S.tab = 'gestion';
+  g.S.tab = 'realizadas';
   g.pintar();
   await new Promise(r => setTimeout(r, 1500));
   const paneles = [...document.querySelectorAll('#vista .panel')]
     .filter(p => !p.classList.contains('eq-indice'));
-  const pf = paneles.find(p => {
-    const t = p.querySelector('.panel-h h3');
-    return t && /Pendiente de facturar/.test(t.textContent);
+  const sec = t => paneles.find(p => {
+    const h = p.querySelector('.panel-h h2');
+    return h && h.textContent.trim().indexOf(t) === 0;
   });
-  if (!pf) return { sinPanel: true };
-  const html = pf.innerHTML;
+  const cerrados = sec('Cerrados'), elim = sec('Partes eliminados');
+  if (!cerrados || !elim) return { sinPanel: true, cerrados: !!cerrados, elim: !!elim };
+  const html = cerrados.innerHTML;
   return {
     html,
-    cabecera: (pf.querySelector('.panel-h .mini') || {}).textContent || '',
+    texto: cerrados.innerText,
+    cabecera: (cerrados.querySelector('.panel-h .mini') || {}).textContent || '',
     tieneNofact: /data-id="rv-nofact"/.test(html),
-    tieneNueva: /data-id="rv-nueva"/.test(html),
+    tieneRevisada: /data-id="rv-revisada"/.test(html),
+    nofactEnSuSitio: /data-id="rv-nofact"/.test(elim.innerHTML),
   };
 });
-paso('el panel de pendiente de facturar está', !pendiente.sinPanel);
-paso('el parte que se decidió no facturar NO sale', !pendiente.tieneNofact);
-paso('y los demás siguen saliendo', pendiente.tieneNueva);
-/* El total de la cabecera es el número que mira la oficina para saber cuánto
-   queda por cobrar. Con el parte eliminado dentro decía 200 € de más. */
-paso('y el total no cuenta el que no se factura',
-  !/400,00|600,00/.test(pendiente.cabecera), pendiente.cabecera.trim());
+paso('la sección donde se factura está, y la de lo que no se factura también',
+  !pendiente.sinPanel,
+  pendiente.sinPanel ? ('cerrados:'+pendiente.cerrados+' eliminados:'+pendiente.elim) : '');
+paso('el parte que se decidió no facturar NO sale donde se factura',
+  !pendiente.tieneNofact);
+paso('está en su propia sección, con su coste, que es donde tiene que estar',
+  pendiente.nofactEnSuSitio);
+paso('y los demás siguen saliendo', pendiente.tieneRevisada);
+/* El número que mira la oficina para saber lo que falta por facturar. Es el
+   contador de «sin facturar», no el total de la sección: la sección suma TODO lo
+   repasado, facturado o no, porque es el historial. Con el parte eliminado
+   contado como pendiente diría 200 € que nadie va a cobrar, y con la facturada
+   dentro, 200 € más. */
+const pend = (pendiente.texto.match(/(\d+) sin facturar, ([\d.,]+)/) || [])
+  .slice(1).join(' · ');
+paso('lo que falta por facturar es una visita y 200 €, no dos ni tres',
+  pend === '1 · 200,00', pend || pendiente.texto.slice(0, 60));
 
 /* ================================================================
    8. El material de un parte eliminado: lo que importa es el coste

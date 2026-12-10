@@ -60,6 +60,8 @@ El `index.html` de producción **no se toca nunca**. La copia de pruebas es
 | `regresion.mjs` | Lo esencial de las fases 1 a 5, reconstruido: horas facturables, hoja igual a puerta, qué acredita conformidad, marco legal por fecha, régimen de cada familia, perfiles de fuerza sin validar, prioridades, huecos, motor de intervención, conservación del expediente, mantenimiento, salida documental, validación, entregas, firma y estados. Más pantalla y documentos |
 | `fase6.mjs` | Apartados 12 a 15: árbol de modificación con segundo nivel, motorización deducida, puertas peatonales, puertas cortafuegos |
 | `fase7.mjs` | Apartados 17, 21, 24 y 25: expediente interno frente a documentación de cliente, mantenimiento según uso y entorno, generado frente a entregado, la firma no convierte un pendiente en conforme |
+| `cte.mjs` | El Código Técnico de la Edificación, DB-SUA: los valores con su apartado (la fuerza de apertura de una puerta de salida y la holgura de las correderas manuales), que el límite se escriba entero con sus tres casos, que el punto no se exija sin que alguien diga que hay obra en ámbito del CTE, que cuando no procede se diga POR QUÉ, y que los 20 cm de las correderas manuales no se cuelen en el límite de separación, que es de automáticas |
+| `dominio.mjs` | El dominio de los enlaces. No comprueba QUÉ dominio sale, que es lo que se puede cambiar a mano sin pensar: carga la aplicación desde un dominio inventado y comprueba que los cuatro enlaces (QR de la puerta, presupuesto, contrato y material) salgan de ahí. Más que en local cae a un respaldo, que el respaldo sea el del CNAME, que no quede ningún dominio escrito a mano en el código y que la función del correo no componga el suyo aparte |
 
 `regresion.mjs` tiene dos partes:
 
@@ -68,6 +70,29 @@ El `index.html` de producción **no se toca nunca**. La copia de pruebas es
 - **Parte B, pantalla y documentos.** Lo que hay que mirar con los ojos: que la
   aplicación arranque, que los pasos estén y que los documentos salgan con sus
   apartados.
+
+## El instalador y la base vacía
+
+`./sql.sh` acaba probando `servidor/instalar-ariza-sat.sql` **sobre una base de
+datos vacía de verdad**, no sobre el andamio. Esa distinción es el motivo de que
+la prueba exista: el andamio crea a mano tablas de la aplicación, así que un
+instalador al que le falten no se nota contra él. Pasó el 14-11-2026, con 18
+tablas y 15 funciones que faltaban.
+
+La base vacía la monta `sql/supabase-minimo.sql`, que trae **solo lo que pone
+Supabase en un proyecto nuevo**: los tres roles, `auth.uid()`, `auth.users`,
+`storage.buckets`, `storage.objects`, `net.http_post` y pgcrypto. Y tiene una
+regla que no se negocia:
+
+> En `supabase-minimo.sql` no se crea NADA del esquema `public`.
+
+Todo lo de `public` lo tiene que crear el instalador. Si al instalador le falta
+algo, se arregla el instalador; añadirlo aquí «para que pase» es desactivar la
+prueba. El propio fichero lo vigila y para la ejecución si alguien lo hace.
+
+Ese fichero faltó del repositorio desde el 17-11-2026 hasta el 10-12-2026, así
+que durante tres semanas esta prueba no se ejecutó ni una vez y fallaba en
+blanco, sin decir qué le faltaba. Ahora lo dice.
 
 ## Reglas de la casa
 

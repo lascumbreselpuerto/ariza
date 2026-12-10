@@ -13,13 +13,21 @@
 //   Uso:  ./preparar.sh && node muestras.mjs [carpeta-de-salida]
 // ================================================================
 
-/* ---- El dominio cambió el 22-11-2026 ----
-   La aplicación pasó a llamarse Safe2door y el QR de las etiquetas dejó de
-   apuntar a arizapa.es para apuntar a safe2door.es. Estas comprobaciones
-   llevaban el dominio viejo escrito y se pusieron rojas, que es lo que tenían
-   que hacer. Se cambian aquí porque el cambio fue a propósito, no porque
-   molestaran. Se hizo con cero etiquetas pegadas en la calle, que fue el
-   motivo de hacerlo entonces y no más tarde. */
+/* ---- El dominio de los enlaces (10-12-2026) ----
+   Esto decía antes que el dominio había cambiado el 22-11-2026 de arizapa.es a
+   safe2door.es y que estas comprobaciones se cambiaron a mano porque el cambio
+   era a propósito. El razonamiento estaba bien salvo en una cosa: el cambio
+   nunca se completó fuera de la aplicación. El CNAME del repositorio seguía
+   diciendo arizapa.es, así que la aplicación se servía desde ahí mientras
+   imprimía en las etiquetas y mandaba por correo enlaces a safe2door.es, que es
+   una página de aparcamiento. Lo encontró David el 09-12-2026, cuatro semanas
+   después, porque un cliente no podía abrir su presupuesto. Y lo tapó que estas
+   pruebas pasaran: una prueba que escribe el dominio a mano no comprueba el
+   dominio, lo copia.
+
+   Por eso aquí ya no se escribe ningún dominio. Se lee de BASE_QR, que es de
+   donde lo saca la aplicación, y quien comprueba que BASE_QR es el dominio
+   correcto es dominio.mjs, cargando la aplicación desde un dominio inventado. */
 
 import { chromium } from 'playwright';
 import { readFileSync, mkdirSync } from 'fs';
@@ -37,7 +45,7 @@ const EMPRESA = {
   razon_social:'Ariza Puertas y Automatismos S.L.U.', nif:'B72004849',
   domicilio:'Calle Orilla 19', cp:'11500', poblacion:'El Puerto de Santa María',
   provincia:'Cádiz', telefono:'661 352 795',
-  email:'arizapuertasautomaticas@gmail.com', web:'safe2door.es',
+  email:'arizapuertasautomaticas@gmail.com', web:'arizapa.es',
   representante:'David Ariza Arana', cargo_firmante:'Administrador único',
   responsable_tecnico:'David Ariza Arana',
 };

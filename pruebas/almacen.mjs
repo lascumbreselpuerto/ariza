@@ -16,13 +16,21 @@
    avance diez veces o se reabra y se vuelva a cerrar.
    ================================================================ */
 
-/* ---- El dominio cambió el 22-11-2026 ----
-   La aplicación pasó a llamarse Safe2door y el QR de las etiquetas dejó de
-   apuntar a arizapa.es para apuntar a safe2door.es. Estas comprobaciones
-   llevaban el dominio viejo escrito y se pusieron rojas, que es lo que tenían
-   que hacer. Se cambian aquí porque el cambio fue a propósito, no porque
-   molestaran. Se hizo con cero etiquetas pegadas en la calle, que fue el
-   motivo de hacerlo entonces y no más tarde. */
+/* ---- El dominio de los enlaces (10-12-2026) ----
+   Esto decía antes que el dominio había cambiado el 22-11-2026 de arizapa.es a
+   safe2door.es y que estas comprobaciones se cambiaron a mano porque el cambio
+   era a propósito. El razonamiento estaba bien salvo en una cosa: el cambio
+   nunca se completó fuera de la aplicación. El CNAME del repositorio seguía
+   diciendo arizapa.es, así que la aplicación se servía desde ahí mientras
+   imprimía en las etiquetas y mandaba por correo enlaces a safe2door.es, que es
+   una página de aparcamiento. Lo encontró David el 09-12-2026, cuatro semanas
+   después, porque un cliente no podía abrir su presupuesto. Y lo tapó que estas
+   pruebas pasaran: una prueba que escribe el dominio a mano no comprueba el
+   dominio, lo copia.
+
+   Por eso aquí ya no se escribe ningún dominio. Se lee de BASE_QR, que es de
+   donde lo saca la aplicación, y quien comprueba que BASE_QR es el dominio
+   correcto es dominio.mjs, cargando la aplicación desde un dominio inventado. */
 
 import { chromium } from 'playwright';
 import { readFileSync } from 'fs';
@@ -157,18 +165,21 @@ const qr = await T(() => {
   const g = window.__T;
   const a = g.articuloDe('art-banda');
   return { enlace: g.enlaceMaterial(a),
+           base: g.BASE_QR,
            viejo: g.enlaceMaterial(g.articuloDe('art-viejo')),
            hoja: typeof g.hojaEtiquetasMaterial === 'function' };
 });
 paso('el enlace lleva el código y el código de seguridad',
-  qr.enlace === 'https://safe2door.es/#M-MAT0001-A3K9', qr.enlace);
+  qr.enlace === qr.base + 'M-MAT0001-A3K9', qr.enlace);
+paso('y sale del dominio desde el que se sirve la aplicación, no de uno escrito a mano',
+  qr.enlace.indexOf(qr.base) === 0, qr.base);
 paso('un material viejo sin etiqueta no finge tenerla',
   /#M--$/.test(qr.viejo) || !/A3K9/.test(qr.viejo), qr.viejo);
 
 const leerQr = await T(url => {
   const g = window.__T;
   const antes = location.hash;
-  location.hash = url.replace('https://safe2door.es/','');
+  location.hash = url.replace(/^https?:\/\/[^/]+\//, '');
   const r = g.materialDeURL();
   const falso1 = (() => { location.hash = '#M-MAT0001'; return g.materialDeURL(); })();
   const falso2 = (() => { location.hash = '#AR0001ABCD'; return g.materialDeURL(); })();

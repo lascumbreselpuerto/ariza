@@ -711,8 +711,29 @@ if [ -f "$INST" ]; then
   psql -h $SOCK -p $PUERTO -U ariza -d postgres -c "drop database if exists ariza_nueva" >/dev/null 2>&1
   psql -h $SOCK -p $PUERTO -U ariza -d postgres -c "create database ariza_nueva" >/dev/null 2>&1
   PSQLN="psql -h $SOCK -p $PUERTO -U ariza -d ariza_nueva -v ON_ERROR_STOP=1 --quiet"
-  if ! $PSQLN -f "$AQUI/sql/supabase-minimo.sql" > /tmp/supa-min.log 2>&1; then
-    echo " FALLA el mínimo de Supabase:"; grep -m3 -E "ERROR" /tmp/supa-min.log | sed 's/^/         /'
+  # ---- El fichero que falta (10-12-2026) ----
+  # Hasta hoy, si sql/supabase-minimo.sql no estaba, esto decía « FALLA el mínimo
+  # de Supabase:» y debajo nada, porque el grep de ERROR no encuentra nada en el
+  # «No such file or directory» de psql. Un fallo sin motivo escrito es un fallo
+  # que nadie arregla: lleva ahí desde que se escribió esta prueba el 17-11-2026,
+  # y encontrarlo costó abrir el log a mano.
+  #
+  # Y lo que no se ha ejecutado NI UNA VEZ es justo la prueba que nació de que el
+  # instalador se diera por bueno sin estar completo. Mientras falte este fichero,
+  # el instalador NO está comprobado contra una base vacía de verdad: solo contra
+  # el andamio, que crea a mano parte de lo que al instalador podría faltarle.
+  if [ ! -f "$AQUI/sql/supabase-minimo.sql" ]; then
+    echo " FALLA falta el fichero sql/supabase-minimo.sql, que esta prueba necesita."
+    echo "         Sin él, el instalador NO se comprueba contra una base vacía de"
+    echo "         verdad: solo contra el andamio, que es lo que tapó el fallo del"
+    echo "         14-11-2026 (18 tablas y 15 funciones que faltaban). Hay que"
+    echo "         escribirlo: debe montar solo lo que pone Supabase, es decir los"
+    echo "         roles anon, authenticated y service_role, los esquemas auth y"
+    echo "         storage con lo que el instalador use de ellos, y nada más."
+    fallos=$((fallos+1))
+  elif ! $PSQLN -f "$AQUI/sql/supabase-minimo.sql" > /tmp/supa-min.log 2>&1; then
+    echo " FALLA el mínimo de Supabase:"
+    grep -m3 -E "ERROR|No such file" /tmp/supa-min.log | sed 's/^/         /'
     fallos=$((fallos+1))
   else
     echo "  OK   lo que pone Supabase, y nada más"
