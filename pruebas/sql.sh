@@ -51,7 +51,7 @@ medidas.sql puesta-servicio.sql alta-puerta.sql comercial2.sql perifericos.sql f
 alta-por-bloques.sql elementos-unificados.sql fotos-elemento.sql fotos-hueco.sql \
 cobro-en-obra.sql corregir-parte.sql precio-a-mano.sql revisar-y-cobrar.sql informes-mensuales.sql obra-presupuestada.sql tarifa-cliente.sql \
 presupuesto-por-correo.sql coste-producto.sql sin-dueno-automatico.sql \
-presupuesto-cambios.sql"
+presupuesto-cambios.sql presupuesto-pdf.sql"
 
 echo "── Levantando Postgres ─────────────────────────"
 su postgres -s /bin/bash -c "$PGBIN/pg_ctl -D $PGD stop -m immediate" >/dev/null 2>&1
@@ -361,6 +361,22 @@ if [ "$fallos" -eq 0 ] && [ -f "$AQUI/sql/presupuesto-cambios-pruebas.sql" ]; th
     fallos=$((fallos+1))
     echo " FALLA cambiar un presupuesto mandado:"
     grep -a -m3 -E "ERROR|EXCEPTION" /tmp/pzcb-pruebas.log | sed 's/^/         /'
+  fi
+fi
+
+# La oferta que descarga el cliente. Lo que se vigila: que lleve los datos de
+# quien la emite (razon social, NIF y domicilio), que de los ajustes salgan SOLO
+# nueve campos nombrados y nada mas, y que no se escape ni el coste ni el margen.
+# (10-12-2026)
+if [ "$fallos" -eq 0 ] && [ -f "$AQUI/sql/presupuesto-pdf-pruebas.sql" ]; then
+  echo ""
+  echo "-- La oferta que descarga el cliente -----------"
+  if $PSQL -f "$AQUI/sql/presupuesto-pdf-pruebas.sql" > /tmp/pzpdf-pruebas.log 2>&1; then
+    grep -a "NOTICE" /tmp/pzpdf-pruebas.log | sed 's/^psql:[^ ]* //; s/^NOTICE:  /  OK   /'
+  else
+    fallos=$((fallos+1))
+    echo " FALLA la oferta que descarga el cliente:"
+    grep -a -m3 -E "ERROR|EXCEPTION" /tmp/pzpdf-pruebas.log | sed 's/^/         /'
   fi
 fi
 

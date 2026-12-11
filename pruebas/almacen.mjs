@@ -51,13 +51,23 @@ await ctx.addInitScript(() => {
        referencia, otro sin existencias, y uno de antes del almacén, sin
        código ni QR, que es lo que habrá de verdad en el catálogo viejo. */
     const arts = [
+      /* Los tres casos del coste, que es lo que se mira en la lista desde el
+         10-12-2026: uno con desglose (compra + logística), uno SIN coste
+         puesto, y uno con coste de antes y sin desglose. */
       { id:'art-banda', descripcion:'Banda de seguridad resistiva 2 m', unidad:'ud',
         familia:'Seguridad', marca:'ASO', referencia:'Sentir 45.25', proveedor:'Suministros Gaditanos',
-        minimo:2, codigo:'MAT-0001', token:'A3K9', activo:true },
+        minimo:2, codigo:'MAT-0001', token:'A3K9', activo:true,
+        precio_compra:42.50, logistica:3.50, coste:46, recargo:40 },
       { id:'art-foto', descripcion:'Fotocélula de espejo', unidad:'ud', familia:'Seguridad',
         marca:'Erreka', referencia:'FT-20', proveedor:'Erreka', minimo:1,
         codigo:'MAT-0002', token:'B4L0', activo:true },
-      { id:'art-viejo', descripcion:'Tornillería variada', unidad:'kg', activo:true },
+      { id:'art-viejo', descripcion:'Tornillería variada', unidad:'kg', activo:true,
+        coste:12, recargo:30 },
+      /* Este NO lo toca nadie en toda la suite: es el caso del material sin
+         valorar. art-foto no sirve para eso porque un bloque anterior le pone
+         precio, y la prueba daba un rojo que no era del código. */
+      { id:'art-sincoste', descripcion:'Pletina sin valorar', unidad:'ud',
+        familia:'Seguridad', activo:true },
     ];
     db.articulos.push(...arts);
     db.catalogo = db.articulos;
@@ -772,6 +782,78 @@ paso('la foto no tapa el nombre del material', minis.nombreVisible === true);
 paso('y el clic en la fila sigue abriendo la ficha', minis.abreLaFicha === true);
 paso('y los tres botones de movimiento siguen donde estaban',
   minis.botones.join(',') === 'entrada,salida,traspaso', minis.botones.join(','));
+
+/* ================================================================
+   Los importes en la lista                             10-12-2026
+   ================================================================
+   DAVID: «una vez revisado almacén, sigue sin salir los números en la
+   casilla de vista previa de cada producto.»
+
+   Y era verdad. El 09-12 pidió «que salga el precio de compra y coste en cada
+   producto» y lo puse en la ficha de dentro, que hay que abrir material por
+   material. La lista, que es donde se mira de un vistazo y donde se ve de
+   verdad si el almacén está valorado, no llevaba ni un importe.
+
+   Lo que se fija aquí es eso y, con el mismo cuidado, lo contrario: que un
+   TÉCNICO no los vea. Él entra a esta misma pantalla a mover material. */
+bloque('Los importes de cada material, en la lista');
+
+const importes = await T(async () => {
+  const g = window.__T;
+  const leer = () => {
+    const filas = [...document.querySelectorAll('#vista [data-act="mat-ficha"]')];
+    const de = id => {
+      const f = filas.find(x => x.getAttribute('data-id') === id);
+      return f ? f.innerText.replace(/\s+/g, ' ') : null;
+    };
+    return { banda: de('art-banda'), foto: de('art-foto'), viejo: de('art-viejo'),
+             sinc: de('art-sincoste') };
+  };
+  const rolAntes = g.S.perfil.rol;
+  g.S.tab = 'almacen'; g.S.matFiltro = ''; g.S.matFamilia = ''; g.pintar();
+  await new Promise(r => setTimeout(r, 800));
+  const gestion = leer();
+  g.S.perfil.rol = 'tecnico'; g.pintar();
+  await new Promise(r => setTimeout(r, 800));
+  const tecnico = leer();
+  g.S.perfil.rol = rolAntes; g.pintar();
+  await new Promise(r => setTimeout(r, 400));
+  return { gestion, tecnico };
+});
+
+const G = importes.gestion, Tc = importes.tecnico;
+paso('la lista enseña los tres materiales', !!(G.banda && G.foto && G.viejo));
+paso('EL COSTE SALE EN LA LISTA, sin abrir nada',
+  /Coste 46,00/.test(G.banda || ''), (G.banda||'').match(/Coste[^·]*/) || '');
+paso('y el desglose de compra y logística, que es lo que no se podía ver',
+  /compra 42,50/.test(G.banda || '') && /logística 3,50/.test(G.banda || ''));
+paso('sale el precio de venta, con el recargo de ese material aplicado',
+  /venta 64,40/.test(G.banda || ''), (G.banda||'').match(/venta[^·]*/) || '');
+paso('y el margen en euros y en porcentaje de la venta',
+  /margen 18,40/.test(G.banda || '') && /28,6 %/.test(G.banda || ''),
+  (G.banda||'').match(/margen[^)]*\)/) || '');
+/* El margen es sobre la VENTA, no un recargo sobre el coste: 18,40 de 64,40 es
+   el 28,6 %, no el 40 %. Confundir los dos es lo que hace creer que se gana
+   más de lo que se gana. */
+paso('el margen NO es el recargo: 40 % de recargo es 28,6 % de margen',
+  !/40 %/.test(G.banda || ''));
+
+paso('un material SIN coste puesto lo dice, en vez de salir un cero',
+  /Sin coste puesto/.test(G.sinc || ''),
+  ((G.sinc||'').match(/Sin coste[^·]*/) || ['no lo dice'])[0]);
+paso('y no se inventa un precio de venta para él',
+  !/venta/.test(G.sinc || ''));
+paso('uno con coste de antes y sin desglose enseña su coste',
+  /Coste 12,00/.test(G.viejo || ''));
+paso('y no enseña un desglose que no existe', !/compra/.test(G.viejo || ''));
+
+paso('UN TÉCNICO NO VE NINGÚN IMPORTE en la lista',
+  !/Coste|venta|margen|compra/.test([Tc.banda, Tc.foto, Tc.viejo, Tc.sinc].join(' ')),
+  ([Tc.banda, Tc.foto, Tc.viejo, Tc.sinc].join(' ').match(/Coste|venta|margen|compra/) || ['limpio'])[0]);
+paso('ni el aviso de que falta por valorar, que es cosa de la oficina',
+  !/Sin coste puesto/.test(Tc.sinc || ''));
+paso('pero sigue viendo lo que necesita: el material y lo que hay',
+  /Banda de seguridad/.test(Tc.banda || '') && /ud|sin existencias/.test(Tc.banda || ''));
 
 /* ================================================================
    Final

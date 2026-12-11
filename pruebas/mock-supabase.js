@@ -713,6 +713,17 @@ const RPC = {
       condiciones:p.condiciones, anexos:p.anexos,
       aceptado_el:p.aceptado_el, aceptado_por:p.aceptado_por,
       rechazado_el:p.rechazado_el,
+      /* Quién emite la oferta, para que el cliente pueda descargarla como
+         documento (servidor/presupuesto-pdf.sql, 10-12-2026). Nueve campos
+         nombrados, igual que en el servidor: NO el objeto entero de ajustes,
+         que ahí hay tarifas y límites que no son del cliente. */
+      empresa: (() => {
+        const em = ((DB.ajustes.find(x => x.clave === 'empresa') || {}).valor) || {};
+        const c = k => String(em[k] == null ? '' : em[k]);
+        return { razon_social:c('razon_social'), nif:c('nif'), domicilio:c('domicilio'),
+                 cp:c('cp'), poblacion:c('poblacion'), provincia:c('provincia'),
+                 telefono:c('telefono'), email:c('email'), web:c('web') };
+      })(),
       lineas: DB.presupuesto_lineas.filter(l => l.presupuesto_id === p.id)
         .sort((a,b) => (a.orden||0)-(b.orden||0))
         .map(l => ({ descripcion:l.descripcion, nombre:l.nombre, referencia:l.referencia,

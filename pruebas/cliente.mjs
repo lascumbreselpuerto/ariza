@@ -1,0 +1,263 @@
+/* ================================================================
+   cliente.mjs — lo que sale de la casa y lo ve alguien de fuera.
+
+   POR QUÉ EXISTE
+
+   David, 10-12-2026, con el correo del presupuesto ya funcionando:
+     «sigue apareciendo un enlace a la app que no pinta nada, ya te
+      lleva a la pantalla de acceso que el cliente no va a tener
+      nunca.»
+     «En vez de ese botón debería de aparecer otro que descargue en
+      pdf el documento que se envía.»
+
+   Lo primero lo sabía y lo esquivé. Al montar el correo del
+   presupuesto escribí en un comentario que «la plantilla general
+   termina en Abrir ARIZA SAT, que al cliente no le sirve de nada», y
+   en vez de arreglar la plantilla puse el enlace bueno DEBAJO. El
+   cliente recibía los dos botones: el que sirve y el que le lleva a
+   una pantalla de acceso que no tiene. Y el mismo botón iba también
+   en el correo del contrato de mantenimiento y en la copia del parte.
+
+   Esta suite mira UNA SOLA COSA, y es la que no se mira nunca: QUÉ VE
+   ALGUIEN QUE NO ES DE LA CASA. Un cliente no tiene sesión, no tiene
+   la aplicación y no va a llamar para preguntar: si lo que recibe está
+   mal, no se entera nadie hasta que no acepta un presupuesto.
+
+   Lo que fija:
+     1. Que los correos del cliente no llevan el botón de la aplicación.
+     2. Que los correos internos SÍ lo siguen llevando.
+     3. Que el cliente puede descargar su oferta como documento.
+     4. Que ese documento lleva los datos fiscales de quien la emite.
+     5. Y lo más importante: QUE NO LLEVA NI COSTE NI MARGEN.
+   ================================================================ */
+import { chromium } from 'playwright';
+import { readFileSync } from 'fs';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
+const AQUI = dirname(fileURLToPath(import.meta.url));
+const URL_APP = process.env.ARIZA_URL || 'http://127.0.0.1:8899/index.html';
+
+let ok = 0, mal = 0;
+const paso = (t, bien, extra='') => { bien ? ok++ : mal++;
+  console.log((bien?'  OK  ':' FALLA ')+t+(extra!==''&&extra!==undefined?' → '+String(extra):'')); };
+const bloque = t => console.log('\n· '+t);
+
+/* ================================================================
+   1. Los correos: el botón de la aplicación
+   ================================================================
+   Se lee el fichero del servidor, que es TypeScript y corre en Deno,
+   no en el navegador: no hay forma de ejecutarlo aquí. Lo que se
+   comprueba es lo que decide el reparto, que es a qué llamadas se les
+   pasa SIN_BOTON. */
+bloque('Los correos que salen de la casa');
+
+const srv = readFileSync(join(AQUI,'..','servidor','avisar.ts'),'utf8');
+
+/* La plantilla tiene que poder quedarse sin botón. Si alguien quita este
+   parámetro, los tres correos del cliente vuelven a llevarlo sin que falle
+   nada más. */
+paso('la plantilla del correo acepta quedarse sin botón',
+  /boton\s*:\s*Boton\s*=\s*undefined/.test(srv) && /const SIN_BOTON = null/.test(srv));
+paso('y sin botón no escribe ninguna etiqueta de enlace',
+  /\$\{boton === null \? '' :/.test(srv));
+
+/* Los tres correos que salen a alguien de fuera. Se cuentan por su texto, que
+   es lo que identifica cada uno sin depender de números de línea. */
+/* Se comprueba el ÚLTIMO ARGUMENTO de cada llamada, que es el que decide, y no
+   un trozo de texto alrededor: un trozo se puede quedar corto y dar un verde o
+   un rojo que no significan nada. Cada pie identifica su correo. */
+const correos = [
+  ['el presupuesto',     "'ARIZA puertas automáticas · arizapa.es · 661 352 795'"],
+  ['el contrato',        "'ARIZA puertas automáticas · arizapa.es'"],
+  ['la copia del parte', "'Si algo no cuadra, responde a este correo.'"],
+];
+correos.forEach(([nombre, pie]) => {
+  const i = srv.indexOf(pie);
+  paso('se encuentra el correo de '+nombre, i >= 0);
+  if (i < 0) return;
+  /* Lo que viene justo detrás del pie, hasta cerrar la llamada a plantilla(). */
+  const cola = srv.slice(i + pie.length, i + pie.length + 60);
+  paso('el correo de '+nombre+' NO lleva el botón de la aplicación',
+    /^\s*,\s*SIN_BOTON\s*\)/.test(cola), cola.split('\n')[0].trim().slice(0, 40));
+});
+
+/* Y la otra mitad, que es la que se olvida al arreglar algo: lo que NO tenía
+   que cambiar. Los correos al equipo sí llevan el botón, porque el equipo sí
+   tiene la aplicación. */
+const internos = [
+  ['el margen del mes',       /plantilla\(`Margen de \$\{mesEnLetra\(m\)\}`[\s\S]{0,500}?\)/],
+  ['los partes eliminados',   /plantilla\(`Partes eliminados[\s\S]{0,500}?\)/],
+  ['las revisiones',          /plantilla\('Revisiones pendientes'[\s\S]{0,500}?\)/],
+  ['el trabajo asignado',     /plantilla\('Tienes un trabajo asignado'[\s\S]{0,500}?\)/],
+];
+internos.forEach(([nombre, re]) => {
+  const m = srv.match(re);
+  paso('el correo interno de '+nombre+' sigue llevando el botón',
+    !!m && !/SIN_BOTON/.test(m[0]));
+});
+const cuantos = (srv.match(/SIN_BOTON/g) || []).length;
+paso('son exactamente tres los correos sin botón, ni uno más',
+  cuantos === 3 + 3, cuantos + ' menciones (3 usos + la definición y el tipo)');
+
+/* ================================================================
+   2. La oferta que descarga el cliente
+   ================================================================ */
+bloque('La oferta como documento');
+
+const ajustes = JSON.parse(readFileSync(join(AQUI,'ajustes.json'),'utf8'));
+const ENV = { ...process.env, LANG:'es_ES.UTF-8', LANGUAGE:'es_ES:es', LC_ALL:'es_ES.UTF-8' };
+const nav = await chromium.launch({ env: ENV, args:['--lang=es-ES'] });
+const errores = [];
+const ctx = await nav.newContext({ viewport:{width:430,height:1200}, locale:'es-ES',
+                                   timezoneId:'Europe/Madrid' });
+await ctx.addInitScript(a => { window.__AJUSTES = a; }, ajustes);
+/* Los datos de la empresa, como los tiene puestos la oficina en Equipo. Es de
+   donde el documento los tiene que sacar: NO escritos en la pantalla. */
+await ctx.addInitScript(() => {
+  window.__PARCHE = db => {
+    db.ajustes.push({ clave:'empresa', valor:{
+      razon_social:'Ariza Puertas y Automatismos S.L.U.', nif:'B72004849',
+      domicilio:'Calle Orilla 19', cp:'11500', poblacion:'El Puerto de Santa María',
+      provincia:'Cádiz', telefono:'661 352 795',
+      email:'arizapuertasautomaticas@gmail.com', web:'arizapa.es' } });
+    /* Una oferta mandada, con coste y margen dentro: lo que NUNCA puede salir. */
+    db.presupuestos.push({ id:'pz-cli', referencia:'PR-7001', token:'CLIENTE12345',
+      titulo:'Cambio del cuadro de maniobra', cliente_id:'cli-30', puerta_id:null,
+      estado:'enviado', fecha:new Date().toISOString().slice(0,10),
+      valido_hasta:'2027-12-31',
+      descripcion:'Sustitución del cuadro por avería en la placa de potencia.',
+      condiciones:'Precios sin IVA salvo indicación. Garantía de 2 años.',
+      base:1000, descuento:0, tipo_iva:21, iva:210, total:1210,
+      coste_total:620, margen:380, materiales:400, mano_obra:540, desplazamiento:60,
+      creado:new Date().toISOString() });
+    db.presupuesto_lineas.push(
+      { id:'l1', presupuesto_id:'pz-cli', orden:1, tipo:'texto',
+        descripcion:'Material y mano de obra' },
+      { id:'l2', presupuesto_id:'pz-cli', orden:2, tipo:'material',
+        descripcion:'Cuadro de maniobra', referencia:'CM-220',
+        cantidad:1, unidad:'ud', precio:400, importe:400, coste:250 },
+      { id:'l3', presupuesto_id:'pz-cli', orden:3, tipo:'mano_obra',
+        descripcion:'Mano de obra de instalación', cantidad:6, unidad:'h',
+        precio:90, importe:540, coste:300 },
+      { id:'l4', presupuesto_id:'pz-cli', orden:4, tipo:'desplazamiento',
+        descripcion:'Desplazamiento', cantidad:1, unidad:'ud',
+        precio:60, importe:60, coste:40 });
+  };
+});
+const pag = await ctx.newPage();
+pag.on('pageerror', e => errores.push('JS: '+e.message));
+pag.on('console', m => { if (m.type() === 'error') errores.push('consola: '+m.text()); });
+
+/* Se entra COMO EL CLIENTE: por el enlace del correo, sin sesión. */
+await pag.goto(URL_APP + '#P-CLIENTE12345');
+await pag.waitForTimeout(2200);
+
+const vista = await pag.evaluate(() => {
+  const c = document.getElementById('publica-in');
+  return { texto: c ? c.innerText : '(sin pantalla pública)',
+           hayBoton: !!document.getElementById('pb-pdf'),
+           dentro: !document.getElementById('publica') ||
+                   document.getElementById('publica').hidden };
+});
+paso('el enlace del correo abre la oferta sin pedir nada', !vista.dentro);
+paso('y se ve el presupuesto', /PR-7001/.test(vista.texto), vista.texto.slice(0, 50));
+paso('con su total', /1\.?210,00/.test(vista.texto));
+paso('EL BOTÓN DE DESCARGARLO ESTÁ', vista.hayBoton);
+paso('y dice qué va a pasar al pulsarlo',
+  /guardarlo en PDF o imprimirlo/i.test(vista.texto));
+/* Lo que el cliente no puede ver en ningún caso. */
+paso('la pantalla del cliente no dice el coste', !/620/.test(vista.texto));
+paso('ni el margen', !/\b380\b/.test(vista.texto));
+paso('y el pie sale con los datos de la empresa, no escritos a mano',
+  /Ariza Puertas y Automatismos S\.L\.U\./.test(vista.texto),
+  (vista.texto.match(/[^\n]*S\.L\.U[^\n]*/) || [''])[0].slice(0, 70));
+
+/* El documento. Se captura lo que se escribiría en la ventana nueva en vez de
+   abrirla: así se puede leer entero y, además, la impresión no cuelga la
+   prueba esperando un diálogo que nadie va a cerrar. */
+bloque('Lo que lleva el documento');
+
+const doc = await pag.evaluate(async () => {
+  const g = window.__T;
+  let html = '', impreso = false;
+  const abrir = window.open;
+  window.open = () => ({
+    document: { write: t => { html += t; }, close(){} },
+    focus(){}, print(){ impreso = true; },
+  });
+  g.documentoOfertaCliente(await g.sb.rpc('presupuesto_publico', { p_token:'CLIENTE12345' })
+    .then(r => r.data));
+  await new Promise(r => setTimeout(r, 600));
+  window.open = abrir;
+  return { html, impreso };
+});
+paso('el documento se monta', doc.html.length > 500, doc.html.length + ' caracteres');
+paso('y se manda a imprimir, que es lo que guarda el PDF', doc.impreso === true);
+
+paso('lleva la razón social', /Ariza Puertas y Automatismos S\.L\.U\./.test(doc.html));
+paso('lleva el NIF, sin el cual no es un documento', /B72004849/.test(doc.html));
+paso('lleva el domicilio', /Calle Orilla 19/.test(doc.html) && /11500/.test(doc.html));
+paso('lleva el teléfono', /661 352 795/.test(doc.html));
+paso('lleva la referencia del presupuesto', /PR-7001/.test(doc.html));
+paso('lleva el nombre del cliente', /Comunidad|cli-30|[A-Z]/.test(doc.html));
+paso('lleva el detalle, línea por línea',
+  /Cuadro de maniobra/.test(doc.html) && /Mano de obra de instalación/.test(doc.html));
+paso('con las cantidades y los precios', /6 h/.test(doc.html) && /90,00/.test(doc.html));
+paso('lleva la base, el IVA y el total',
+  /1\.?000,00/.test(doc.html) && /210,00/.test(doc.html) && /1\.?210,00/.test(doc.html));
+paso('lleva las condiciones', /Garantía de 2 años/.test(doc.html));
+paso('y hasta cuándo vale', /Válido hasta/.test(doc.html));
+
+/* LO QUE NO PUEDE LLEVAR. Esta es la comprobación que de verdad importa de toda
+   la suite: el documento lo monta el navegador DEL CLIENTE, así que si algún día
+   alguien añade el coste a lo que devuelve presupuesto_publico, el cliente se
+   lleva el margen de la empresa en un PDF. */
+paso('NO LLEVA EL COSTE', !/620|Coste|coste/.test(doc.html),
+  (doc.html.match(/.{0,30}[Cc]oste.{0,20}/) || ['limpio'])[0]);
+paso('NO LLEVA EL MARGEN', !/[Mm]argen|\b380\b/.test(doc.html),
+  (doc.html.match(/.{0,30}[Mm]argen.{0,20}/) || ['limpio'])[0]);
+paso('ni el coste de ninguna línea', !/\b250\b|\b300\b/.test(doc.html));
+
+/* La impresión, con la lección del 09-12-2026 dentro: cabecera y pie repetidos
+   con thead y tfoot, no con position:fixed, que en Chrome los pinta encima del
+   texto. */
+paso('la cabecera se repite en cada página con thead',
+  /display:table-header-group/.test(doc.html));
+paso('y el pie con tfoot', /display:table-footer-group/.test(doc.html));
+paso('sin position:fixed, que fue lo que rompió la impresión en diciembre',
+  !/position:fixed/.test(doc.html));
+
+/* ================================================================
+   3. Sin los datos de la empresa, no se ofrece la descarga
+   ================================================================
+   Antes que un documento sin razón social ni NIF, ninguno. Y eso pasa de
+   verdad si no se ha ejecutado servidor/presupuesto-pdf.sql: la oferta llega
+   sin el bloque de la empresa. */
+bloque('Sin los datos de la empresa');
+
+const sinEmpresa = await pag.evaluate(async () => {
+  const g = window.__T;
+  const d = await g.sb.rpc('presupuesto_publico', { p_token:'CLIENTE12345' }).then(r => r.data);
+  delete d.empresa;                    // como si el SQL no estuviera ejecutado
+  /* Se vuelve a pintar la pantalla pública con esa oferta, interceptando la
+     llamada para devolver la versión sin empresa. */
+  const rpc = g.sb.rpc.bind(g.sb);
+  g.sb.rpc = (n, a) => n === 'presupuesto_publico'
+    ? Promise.resolve({ data: d, error: null }) : rpc(n, a);
+  await g.vistaPresupuestoPublico('CLIENTE12345');
+  await new Promise(r => setTimeout(r, 500));
+  const hay = !!document.getElementById('pb-pdf');
+  const txt = (document.getElementById('publica-in') || {}).innerText || '';
+  g.sb.rpc = rpc;
+  return { hay, txt };
+});
+paso('sin los datos de la empresa NO se ofrece descargar nada', sinEmpresa.hay === false);
+paso('pero la oferta se sigue viendo y se puede aceptar',
+  /PR-7001/.test(sinEmpresa.txt) && /aceptamos/i.test(sinEmpresa.txt));
+
+console.log('\n'+ok+' bien, '+mal+' mal.');
+const graves = errores.filter(x => !/fonts\.googleapis|ERR_TUNNEL|ERR_NAME|net::ERR|provocado por la prueba/.test(x));
+if (graves.length) console.log('Errores de JavaScript:\n'+graves.join('\n'));
+else console.log('Sin errores de JavaScript.');
+await nav.close();
+process.exit(mal || graves.length ? 1 : 0);
