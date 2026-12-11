@@ -136,6 +136,8 @@ function semilla(){
     presupuesto_envios: [],
     presupuesto_visitas: [],
     presupuesto_adjuntos: [],
+    /* Lo que lleva cada kit (servidor/kits.sql, 11-12-2026) */
+    articulo_kit: [],
     proveedores: [],
     conjuntos: [],
     conjunto_lineas: [],

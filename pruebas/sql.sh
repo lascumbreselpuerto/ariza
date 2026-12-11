@@ -51,7 +51,7 @@ medidas.sql puesta-servicio.sql alta-puerta.sql comercial2.sql perifericos.sql f
 alta-por-bloques.sql elementos-unificados.sql fotos-elemento.sql fotos-hueco.sql \
 cobro-en-obra.sql corregir-parte.sql precio-a-mano.sql revisar-y-cobrar.sql informes-mensuales.sql obra-presupuestada.sql tarifa-cliente.sql \
 presupuesto-por-correo.sql coste-producto.sql sin-dueno-automatico.sql \
-presupuesto-cambios.sql presupuesto-pdf.sql"
+presupuesto-cambios.sql presupuesto-pdf.sql kits.sql"
 
 echo "── Levantando Postgres ─────────────────────────"
 su postgres -s /bin/bash -c "$PGBIN/pg_ctl -D $PGD stop -m immediate" >/dev/null 2>&1
@@ -377,6 +377,23 @@ if [ "$fallos" -eq 0 ] && [ -f "$AQUI/sql/presupuesto-pdf-pruebas.sql" ]; then
     fallos=$((fallos+1))
     echo " FALLA la oferta que descarga el cliente:"
     grep -a -m3 -E "ERROR|EXCEPTION" /tmp/pzpdf-pruebas.log | sed 's/^/         /'
+  fi
+fi
+
+# Los productos en kit. Lo que se vigila, por orden de lo que mas duele: que un
+# kit-receta NO tenga existencias (si no, el almacen dice que hay 3 kits y 0
+# motores), que su coste sea la suma de sus piezas y se mantenga solo, que una
+# pieza sin coste deje el kit sin coste en vez de con uno mas bajo, y que no se
+# pueda meter un kit dentro de otro ni por un lado ni por el otro. (11-12-2026)
+if [ "$fallos" -eq 0 ] && [ -f "$AQUI/sql/kits-pruebas.sql" ]; then
+  echo ""
+  echo "-- Los productos en kit -----------------------"
+  if $PSQL -f "$AQUI/sql/kits-pruebas.sql" > /tmp/kits-pruebas.log 2>&1; then
+    grep -a "NOTICE" /tmp/kits-pruebas.log | sed 's/^psql:[^ ]* //; s/^NOTICE:  /  OK   /'
+  else
+    fallos=$((fallos+1))
+    echo " FALLA los productos en kit:"
+    grep -a -m3 -E "ERROR|EXCEPTION" /tmp/kits-pruebas.log | sed 's/^/         /'
   fi
 fi
 
@@ -840,8 +857,30 @@ if [ -f "$INST" ]; then
     if [ -z "$DISTINTAS" ]; then
       echo "  OK   y las funciones de los ficheros son las mismas que monta el instalador"
     else
+      # ---- Y EN QUE difieren (11-12-2026) ----
+      # Hasta hoy esto decia los nombres y nada mas. Un fallo que dice «son
+      # distintas» sin decir en que es un fallo que nadie arregla: hay que
+      # levantar el Postgres a mano para verlo, y el Postgres se apaga al acabar
+      # esta prueba. Ahora deja el diff de la primera en /tmp, que es por donde
+      # se empieza a mirar.
+      for f in $DISTINTAS; do
+        psql -h $SOCK -p $PUERTO -U ariza -d ariza -t -A -c \
+          "select pg_get_functiondef(p.oid) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='$f'" \
+          > "/tmp/fn-$f-ficheros.sql" 2>/dev/null
+        psql -h $SOCK -p $PUERTO -U ariza -d ariza_nueva -t -A -c \
+          "select pg_get_functiondef(p.oid) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='$f'" \
+          > "/tmp/fn-$f-instalador.sql" 2>/dev/null
+        diff "/tmp/fn-$f-ficheros.sql" "/tmp/fn-$f-instalador.sql" > "/tmp/fn-$f.diff" 2>&1
+      done
       echo " FALLA el instalador monta una versión distinta de estas funciones:"
       echo "         $DISTINTAS"
+      for f in $DISTINTAS; do
+        if [ -s "/tmp/fn-$f.diff" ]; then
+          echo "         --- en qué difiere $f (ficheros < > instalador) ---"
+          head -8 "/tmp/fn-$f.diff" | sed 's/^/         /'
+          break
+        fi
+      done
       fallos=$((fallos+1))
     fi
 
