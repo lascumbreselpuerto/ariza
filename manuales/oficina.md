@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.10-2
+Versión 2026.12.11-1
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -1302,12 +1302,36 @@ usuario ahí ni lo va a tener. Ya no sale. Los correos internos no cambian.
 PDF o lo imprime. Lleva la razón social, el NIF y el domicilio de la empresa, el
 detalle, los totales, las condiciones y la validez. No lleva coste ni margen.
 
-**Lo que tienes que tener puesto para que ese botón salga:** los datos de la
-empresa en **Equipo**, al menos la razón social y el NIF. Si falta alguno de los
-dos, el botón no se ofrece: antes que un presupuesto sin los datos de quien lo
-emite, ninguno. Y esos datos se cogen de Equipo, no están escritos en la
-pantalla, así que el día que cambie el domicilio o el teléfono se cambia ahí una
-vez y los presupuestos de los clientes cambian solos.
+**Lo que tienes que tener puesto para que ese botón salga:** en **Equipo**, el
+nombre de la empresa, el teléfono y el correo. Esos tres, y nada más. **El NIF no
+hace falta** (corregido el 11-12-2026, a petición de David: hay ofertas que salen
+sin ese dato y se pide al facturar). Si el NIF está puesto, sale en el documento;
+si no está, no bloquea nada.
+
+Y ojo con una confusión que es fácil: el NIF del que hablamos es **el de Ariza**,
+el de Equipo. El del cliente no se pide en ningún momento del presupuesto: ni
+para verlo, ni para descargarlo, ni para aceptarlo.
+
+Esos datos se cogen de Equipo, no están escritos en la pantalla, así que el día
+que cambie el domicilio o el teléfono se cambia ahí una vez y los presupuestos de
+los clientes cambian solos.
+
+**Mandarlo por WhatsApp.** En el mismo diálogo de mandárselo al cliente hay ahora
+tres botones y no hacen lo mismo:
+
+| Botón | Qué hace |
+|---|---|
+| Mandarlo por correo | Lo manda el servidor ahora mismo, con el enlace dentro. |
+| Mandarlo por WhatsApp | Abre WhatsApp con el texto ya escrito. **Lo mandas tú.** |
+| Apuntar que lo entregué | No manda nada: deja escrito que salió por otro camino. |
+
+Con WhatsApp, la aplicación no puede saber si le diste a enviar: lo que apunta en
+el historial del presupuesto es que **se abrió WhatsApp** para mandarlo, con su
+fecha y su número. Es lo único que de verdad ha pasado. Si luego no lo mandaste,
+el historial lo dice y lo vuelves a mandar.
+
+El contrato de mantenimiento también tiene su botón de WhatsApp, en la lista de
+contratos.
 
 ---
 

@@ -31,7 +31,7 @@ El buscador no busca solo en los títulos: busca también dentro del texto, y te
 enseña el trozo donde aparece la palabra para que sepas si te sirve antes de
 abrirlo. Escribe «furgoneta», «dintel» o «acta» y lo verás.
 
-> **Versión de la aplicación que describe este manual: 2026.12.10-2**
+> **Versión de la aplicación que describe este manual: 2026.12.11-1**
 > La tuya la tienes arriba del todo de esta misma pantalla. Si no coinciden, la
 > aplicación te lo dice ahí y hay que avisar a la oficina. Cuando salga la barra
 > amarilla diciendo que hay una versión nueva, dale a **Recargar ahora**.
@@ -1806,6 +1806,35 @@ Ya no está. Lo que sí lleva el correo del presupuesto es su botón de siempre,
 el que abre la oferta. Los correos que te llegan a ti y al equipo no cambian: el
 botón de abrir la aplicación sigue ahí, porque a vosotros sí os sirve.
 
+### Avisar por WhatsApp de que vas de camino
+
+En la tarjeta del trabajo, al lado de **Llamar**, tienes **Avisar de que voy**.
+Se abre WhatsApp con el mensaje ya escrito: quién eres, a qué vas, qué puerta y
+si hay alguien para abriros. Tú lo lees, lo retocas si quieres y le das a enviar.
+
+De los cuatro sitios donde se ha puesto WhatsApp, este es el que más llamadas
+ahorra: el cliente sabe que vas y no llama a la oficina a preguntar, y tú no
+paras la furgoneta para marcar.
+
+Dos cosas del mensaje:
+
+- **No lleva hora de llegada**, a propósito. Una hora que luego no se cumple es
+  peor que no decir ninguna, y aquí una avería se mete entre dos trabajos.
+- Solo sale en una visita **sin cerrar**. A toro pasado no se avisa de que vas.
+
+Si el número del cliente es un fijo, debajo del botón te lo dice: WhatsApp casi
+nunca encuentra a nadie en un fijo. Llama en ese caso.
+
+### Mandar el parte por WhatsApp
+
+En una visita cerrada, además de **Mandar el parte al cliente** (que va por
+correo), tienes **Mandar el parte por WhatsApp**. El mensaje lleva el resumen:
+qué avisó, qué se ha hecho y qué queda pendiente si queda algo.
+
+Ojo con una cosa, que es de sentido común pero conviene decirla: la aplicación
+no puede saber si le diste a enviar en WhatsApp. Abre WhatsApp y ahí se acaba lo
+que ella ve. Si mandas el parte por ahí, mándalo de verdad.
+
 ### El cliente puede descargarse el presupuesto
 
 En la página de su presupuesto, debajo del detalle, hay un botón nuevo:
@@ -1818,10 +1847,10 @@ Lo que **no** lleva, y conviene que lo sepas por si te lo preguntan: ni el
 coste ni el margen. Eso no sale de la aplicación hacia fuera por ningún sitio.
 
 Si un cliente te dice que no le aparece ese botón, no es cosa suya ni del
-teléfono que use: faltan los datos fiscales de la empresa, que los pone la
-oficina. Sin la razón social y el NIF el botón no se ofrece, porque un
-presupuesto sin esos datos no es un documento, es un papel con precios. Avisa a
-la oficina y lo resuelven en un minuto.
+teléfono que use: faltan datos de la empresa, que los pone la oficina. Hacen
+falta tres para que salga: el nombre, el teléfono y el correo. El NIF no hace
+falta, porque hay ofertas que salen sin él y se pide al facturar. Avisa a la
+oficina y lo resuelven en un minuto.
 
 ---
 
@@ -1977,4 +2006,4 @@ que mire ahí antes de nada. Puede ser eso.
 
 ---
 
-*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.10-2 de Safe2door*
+*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.11-1 de Safe2door*
