@@ -1728,8 +1728,37 @@ async function vistaPresupuestoPublico(tok){
       '<button class="btn plana" id="pb-rechazar" style="width:100%;margin-top:8px">No me interesa</button>'+
       '<p class="err" id="pb-err" style="margin-top:8px"></p></div>';
 
-  h += '<p class="pie">Ariza Puertas y Automatismos · 661 352 795 · Presupuesto sin compromiso</p>';
+  /* ---- Descargar la oferta como documento (10-12-2026) ----
+     DAVID: «en vez de ese botón debería de aparecer otro que descargue en pdf
+     el documento que se envía.» El botón que sobraba era el de «Abrir ARIZA
+     SAT» del correo, que le llevaba al cliente a una pantalla de acceso; ese se
+     ha quitado de los tres correos que salen de la casa.
+
+     Aquí va el que hacía falta. No se genera un fichero: se abre el documento
+     en una ventana y se lanza la impresión del navegador, que es lo que todos
+     los navegadores saben guardar como PDF y es lo mismo que hace la oficina
+     con sus documentos. Así no hay dos documentos distintos que mantener.
+
+     Solo sale si la oferta trae los datos de la empresa: un presupuesto sin la
+     razón social y el NIF de quien lo emite no es un documento, es un papel con
+     precios, y es mejor no ofrecer la descarga que dar eso por bueno. Los datos
+     salen de Equipo, no escritos aquí: servidor/presupuesto-pdf.sql. */
+  const em = d.empresa || {};
+  const hayEmpresa = !!(String(em.razon_social || '').trim() && String(em.nif || '').trim());
+  if (hayEmpresa)
+    h += '<div class="tarjeta" style="text-align:center">'+
+      '<button class="btn" id="pb-pdf" style="width:100%">Descargar el presupuesto</button>'+
+      '<p class="mini" style="margin:8px 0 0">Se abre el documento y su navegador le deja '+
+      'guardarlo en PDF o imprimirlo.</p></div>';
+
+  h += '<p class="pie">'+esc(em.razon_social || 'Ariza Puertas y Automatismos')+
+    (em.telefono ? ' · '+esc(em.telefono) : '')+' · Presupuesto sin compromiso</p>';
   cont.innerHTML = h;
+
+  if (hayEmpresa){
+    const b = document.getElementById('pb-pdf');
+    if (b) b.addEventListener('click', () => documentoOfertaCliente(d));
+  }
 
   if (!puedeResponder) return;
   const responder = async (acepta) => {
@@ -1757,6 +1786,121 @@ async function vistaPresupuestoPublico(tok){
   };
   document.getElementById('pb-aceptar').addEventListener('click', () => responder(true));
   document.getElementById('pb-rechazar').addEventListener('click', () => responder(false));
+}
+
+/* ===== La oferta como documento, para el cliente (10-12-2026) =====
+   Lo que se abre al pulsar «Descargar el presupuesto» en la página del cliente.
+
+   NO ES EL MISMO CÓDIGO QUE EL DOCUMENTO DE LA OFICINA, y no puede serlo: aquel
+   lee de S.presupuestos, de la ficha del cliente y de los ajustes, y el cliente
+   no tiene nada de eso cargado ni debe tenerlo. Aquí se monta con lo único que
+   hay: lo que devuelve presupuesto_publico, que trae la oferta y los datos de
+   quien la emite y nunca el coste ni el margen.
+
+   LA IMPRESIÓN, con la lección del 09-12-2026 ya aprendida: la cabecera y el
+   pie se repiten en cada página metiendo el documento en una tabla y usando su
+   thead y su tfoot. Con position:fixed, Chrome los pinta ENCIMA del texto, que
+   es lo que le pasó a David al intentar guardar un presupuesto en PDF. */
+function documentoOfertaCliente(d){
+  const em = d.empresa || {};
+  const num = n => eur(Number(n || 0));
+  const dire = [em.domicilio, [em.cp, em.poblacion].filter(Boolean).join(' '),
+                em.provincia].filter(Boolean).join(' · ');
+  const contacto = [em.telefono, em.email, em.web].filter(Boolean).join(' · ');
+
+  /* El detalle. Las líneas de texto son títulos o aclaraciones y van sin
+     importe, igual que en el documento de la oficina. */
+  let filas = '';
+  (d.lineas || []).forEach(l => {
+    if (l.tipo === 'texto'){
+      filas += '<tr class="txt"><td colspan="4">'+esc(l.descripcion || '')+'</td></tr>';
+      return;
+    }
+    filas += '<tr><td>'+esc(l.descripcion || '')+
+      (l.referencia ? '<span class="ref">'+esc(l.referencia)+'</span>' : '')+
+      (l.detalle ? '<span class="det">'+esc(l.detalle)+'</span>' : '')+'</td>'+
+      '<td class="n">'+esc(l.cantidad)+' '+esc(l.unidad || '')+'</td>'+
+      '<td class="n">'+num(l.precio)+'</td>'+
+      '<td class="n"><b>'+num(l.importe)+'</b></td></tr>';
+  });
+
+  const w = window.open('', '_blank');
+  if (!w){ alert('El navegador ha bloqueado la ventana. Permítalas para este sitio y vuelva a intentarlo.'); return; }
+  const titulo = 'Presupuesto '+(d.referencia || '');
+  w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8">'+
+    '<title>'+esc(titulo)+'</title><style>'+
+    '@page{size:A4;margin:14mm}*{box-sizing:border-box}'+
+    'body{margin:0;padding:0;font:12px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1C1817}'+
+    '.hoja{width:100%;border-collapse:collapse}'+
+    '.hoja>thead>tr>td,.hoja>tbody>tr>td,.hoja>tfoot>tr>td{padding:0;border:0}'+
+    '.hoja>thead{display:table-header-group}'+
+    '.hoja>tfoot{display:table-footer-group}'+
+    '.cab{border-bottom:2px solid #E3AC4F;padding-bottom:8px;margin-bottom:12px}'+
+    '.cab .emp{font-size:16px;font-weight:700}'+
+    '.cab .dat{color:#6B6560;font-size:11px;line-height:1.5}'+
+    '.pie{border-top:1px solid #E3E0DC;padding-top:6px;margin-top:12px;'+
+      'color:#8A837D;font-size:10px;text-align:center}'+
+    'h1{font-size:19px;margin:0 0 2px}'+
+    'h2{font-size:13px;margin:16px 0 6px;padding-bottom:3px;border-bottom:1px solid #E3E0DC}'+
+    '.sub{color:#6B6560;margin:0 0 12px}'+
+    'table.det{width:100%;border-collapse:collapse;margin:0}'+
+    'table.det th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;'+
+      'color:#6B6560;border-bottom:1px solid #1C1817;padding:5px 6px}'+
+    'table.det td{padding:6px;border-bottom:1px solid #EFEDEA;vertical-align:top}'+
+    'table.det td.n{text-align:right;white-space:nowrap}'+
+    'table.det tr.txt td{color:#45403C;background:#FAF9F8}'+
+    '.ref,.det2,.det{display:block}'+
+    '.ref{color:#8A837D;font-size:10.5px}'+
+    '.det{color:#45403C;font-size:11px}'+
+    '.tot{width:62mm;margin-left:auto;margin-top:10px}'+
+    '.tot div{display:flex;justify-content:space-between;padding:3px 0}'+
+    '.tot .grande{font-size:15px;border-top:1.5px solid #1C1817;margin-top:4px;padding-top:6px}'+
+    '.caja{border:1px solid #E3E0DC;border-radius:5px;padding:8px 10px;margin:0 0 12px}'+
+    '.pre{white-space:pre-wrap;margin:0}'+
+    '.acep{border:1px solid #2E7D46;background:#F3F8F4;border-radius:5px;padding:8px 10px;margin:12px 0 0}'+
+    '</style></head><body><table class="hoja"><thead><tr><td>'+
+      '<div class="cab"><div class="emp">'+esc(em.razon_social || '')+'</div>'+
+      '<div class="dat">'+esc(['NIF '+(em.nif||''), dire].filter(x => x && x !== 'NIF ').join(' · '))+
+      (contacto ? '<br>'+esc(contacto) : '')+'</div></div>'+
+    '</td></tr></thead><tfoot><tr><td>'+
+      '<div class="pie">'+esc(em.razon_social || '')+
+      (em.nif ? ' · NIF '+esc(em.nif) : '')+
+      ' · Documento generado el '+esc(fechaCorta(hoy()))+'</div>'+
+    '</td></tr></tfoot><tbody><tr><td>');
+
+  w.document.write(
+    '<h1>'+esc(titulo)+'</h1>'+
+    '<p class="sub">'+esc(d.titulo || '')+'</p>'+
+    '<div class="caja">'+
+      '<b>'+esc(d.cliente || '')+'</b>'+
+      (d.puerta ? '<br>Puerta '+esc(d.puerta) : '')+
+      (d.fecha ? '<br>Fecha: '+esc(fechaCorta(d.fecha)) : '')+
+      (d.valido_hasta ? '<br>Válido hasta: <b>'+esc(fechaCorta(d.valido_hasta))+'</b>' : '')+
+    '</div>'+
+    (d.descripcion
+      ? '<h2>Qué proponemos</h2><p class="pre">'+esc(d.descripcion)+'</p>' : '')+
+    (filas
+      ? '<h2>Detalle</h2><table class="det"><thead><tr><th>Concepto</th>'+
+        '<th class="n">Cantidad</th><th class="n">Precio</th><th class="n">Importe</th>'+
+        '</tr></thead><tbody>'+filas+'</tbody></table>'
+      : '')+
+    '<div class="tot">'+
+      '<div><span>Base</span><b>'+num(d.base)+'</b></div>'+
+      (Number(d.descuento) ? '<div><span>Descuento</span><b>-'+num(d.descuento)+'</b></div>' : '')+
+      '<div><span>IVA ('+esc(d.tipo_iva)+' %)</span><b>'+num(d.iva)+'</b></div>'+
+      '<div class="grande"><span><b>Total</b></span><b>'+num(d.total)+'</b></div>'+
+    '</div>'+
+    (d.condiciones
+      ? '<h2>Condiciones</h2><p class="pre">'+esc(d.condiciones)+'</p>' : '')+
+    ((d.estado === 'aceptado' || d.estado === 'convertido')
+      ? '<div class="acep"><b>Aceptado</b> por '+esc(d.aceptado_por || '')+
+        (d.aceptado_el ? ' el '+esc(fechaHora(d.aceptado_el)) : '')+'.</div>'
+      : '')+
+    '</td></tr></tbody></table></body></html>');
+  w.document.close();
+  /* Se espera a que la ventana tenga el documento montado antes de pedir la
+     impresión: sin esto, Safari abre el diálogo con la página en blanco. */
+  setTimeout(() => { try { w.focus(); w.print(); } catch(_){ } }, 350);
 }
 
 async function vistaPublica(ref){
@@ -2349,7 +2493,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.10-1';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.10-2';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -6413,6 +6557,52 @@ function vistaAlmacen(){
         '<div class="mini">'+
           esc([a.marca, a.referencia, a.proveedor].filter(Boolean).join(' · ') || 'Sin más datos')+
         '</div>'+
+        /* ---- Los importes, en la lista (10-12-2026) ----
+           DAVID: «una vez revisado almacén, sigue sin salir los números en la
+           casilla de vista previa de cada producto.»
+
+           Y es cosa mía. El 09-12 pidió «que salga el precio de compra y coste
+           en cada producto» y lo puse en la ficha de dentro, que hay que abrir
+           material por material. Donde se mira de un vistazo es en la lista, y
+           la lista no llevaba ni un importe: foto, nombre, código, familia y
+           existencias, y nada más.
+
+           Solo para gestión, como todo lo que lleva precios. Un técnico abre
+           esta misma pantalla para mover material y no tiene que ver lo que
+           cuesta ni a cuánto se vende.
+
+           Lo que no esté puesto se dice en vez de salir un cero: un cero en un
+           coste parece un dato y es un hueco, y de los costes cuelga el margen
+           de cada presupuesto. */
+        (esGestion()
+          ? (() => {
+              const ac = articuloConCoste(a.id) || a;
+              const compra = ac.precio_compra != null ? Number(ac.precio_compra) : null;
+              const log    = ac.logistica != null ? Number(ac.logistica) : null;
+              const coste  = ac.coste != null ? Number(ac.coste) : null;
+              const pv     = precioVentaMaterial(a.id);
+              const trozos = [];
+              trozos.push(coste != null
+                ? 'Coste <b>'+eur(coste)+'</b>'
+                : '<span style="color:var(--mal)">Sin coste puesto</span>');
+              /* El desglose solo si aporta algo: con cero de logística, el
+                 coste y el precio de compra son el mismo número y repetirlo es
+                 ruido. */
+              if (compra != null && log != null && log > 0)
+                trozos.push('compra '+eur(compra)+' + logística '+eur(log));
+              if (pv != null){
+                trozos.push('venta <b>'+eur(pv)+'</b>');
+                if (coste != null && coste > 0){
+                  const m = Math.round((pv - coste) * 100) / 100;
+                  const pct = Math.round((m / pv) * 1000) / 10;
+                  trozos.push('margen '+eur(m)+' ('+String(pct).replace('.', ',')+' % de la venta)');
+                }
+              } else if (coste != null) {
+                trozos.push('<span style="color:var(--mal)">sin precio de venta</span>');
+              }
+              return '<div class="mini" style="margin-top:2px">'+trozos.join(' · ')+'</div>';
+            })()
+          : '')+
         '<div class="mini">'+
           (e.porSitio.length
             ? esc(e.porSitio.map(s => s.nombre+': '+s.cantidad).join(' · '))
