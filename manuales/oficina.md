@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.11-1
+Versión 2026.12.11-2
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -1332,6 +1332,81 @@ el historial lo dice y lo vuelves a mandar.
 
 El contrato de mantenimiento también tiene su botón de WhatsApp, en la lista de
 contratos.
+
+---
+
+## 8 ter. Productos en kit (11 de diciembre de 2026)
+
+Lo pidió David el 09-12: «en almacén tengo unos productos que son en kit y
+quiero poder crear productos en kit».
+
+### Qué es un kit aquí
+
+**Un kit es una receta, no una caja.** En el almacén están el motor, el cuadro y
+la cremallera; el kit es la lista de lo que lleva un automatismo completo, con
+sus cantidades. Eso tiene tres consecuencias, y conviene tenerlas claras antes
+de montar el primero:
+
+1. **Un kit no tiene existencias propias.** No se compra, ni se traspasa, ni se
+   gasta un kit: se gastan sus piezas. Si lo intentas, la base no te deja y te
+   dice por qué. No es un capricho de la pantalla: si se pudiera, el almacén
+   diría que hay 3 kits y 0 motores, que es imposible.
+2. **El coste del kit no se teclea.** Es la suma de sus piezas y se mantiene
+   solo. Si mañana sube el motor, suben todos los kits que lo llevan sin que
+   nadie se acuerde de tocarlos.
+3. **El precio de venta sí es tuyo y cerrado.** Un kit se vende por menos que
+   sus piezas sueltas, y ese descuento lo decides tú. La aplicación te dice
+   cuánto saldría sumando piezas, al lado, para que puedas comparar.
+
+### Cómo se monta uno
+
+1. Almacén, abre el material (o da uno de alta y guárdalo).
+2. Marca **Este material es un kit**.
+3. Abajo aparece la lista. Añade sus piezas una a una, con las unidades que
+   lleva cada una.
+4. Verás tres números: **coste sumando piezas**, **lo que saldrían sueltas** y
+   **el precio del kit**. Si quieres poner la suma como precio, hay un botón;
+   no se pone solo a propósito.
+
+Un par de cosas que la aplicación no te deja hacer, y están puestas así:
+
+- **Un kit no puede llevar otro kit.** Suena útil y no lo es: un kit anidado
+  hace que el precio y el descuento de almacén dependan de dos reglas a la vez,
+  y es donde se cuela el error. Mete sus piezas una a una.
+- **Un kit con piezas dentro no deja de ser kit** hasta que le quites las
+  piezas, para que no se queden colgadas.
+
+Si marcas como kit un material que tenía unidades apuntadas, la aplicación te
+avisa antes: esas unidades se quedarán ahí y solo podrás regularizarlas con un
+ajuste.
+
+### El kit en un presupuesto
+
+Eliges el kit en el desplegable de material (sale con «KIT ·» delante) y se
+despliega **lo que lleva**, con todo marcado. Desde ahí:
+
+- **desmarcas lo que no vaya** en esa oferta,
+- **cambias las cantidades** que hagan falta.
+
+En el presupuesto sale **una sola línea** con el kit y su importe, y debajo la
+lista de lo que incluye, **sin precio por pieza**. Es como lo pidió David: no
+invita a regatear componente por componente.
+
+Dos detalles que importan al dinero:
+
+- **El coste de la línea es el de las piezas que van**, no el de la receta
+  entera. Si quitas las fotocélulas, el coste baja y el margen que ves es el de
+  verdad.
+- **El precio no cambia solo** al desmarcar piezas. Lo ajustas tú si procede.
+
+### Y al cerrar la visita
+
+Se descuentan **las piezas, no el kit**. Y no las de la receta: **las que de
+verdad iban en esa oferta**. Si el presupuesto fue sin fotocélulas, no se
+descuentan fotocélulas.
+
+Si un kit no lleva piezas dentro, al cerrar no se descuenta nada y la aplicación
+te lo dice, en vez de callárselo.
 
 ---
 

@@ -31,7 +31,7 @@ El buscador no busca solo en los títulos: busca también dentro del texto, y te
 enseña el trozo donde aparece la palabra para que sepas si te sirve antes de
 abrirlo. Escribe «furgoneta», «dintel» o «acta» y lo verás.
 
-> **Versión de la aplicación que describe este manual: 2026.12.11-1**
+> **Versión de la aplicación que describe este manual: 2026.12.11-2**
 > La tuya la tienes arriba del todo de esta misma pantalla. Si no coinciden, la
 > aplicación te lo dice ahí y hay que avisar a la oficina. Cuando salga la barra
 > amarilla diciendo que hay una versión nueva, dale a **Recargar ahora**.
@@ -1942,6 +1942,29 @@ Dar de alta materiales nuevos y poner precios es cosa de oficina. Tú mueves.
 
 ---
 
+## 8 bis. Los kits, lo que te toca saber (11 de diciembre de 2026)
+
+En el almacén hay ahora **kits**: un automatismo completo, por ejemplo. En la
+lista salen con «KIT ·» delante del nombre.
+
+Lo único que tienes que tener claro son dos cosas.
+
+**Un kit no tiene existencias.** No puedes hacer una entrada, una salida ni un
+traspaso de un kit: el kit es la lista de lo que lleva, y lo que está en la
+furgoneta son sus piezas. Si lo intentas, la aplicación te lo dice. Mueve las
+piezas: el motor, el cuadro, la cremallera.
+
+**Al apuntar material en el parte, puedes apuntar el kit.** Y al cerrar la
+visita se descuentan **sus piezas**, no el kit. Si la oferta de ese trabajo iba
+sin fotocélulas, no se te descuentan fotocélulas: se descuenta lo que de verdad
+llevaba.
+
+Si al cerrar te sale un aviso de que un kit no tiene piezas dentro, no es cosa
+tuya: avisa a la oficina para que se las ponga. Mientras no las tenga, de ese
+kit no se descuenta nada.
+
+---
+
 ## 9. Cinco cosas que se preguntan siempre
 
 **«Me he quedado a medias.»**
@@ -2006,4 +2029,4 @@ que mire ahí antes de nada. Puede ser eso.
 
 ---
 
-*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.11-1 de Safe2door*
+*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.11-2 de Safe2door*
