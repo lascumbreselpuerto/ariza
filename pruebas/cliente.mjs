@@ -255,6 +255,226 @@ paso('sin los datos de la empresa NO se ofrece descargar nada', sinEmpresa.hay =
 paso('pero la oferta se sigue viendo y se puede aceptar',
   /PR-7001/.test(sinEmpresa.txt) && /aceptamos/i.test(sinEmpresa.txt));
 
+/* ================================================================
+   4. Qué datos de la empresa hacen falta de verdad
+   ================================================================
+   DAVID, 11-12-2026: «el que no salga el botón de descarga del presupuesto si
+   no lleva el NIF es un problema ya que hay momentos donde se oferta sin ese
+   dato y se solicita a la hora de facturar. Lo que sí es imprescindible es el
+   nombre, el teléfono y el correo.»
+
+   Yo había puesto razón social + NIF. Su criterio es el correcto para una
+   OFERTA: un presupuesto no es una factura, y lo que el cliente necesita es
+   saber quién se lo manda y cómo contestar. El NIF sale si está y no bloquea
+   si no está.
+
+   Y para que no vuelva la duda: el NIF que se mira es el DE LA EMPRESA. El del
+   cliente no se pide en ningún momento, y eso también se comprueba aquí. */
+bloque('Qué datos de la empresa hacen falta');
+
+const conEmpresa = (cambios) => pag.evaluate(async (c) => {
+  const g = window.__T;
+  const d = await g.sb.rpc('presupuesto_publico', { p_token:'CLIENTE12345' }).then(r => r.data);
+  Object.keys(c).forEach(k => { if (c[k] === null) delete d.empresa[k]; else d.empresa[k] = c[k]; });
+  const rpc = g.sb.rpc.bind(g.sb);
+  g.sb.rpc = (n, a) => n === 'presupuesto_publico'
+    ? Promise.resolve({ data: d, error: null }) : rpc(n, a);
+  await g.vistaPresupuestoPublico('CLIENTE12345');
+  await new Promise(r => setTimeout(r, 450));
+  const hay = !!document.getElementById('pb-pdf');
+  g.sb.rpc = rpc;
+  return hay;
+}, cambios);
+
+paso('SIN NIF el botón SÍ sale: se puede ofertar sin ese dato',
+  (await conEmpresa({ nif:'' })) === true);
+paso('y sin NIF ni domicilio tampoco se bloquea',
+  (await conEmpresa({ nif:'', domicilio:'', cp:'', poblacion:'', provincia:'' })) === true);
+paso('sin el nombre de la empresa NO sale: hay que saber quién oferta',
+  (await conEmpresa({ razon_social:'' })) === false);
+paso('sin teléfono NO sale: el cliente tiene que poder llamar',
+  (await conEmpresa({ telefono:'' })) === false);
+paso('sin correo NO sale: tiene que poder contestar',
+  (await conEmpresa({ email:'' })) === false);
+paso('y con los tres puestos sale, aunque falte todo lo demás',
+  (await conEmpresa({ nif:'', domicilio:'', cp:'', poblacion:'', provincia:'', web:'' })) === true);
+
+/* El documento sin NIF: sale, y no escribe «NIF» a secas ni un hueco. */
+const sinNif = await pag.evaluate(async () => {
+  const g = window.__T;
+  const d = await g.sb.rpc('presupuesto_publico', { p_token:'CLIENTE12345' }).then(r => r.data);
+  d.empresa.nif = '';
+  let html = '';
+  const abrir = window.open;
+  window.open = () => ({ document:{ write: t => { html += t; }, close(){} }, focus(){}, print(){} });
+  g.documentoOfertaCliente(d);
+  await new Promise(r => setTimeout(r, 400));
+  window.open = abrir;
+  return html;
+});
+paso('el documento se hace igual sin NIF', sinNif.length > 500);
+paso('y no deja un «NIF» suelto sin número',
+  !/NIF\s*(·|<|$)/.test(sinNif), (sinNif.match(/NIF.{0,12}/) || ['limpio'])[0]);
+paso('pero la razón social sigue estando', /Ariza Puertas y Automatismos/.test(sinNif));
+
+/* El NIF del CLIENTE: no se pide, no se usa y no sale. */
+const pedirNifCliente = await pag.evaluate(() => {
+  const c = document.getElementById('publica-in');
+  return (c ? c.innerText : '') + ' ' +
+    [...document.querySelectorAll('#publica-in input')].map(x => x.id + ' ' + (x.placeholder||'')).join(' ');
+});
+paso('al cliente no se le pide su NIF para nada',
+  !/NIF|CIF|DNI/i.test(pedirNifCliente),
+  (pedirNifCliente.match(/NIF|CIF|DNI/i) || ['no se le pide'])[0]);
+
+/* ================================================================
+   5. Mandar por WhatsApp
+   ================================================================
+   DAVID: «¿Y sería posible el enviar por WhatsApp?» Sí, con un enlace wa.me
+   que abre WhatsApp con el mensaje ya escrito. Lo que se fija aquí es el
+   número, que es donde falla esto: un número con espacios, sin prefijo o de un
+   fijo manda el mensaje a ninguna parte. */
+bloque('Mandar por WhatsApp');
+
+const wa = await pag.evaluate(() => {
+  const g = window.__T;
+  const n = t => g.telInternacional(t);
+  return {
+    espana:     n('661 352 795'),
+    conGuiones: n('661-352-795'),
+    conPrefijo: n('+34 661 352 795'),
+    fijo:       n('956 123 456'),
+    deFuera:    n('+351 912 345 678'),
+    corto:      n('123'),
+    vacio:      n(''),
+    nulo:       n(null),
+    movil6:     g.pareceMovil('661352795'),
+    movil7:     g.pareceMovil('711352795'),
+    esFijo:     g.pareceMovil('956123456'),
+    enlace:     g.enlaceWhatsApp('661 352 795', 'Hola, ¿qué tal?'),
+    sinTel:     g.enlaceWhatsApp('', 'Hola'),
+    boton:      g.botonWhatsApp('661352795', 'Texto', 'Mandar'),
+    botonFijo:  g.botonWhatsApp('956123456', 'Texto', 'Mandar'),
+    botonSinTel: g.botonWhatsApp('', 'Texto', 'Mandar'),
+  };
+});
+paso('un móvil español sin prefijo se le pone el 34', wa.espana === '34661352795', wa.espana);
+paso('los guiones y los espacios no estorban', wa.conGuiones === '34661352795', wa.conGuiones);
+paso('un número que ya trae el prefijo no se le pone dos veces',
+  wa.conPrefijo === '34661352795', wa.conPrefijo);
+paso('un número de fuera se respeta tal cual', wa.deFuera === '351912345678', wa.deFuera);
+paso('un número demasiado corto no vale', wa.corto === '', '«'+wa.corto+'»');
+paso('sin teléfono no se inventa nada', wa.vacio === '' && wa.nulo === '');
+paso('un 6 y un 7 son móviles en España', wa.movil6 === true && wa.movil7 === true);
+paso('UN 9 ES UN FIJO, y eso se sabe', wa.esFijo === false);
+paso('el enlace es de wa.me, con el número y el texto',
+  /^https:\/\/wa\.me\/34661352795\?text=/.test(wa.enlace), wa.enlace.slice(0, 55));
+paso('y el texto va codificado, que si no se corta en el primer espacio',
+  /Hola%2C%20/.test(wa.enlace));
+paso('sin teléfono no hay enlace', wa.sinTel === '');
+paso('el botón se pinta con su enlace', /wa\.me/.test(wa.boton) && /Mandar/.test(wa.boton));
+paso('abre en otra pestaña, para no perder lo que estés haciendo',
+  /target="_blank"/.test(wa.boton));
+paso('CON UN FIJO AVISA de que WhatsApp puede no encontrarlo',
+  /parece un fijo/.test(wa.botonFijo));
+paso('y sin teléfono no se pinta ningún botón: uno que no funciona es peor',
+  wa.botonSinTel === '');
+
+/* ---- Y los cuatro sitios, en pantalla ----
+   Lo de arriba comprueba el enlace; esto comprueba que el botón EXISTE donde
+   David lo va a buscar. Las dos cosas hacen falta: un enlace perfecto que no
+   sale en ninguna pantalla no sirve de nada. */
+bloque('Los cuatro sitios donde sale el botón');
+
+/* Esta pestaña entra COMO LA OFICINA, no como el cliente: hasta aquí la prueba
+   navegaba con #P-... y en ese estado no hay sesión, así que no hay presupuestos
+   ni contratos cargados y los botones no podían salir. Es el mismo error que
+   tapa la mitad de los fallos de pantalla: probar una cosa desde el sitio
+   equivocado. (11-12-2026) */
+const pag2 = await ctx.newPage();
+pag2.on('pageerror', e => errores.push('JS(oficina): '+e.message));
+await pag2.goto(URL_APP);
+await pag2.waitForTimeout(2000);
+
+const sitios = await pag2.evaluate(async () => {
+  const g = window.__T, S = g.S;
+  const out = {};
+
+  /* 1. El presupuesto: el diálogo de mandárselo al cliente es dlgEnlacePresu.
+     dlgDocumentoPresu es el paso anterior, el del formato, y ahí no va este
+     botón: la prueba estaba mirando la pantalla equivocada.
+
+     Y el cliente tiene que EXISTIR: el presupuesto sembrado apuntaba a un
+     «cli-30» que no está en la siembra base, así que clienteDe no devolvía
+     nada y el botón no podía salir por falta de teléfono, no por un fallo del
+     código. */
+  const cli = S.clientes[0];
+  await g.sb.from('clientes').update({ telefono:'661352795' }).eq('id', cli.id);
+  await g.sb.from('presupuestos').update({ cliente_id: cli.id }).eq('token', 'CLIENTE12345');
+  await g.cargar();
+  const pz = (S.presupuestos || []).find(x => x.token === 'CLIENTE12345');
+  if (pz){
+    g.dlgEnlacePresu(pz.id);
+    await new Promise(r => setTimeout(r, 500));
+    const d = document.getElementById('dlg');
+    out.presupuesto = d ? d.innerText.replace(/\s+/g, ' ') : '';
+    out.presuBoton = !!document.querySelector('[data-act="pz-whatsapp"]');
+    g.cerrarDlg();
+    await new Promise(r => setTimeout(r, 200));
+  }
+
+  /* 2. El parte de una visita cerrada, y 3. el aviso de que vas de camino. */
+  const av = {
+    id:'wa-av', tipo:'averia', estado:'cerrado', prioridad:'normal',
+    tecnico_id:'usuario-admin', cliente_id: cli.id,
+    puerta_id: S.puertas[0] ? S.puertas[0].id : null,
+    descripcion:'La puerta no cierra', trabajo:'Cambiada la banda',
+    contacto_nombre:'Mariano el conserje', contacto_telefono:'661352795',
+    creado:new Date().toISOString(), cerrado:new Date().toISOString(), horas:2,
+  };
+  S.avisos.unshift(av);
+  out.parte = String(g.accionesAsis(av, false) || "");
+  /* Para el aviso de camino la visita tiene que estar SIN cerrar: a toro pasado
+     no se avisa de que vas. */
+  const abierta = Object.assign({}, av, { id:'wa-ab', estado:'tecnico_asignado', cerrado:null });
+  S.avisos.unshift(abierta);
+  out.camino = g.tarjetaTrabajo(abierta) || '';
+  out.caminoCerrada = g.tarjetaTrabajo(av) || '';
+  S.avisos = S.avisos.filter(x => x.id !== 'wa-av' && x.id !== 'wa-ab');
+
+  /* 4. El contrato. */
+  S.contratos = S.contratos || [];
+  S.contratos.unshift({ id:'wa-c', cliente_id: cli.id, referencia:'CT-900',
+    token:'CONTRATO12345', fecha_vencimiento:'2027-12-31', estado:'activo',   /* 'activo', no 'vigente': es lo que mira estadoReal */
+    creado:new Date().toISOString() });
+  S.tab = 'contratos'; g.pintar();
+  await new Promise(r => setTimeout(r, 700));
+  const v = document.getElementById('vista');
+  out.contrato = v ? v.innerHTML : '';
+  S.contratos = S.contratos.filter(x => x.id !== 'wa-c');
+  S.tab = 'trabajo'; g.pintar();
+  await new Promise(r => setTimeout(r, 300));
+  return out;
+});
+
+paso('1. EL PRESUPUESTO tiene su botón de WhatsApp', sitios.presuBoton === true);
+paso('   y el diálogo explica que lo mandas tú, no la aplicación',
+  /no puede saber si le diste a enviar/i.test(sitios.presupuesto || ''));
+paso('2. EL PARTE de la visita tiene el suyo',
+  /wa\.me/.test(sitios.parte || '') && /parte por WhatsApp/i.test(sitios.parte || ''));
+paso('   con el resumen de lo que se hizo dentro del mensaje',
+  /Cambiada%20la%20banda/.test(sitios.parte || ''));
+paso('3. AVISAR DE QUE VOY sale en la visita sin cerrar',
+  /wa\.me/.test(sitios.camino || '') && /Avisar de que voy/.test(sitios.camino || ''));
+paso('   preguntando si hay alguien para abrir, que es a lo que se llama',
+  /abrirnos/.test(decodeURIComponent(sitios.camino || '')));
+paso('   y NO sale en una visita ya cerrada: a toro pasado no se avisa',
+  !/Avisar de que voy/.test(sitios.caminoCerrada || ''));
+paso('4. EL CONTRATO tiene el suyo, con su enlace',
+  /wa\.me/.test(sitios.contrato || ''), /wa\.me/.test(sitios.contrato||'') ? '' : 'no sale');
+paso('   y el mensaje lleva el enlace del contrato, no el de la aplicación',
+  /C-CONTRATO12345/.test(decodeURIComponent(sitios.contrato || '')));
+
 console.log('\n'+ok+' bien, '+mal+' mal.');
 const graves = errores.filter(x => !/fonts\.googleapis|ERR_TUNNEL|ERR_NAME|net::ERR|provocado por la prueba/.test(x));
 if (graves.length) console.log('Errores de JavaScript:\n'+graves.join('\n'));
