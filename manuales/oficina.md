@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.10-1
+Versión 2026.12.10-2
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -1254,6 +1254,24 @@ se le ha puesto ese mismo número como precio de compra y la logística vacía, 
 que la suma da exactamente lo que había. Ningún presupuesto ni ninguna
 valoración ha cambiado de importe.
 
+**Los importes, ahora en la lista** (10 de diciembre de 2026). No hace falta
+abrir cada material: en el listado, debajo del nombre, cada uno lleva su coste,
+el desglose de compra y logística cuando lo tiene, el precio de venta y el
+margen en euros y en porcentaje. Lo pidió David el 09-12 y se había puesto solo
+dentro de la ficha, que obligaba a abrirlos uno a uno.
+
+Fíjate en el margen: va **sobre la venta**, no sobre el coste. Un recargo del
+40 % deja un margen del 28,6 %, no del 40 %. Confundir los dos es creer que se
+gana más de lo que se gana.
+
+Lo que no esté valorado sale en rojo como **Sin coste puesto**, en vez de un
+cero. Un cero parece un dato y es un hueco, y de esos costes cuelga el margen
+de todos los presupuestos. Esa lista te dice de un vistazo lo que falta por
+valorar.
+
+Nada de esto lo ve un técnico: él abre la misma pantalla para mover material y
+no le salen importes.
+
 **Las entradas.** Cuando llega un pedido, se mete como entrada. **Mientras no
 haya entradas, el almacén está a cero y los márgenes de las visitas salen
 mal**, porque el material entra sin coste real.
@@ -1267,6 +1285,29 @@ Ciérralas cuando las resuelvas: una petición a medias se queda ahí para siemp
 
 **Las furgonetas.** Cada furgoneta es un almacén. El material se descuenta del
 almacén que corresponda cuando el técnico lo escanea en el parte.
+
+---
+
+## 8 bis. El presupuesto que se lleva el cliente (10 de diciembre de 2026)
+
+Dos cosas del correo del presupuesto.
+
+**El botón que sobraba, fuera.** Los tres correos que salen a gente de fuera (el
+presupuesto, el contrato de mantenimiento y la copia del parte) terminaban en un
+botón «Abrir ARIZA SAT» que llevaba al cliente a la pantalla de acceso. No tiene
+usuario ahí ni lo va a tener. Ya no sale. Los correos internos no cambian.
+
+**El botón que faltaba.** En la página de su presupuesto, el cliente tiene ahora
+**Descargar el presupuesto**: se abre el documento y su navegador lo guarda en
+PDF o lo imprime. Lleva la razón social, el NIF y el domicilio de la empresa, el
+detalle, los totales, las condiciones y la validez. No lleva coste ni margen.
+
+**Lo que tienes que tener puesto para que ese botón salga:** los datos de la
+empresa en **Equipo**, al menos la razón social y el NIF. Si falta alguno de los
+dos, el botón no se ofrece: antes que un presupuesto sin los datos de quien lo
+emite, ninguno. Y esos datos se cogen de Equipo, no están escritos en la
+pantalla, así que el día que cambie el domicilio o el teléfono se cambia ahí una
+vez y los presupuestos de los clientes cambian solos.
 
 ---
 

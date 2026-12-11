@@ -31,7 +31,7 @@ El buscador no busca solo en los títulos: busca también dentro del texto, y te
 enseña el trozo donde aparece la palabra para que sepas si te sirve antes de
 abrirlo. Escribe «furgoneta», «dintel» o «acta» y lo verás.
 
-> **Versión de la aplicación que describe este manual: 2026.12.10-1**
+> **Versión de la aplicación que describe este manual: 2026.12.10-2**
 > La tuya la tienes arriba del todo de esta misma pantalla. Si no coinciden, la
 > aplicación te lo dice ahí y hay que avisar a la oficina. Cuando salga la barra
 > amarilla diciendo que hay una versión nueva, dale a **Recargar ahora**.
@@ -1789,6 +1789,42 @@ aplicación te lo avisa en ese mismo punto.
 
 ---
 
+## 7 ter. Lo que recibe el cliente (10 de diciembre de 2026)
+
+Dos cosas que cambian, y las dos las vas a oír de boca de un cliente antes que
+de nadie.
+
+### El correo ya no lleva el botón que no servía
+
+Hasta hoy, los correos que salen al cliente (el presupuesto, el contrato de
+mantenimiento y la copia del parte) terminaban en un botón que decía «Abrir
+ARIZA SAT» y le llevaba a la pantalla de acceso de la aplicación. Un cliente no
+tiene usuario ahí y no lo va a tener nunca, así que ese botón solo servía para
+que te llamara preguntando qué clave tiene que poner.
+
+Ya no está. Lo que sí lleva el correo del presupuesto es su botón de siempre,
+el que abre la oferta. Los correos que te llegan a ti y al equipo no cambian: el
+botón de abrir la aplicación sigue ahí, porque a vosotros sí os sirve.
+
+### El cliente puede descargarse el presupuesto
+
+En la página de su presupuesto, debajo del detalle, hay un botón nuevo:
+**Descargar el presupuesto**. Se abre el documento y el navegador le deja
+guardarlo en PDF o imprimirlo. Es el documento completo: razón social, NIF y
+domicilio de la empresa, el detalle línea por línea, los totales, las
+condiciones y hasta cuándo vale.
+
+Lo que **no** lleva, y conviene que lo sepas por si te lo preguntan: ni el
+coste ni el margen. Eso no sale de la aplicación hacia fuera por ningún sitio.
+
+Si un cliente te dice que no le aparece ese botón, no es cosa suya ni del
+teléfono que use: faltan los datos fiscales de la empresa, que los pone la
+oficina. Sin la razón social y el NIF el botón no se ofrece, porque un
+presupuesto sin esos datos no es un documento, es un papel con precios. Avisa a
+la oficina y lo resuelven en un minuto.
+
+---
+
 ## 8. El almacén
 
 Pestaña **Almacén**. Lo que ves de cada material es cuánto hay y **dónde**: en la nave, en tu furgoneta o en la de otro. Esa es la pregunta de todos los días.
@@ -1941,4 +1977,4 @@ que mire ahí antes de nada. Puede ser eso.
 
 ---
 
-*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.10-1 de Safe2door*
+*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.10-2 de Safe2door*
