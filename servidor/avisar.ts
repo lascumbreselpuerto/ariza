@@ -104,7 +104,28 @@ const TIPOS: Record<string, string> = {
   garantia: 'Garantía', falso: 'Desplazamiento en falso', urgencia: 'Urgencia fuera de horario',
 };
 
-function plantilla(titulo: string, lineas: string[][], texto: string, pie: string) {
+/* ---- El botón del final, y a quién se le pone (10-12-2026) ----
+   DAVID: «sigue apareciendo un enlace a la app que no pinta nada, ya te lleva a
+   la pantalla de acceso que el cliente no va a tener nunca.»
+
+   Tenía razón, y lo peor es que yo ya lo sabía: al montar el correo del
+   presupuesto escribí en un comentario que «la plantilla general termina en
+   Abrir ARIZA SAT, que al cliente no le sirve de nada», y en vez de arreglar la
+   plantilla puse el enlace bueno DEBAJO. Así que el cliente recibía los dos: el
+   que sirve y el que le lleva a una pantalla de acceso que no tiene.
+
+   Y no era solo el presupuesto. El mismo botón iba en el correo del CONTRATO DE
+   MANTENIMIENTO y en la COPIA DEL PARTE que se le manda al cliente al cerrar la
+   visita. Tres correos, el mismo botón, y los tres a gente de fuera de la casa.
+
+   Ahora el botón se pide. Los catorce correos internos no cambian: si no se dice
+   nada, sale «Abrir ARIZA SAT» como siempre, porque al equipo sí le sirve. Los
+   del cliente pasan SIN_BOTON y no lo llevan. */
+const SIN_BOTON = null;
+type Boton = { url: string; texto: string } | null | undefined;
+
+function plantilla(titulo: string, lineas: string[][], texto: string, pie: string,
+                   boton: Boton = undefined) {
   const filas = lineas.filter(l => l[1]).map(l =>
     `<tr><td style="padding:6px 14px 6px 0;color:#6B6560;font:13px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;white-space:nowrap;vertical-align:top">${l[0]}</td>
          <td style="padding:6px 0;color:#1C1817;font:15px/1.5 -apple-system,Segoe UI,Roboto,sans-serif">${l[1]}</td></tr>`).join('');
@@ -117,8 +138,9 @@ function plantilla(titulo: string, lineas: string[][], texto: string, pie: strin
       <h1 style="margin:0 0 4px;font:600 20px/1.3 -apple-system,Segoe UI,Roboto,sans-serif;color:#1C1817">${titulo}</h1>
       ${texto ? `<p style="margin:0 0 14px;font:15px/1.55 -apple-system,Segoe UI,Roboto,sans-serif;color:#45403C">${texto}</p>` : ''}
       <table style="border-collapse:collapse;width:100%">${filas}</table>
-      <a href="${APP}" style="display:inline-block;margin-top:18px;background:${AMARILLO};color:#1C1817;text-decoration:none;
-         font:600 15px -apple-system,Segoe UI,Roboto,sans-serif;padding:10px 18px;border-radius:6px">Abrir ARIZA SAT</a>
+      ${boton === null ? '' : `
+      <a href="${boton ? boton.url : APP}" style="display:inline-block;margin-top:18px;background:${AMARILLO};color:#1C1817;text-decoration:none;
+         font:600 15px -apple-system,Segoe UI,Roboto,sans-serif;padding:10px 18px;border-radius:6px">${boton ? boton.texto : 'Abrir ARIZA SAT'}</a>`}
     </div>
     <div style="padding:12px 20px;border-top:1px solid #E3E0DC;color:#8A837D;font:12px/1.5 -apple-system,Segoe UI,Roboto,sans-serif">${pie}</div>
   </div></div>`;
@@ -493,7 +515,7 @@ Deno.serve(async (req) => {
       const cuerpo = plantilla(
         `Contrato de mantenimiento ${k.referencia || ''}`, filas,
         'Te adjuntamos las condiciones de tu contrato de mantenimiento. Puedes consultarlo en cualquier momento escaneando el código QR que figura en el documento impreso.',
-        'ARIZA puertas automáticas · arizapa.es') +
+        'ARIZA puertas automáticas · arizapa.es', SIN_BOTON) +
         (clausulas.length
           ? `<div style="max-width:560px;margin:0 auto;padding:18px 12px;color:#45403C;font:13px/1.6 -apple-system,Segoe UI,Roboto,sans-serif">
                <b style="display:block;margin-bottom:8px;color:#1C1817">Condiciones</b>
@@ -554,13 +576,16 @@ Deno.serve(async (req) => {
         ['Importe total', eur(pz.total) + ' (IVA incluido)'],
         ['Válido hasta', dia(pz.valido_hasta)],
       ];
-      /* El botón del correo lleva al presupuesto, no a la aplicación: la
-         plantilla general termina en «Abrir ARIZA SAT», que al cliente no le
-         sirve de nada. Por eso el enlace va en su propio bloque debajo. */
+      /* El único botón que ve el cliente es el de su presupuesto. El de la
+         aplicación se quita con SIN_BOTON: hasta el 10-12-2026 salían los dos y
+         el segundo le llevaba a una pantalla de acceso que no tiene. El enlace
+         va en su propio bloque debajo, más grande y con la dirección escrita
+         para poder copiarla, que es lo que vale cuando el correo se abre en un
+         móvil que bloquea los botones. */
       const cuerpo = plantilla(
         `Presupuesto ${pz.referencia || ''}`.trim(), filas,
-        'Le mandamos el presupuesto que nos pidió. Puede verlo entero, con su detalle, y aceptarlo o rechazarlo desde el enlace de abajo, sin instalar nada.',
-        'ARIZA puertas automáticas · arizapa.es · 661 352 795') +
+        'Le mandamos el presupuesto que nos pidió. Puede verlo entero, con su detalle, descargarlo en PDF y aceptarlo o rechazarlo desde el enlace de abajo, sin instalar nada.',
+        'ARIZA puertas automáticas · arizapa.es · 661 352 795', SIN_BOTON) +
         `<div style="max-width:560px;margin:0 auto;padding:4px 12px 24px;text-align:center">
            <a href="${url}" style="display:inline-block;background:${AMARILLO};color:#1C1817;text-decoration:none;
               font:600 16px -apple-system,Segoe UI,Roboto,sans-serif;padding:13px 26px;border-radius:7px">
@@ -1083,7 +1108,7 @@ Deno.serve(async (req) => {
         `Parte de asistencia · ${p?.codigo || 'Ariza Puertas'}`,
         plantilla('Parte de la visita', cierre.filter(l => !['Cobro', 'Cerró la visita'].includes(l[0])),
           'Gracias por confiar en Ariza Puertas y Automatismos. Este es el resumen de la visita.',
-          'Si algo no cuadra, responde a este correo.'));
+          'Si algo no cuadra, responde a este correo.', SIN_BOTON));
 
       // La oficina pide la copia del cliente y nada más
       if (tipo === 'parte') {

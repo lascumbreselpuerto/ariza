@@ -1191,6 +1191,8 @@ declare
   v_adj    jsonb;
   v_cliente text;
   v_puerta  text;
+  v_em     jsonb;
+  v_empresa jsonb;
 begin
   if p_token is null or length(p_token) < 8 then
     return jsonb_build_object('ok', false, 'motivo', 'sin_token');
@@ -1229,6 +1231,22 @@ begin
     from public.presupuesto_adjuntos a
    where a.presupuesto_id = p.id and a.publico;
 
+  -- ---- Quién emite la oferta (10-12-2026) ----
+  -- Nueve campos nombrados, no el objeto entero. Si la clave no está o le
+  -- falta algo, cada campo sale vacío y la aplicación decide qué hacer: no se
+  -- inventa aquí ningún dato de la empresa.
+  select valor into v_em from public.ajustes where clave = 'empresa';
+  v_empresa := jsonb_build_object(
+    'razon_social', coalesce(v_em->>'razon_social', ''),
+    'nif',          coalesce(v_em->>'nif', ''),
+    'domicilio',    coalesce(v_em->>'domicilio', ''),
+    'cp',           coalesce(v_em->>'cp', ''),
+    'poblacion',    coalesce(v_em->>'poblacion', ''),
+    'provincia',    coalesce(v_em->>'provincia', ''),
+    'telefono',     coalesce(v_em->>'telefono', ''),
+    'email',        coalesce(v_em->>'email', ''),
+    'web',          coalesce(v_em->>'web', ''));
+
   return jsonb_build_object(
     'ok', true,
     'referencia', p.referencia, 'titulo', p.titulo, 'descripcion', p.descripcion,
@@ -1242,6 +1260,7 @@ begin
     'condiciones', p.condiciones,
     'aceptado_el', p.aceptado_el, 'aceptado_por', p.aceptado_por,
     'rechazado_el', p.rechazado_el,
+    'empresa', v_empresa,
     'adjuntos', v_adj,
     'lineas', v_lineas);
 end;
@@ -6639,6 +6658,11 @@ create trigger avisos_avisar_obra_lista
 comment on function public.avisar_obra_lista() is
   'Al cerrar la última visita de una obra presupuestada: vuelca el importe en '
   'ella y avisa a la oficina y al grupo de que esa obra ya se puede facturar.';
+
+-- ---- La oferta que descarga el cliente (presupuesto-pdf.sql, 10-12-2026) ----
+comment on function public.presupuesto_publico(text) is
+  'La oferta como la ve el cliente por su enlace, con los datos de quien la emite '
+  'para que se pueda descargar como documento. Nunca devuelve coste ni margen.';
 
 -- ---- La hora se cobra segun el cliente (tarifa-cliente.sql, 29-11-2026) ----
 -- El precio de la hora sale del precio propio del cliente, si lo tiene; si no,
