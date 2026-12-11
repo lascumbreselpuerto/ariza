@@ -2370,7 +2370,7 @@ async function cargar(){
      siquiera aparece. Los artículos CON su coste se leen aparte de la vista del
      catálogo, que es la que no los trae, y solo para quien puede verlos. */
   if (esGestion()){
-    const [pr, pl, ar, tx, pe, pv, ad, pcb] = await Promise.all([
+    const [pr, pl, ar, tx, pe, pv, ad, pcb, akt] = await Promise.all([
       sb.from('presupuestos').select('*').order('creado', { ascending:false }).range(0, 4999),
       sb.from('presupuesto_lineas').select('*').order('orden').range(0, 19999),
       sb.from('articulos').select('*').order('descripcion').range(0, 19999),
@@ -2384,6 +2384,11 @@ async function cargar(){
          puede faltar según desde dónde se abra el papel. La tabla es pequeña
          por definición: solo guarda cambios posteriores al envío. */
       sb.from('presupuesto_cambios').select('*').order('cuando', { ascending:false }).range(0, 4999),
+      /* Lo que lleva cada kit (servidor/kits.sql, 11-12-2026). Se trae entero
+         con el catálogo porque se usa en tres sitios a la vez: la ficha del
+         artículo, el presupuesto y el descuento al cerrar la visita. La tabla
+         es pequeña: unas pocas piezas por kit. */
+      sb.from('articulo_kit').select('*').order('orden').range(0, 9999),
     ]);
     S.presuAdjuntos = ad.error ? [] : (ad.data || []);
     S.sinAdjuntos = !!ad.error;
@@ -2403,8 +2408,16 @@ async function cargar(){
        ejecutado su SQL, la aplicación sigue funcionando sin ellos. */
     S.textosPresu = tx.error ? [] : (tx.data || []);
     S.sinTextos = !!tx.error;
+    /* Las piezas de los kits, agrupadas por kit: es como se consultan siempre
+       (dame lo que lleva este kit) y así no hay que filtrar en cada pintada. */
+    S.sinKits = !!akt.error;
+    S.piezasKit = {};
+    if (!akt.error) (akt.data || []).forEach(x => {
+      (S.piezasKit[x.kit_id] = S.piezasKit[x.kit_id] || []).push(x);
+    });
   } else {
     S.sinPresupuestos = true; S.presupuestos = []; S.presuLineas = []; S.articulos = [];
+    S.sinKits = true; S.piezasKit = {};
     S.textosPresu = []; S.sinTextos = true;
     S.presuEnvios = []; S.presuVisitas = []; S.sinSeguimiento = true;
     S.presuAdjuntos = []; S.sinAdjuntos = true;
@@ -2519,7 +2532,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.11-1';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.11-2';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -5664,6 +5677,11 @@ const QUE_HACE_FALTA = [
     que:'El rastro de lo que se cambia en un presupuesto ya mandado',
     pierdes:'Un presupuesto mandado se puede cambiar igual, pero no queda apuntado quién lo '+
             'cambió ni qué importe tenía antes, que es justo lo que te respalda si se discute.' },
+  { marca:'sinKits', fichero:'kits.sql',
+    que:'Productos en kit',
+    pierdes:'No se pueden crear kits, así que un automatismo completo se mete pieza a pieza en '+
+            'cada presupuesto, con el riesgo de olvidar una, y el almacén no sabe lo que lleva '+
+            'un conjunto.' },
   { marca:'sinCosteProducto', fichero:'coste-producto.sql',
     que:'Precio de compra y logística, por separado',
     pierdes:'La ficha pide un solo precio de compra, que es el coste. Los portes van '+
@@ -8568,9 +8586,15 @@ function dlgLineaPresu(tipo){
     '<div class="campos">'+
     '<div class="campo full"><label for="pl-art">Material</label><select id="pl-art">'+
       '<option value="">Lo escribo a mano</option>'+
-      cat.map(a => '<option value="'+a.id+'">'+esc(a.descripcion + (a.codigo ? ' · '+a.codigo : ''))+
+      cat.map(a => '<option value="'+a.id+'">'+
+        (esKit(a) ? 'KIT · ' : '')+
+        esc(a.descripcion + (a.codigo ? ' · '+a.codigo : ''))+
         (a.coste != null ? ' · coste '+a.coste+' €' : ' · sin coste cargado')+'</option>').join('')+
       '</select></div>'+
+    /* ---- Lo que lleva el kit, para esta oferta (11-12-2026) ----
+       Se rellena al elegir un kit en el desplegable de arriba: ver el
+       escuchador del final de este diálogo. Aquí nace vacío. */
+    '<div class="campo full" id="pl-kit" hidden></div>'+
     '<div class="campo full"><label for="pl-desc">Cómo sale en el presupuesto</label>'+
       '<input id="pl-desc" type="text" maxlength="160" placeholder="Se rellena solo al elegir"></div>'+
     '<div class="campo"><label for="pl-cant">Cantidad</label>'+
@@ -8601,10 +8625,339 @@ function dlgLineaPresu(tipo){
       foto_ruta: ficha ? (ficha.foto_ruta || null) : null,
       cantidad: cant, unidad: a ? (a.unidad || 'ud') : 'ud', precio: prec, dto: 0,
       coste: a && a.coste != null ? Number(a.coste) : 0 };
+    /* ---- Si es un kit, se lleva su lista (11-12-2026) ----
+       Las piezas elegidas van en la línea, no se leen del catálogo: esta oferta
+       puede ir sin fotocélulas y la receta seguir llevándolas. Y el DETALLE, que
+       es lo que el cliente lee debajo del concepto, se escribe con esa lista:
+       una línea con lo que lleva, sin precios por pieza, que es como David
+       quiere que salga. */
+    if (ficha && esKit(ficha)){
+      const piezas = piezasElegidasDelKit(ficha.id);
+      l.kit_piezas = piezas;
+      l.detalle = textoPiezasKit(piezas) || l.detalle;
+      /* El coste de la línea es el de LAS PIEZAS QUE VAN, no el de la receta
+         entera: si no, quitar las fotocélulas dejaría el margen mintiendo. */
+      const cos = costeDePiezasElegidas(piezas);
+      if (cos != null) l.coste = cos;
+    }
     l.importe = importeLinea(l);
     S.presu.lineas.push(l);
     pintarPresupuesto();
   });
+  /* Al elegir el material, si es un kit se despliega lo que lleva. Va aquí y no
+     en el despachador general porque este desplegable solo existe mientras el
+     diálogo está abierto. */
+  const selArt = document.getElementById('pl-art');
+  if (selArt) selArt.addEventListener('change', () => pintarKitEnLinea(selArt.value));
+}
+
+/* ===== El kit dentro de una línea de presupuesto (11-12-2026) =====
+   DAVID: «incluir o no incluir estos productos, incluso aumentar su cantidad».
+   Así que la receta se trae como propuesta, con todo marcado, y desde aquí se
+   quita lo que no vaya y se cambian las cantidades. */
+function pintarKitEnLinea(artId){
+  const caja = document.getElementById('pl-kit');
+  if (!caja) return;
+  const a = artId ? (articuloConCoste(artId) || articuloDe(artId)) : null;
+  if (!a || !esKit(a)){ caja.hidden = true; caja.innerHTML = ''; return; }
+  const ps = piezasDeKitCompletas(a.id);
+  caja.hidden = false;
+  if (!ps.length){
+    caja.innerHTML = '<div class="sin-ficha">Este kit no lleva ninguna pieza todavía. '+
+      'Se mete en el presupuesto como un material normal.</div>';
+    return;
+  }
+  caja.innerHTML = '<label>Lo que lleva el kit</label>'+
+    '<p class="pista" style="margin:0 0 8px">Desmarca lo que no vaya en esta oferta y cambia las '+
+    'cantidades que hagan falta. En el presupuesto sale <b>una sola línea</b> con el kit, y debajo '+
+    'la lista de lo que incluye, sin precio por pieza.</p>'+
+    '<div class="lista-simple">'+
+    ps.map((x, i) =>
+      '<div class="fila" style="gap:8px;padding:5px 0;border-bottom:1px solid var(--line);flex-wrap:wrap">'+
+        '<label class="fila sp" style="gap:8px;align-items:center;cursor:pointer">'+
+          '<input type="checkbox" class="pl-kit-va" data-art="'+esc(x.fila.articulo_id)+'" '+
+            'checked style="width:17px;height:17px">'+
+          '<span>'+esc(x.art ? x.art.descripcion : 'Pieza que ya no está en el catálogo')+
+          (x.costeLinea == null
+            ? ' <span class="mini" style="color:var(--mal)">sin coste</span>' : '')+
+          '</span></label>'+
+        '<input type="number" class="pl-kit-uds" step="any" min="0" '+
+          'value="'+esc(x.cantidad)+'" data-art="'+esc(x.fila.articulo_id)+'" '+
+          'style="width:84px" aria-label="Unidades">'+
+        '<span class="mini">'+esc(x.art ? (x.art.unidad || 'ud') : '')+'</span>'+
+      '</div>').join('')+
+    '</div>'+
+    '<p class="mini" style="margin:8px 0 0">Precio del kit: <b>'+
+      (a.precio_venta != null ? eur(a.precio_venta) : 'sin precio propio')+'</b>'+
+      (ventaSumandoPiezas(a.id) != null
+        ? ' · sumando las piezas sueltas de la receta saldría '+eur(ventaSumandoPiezas(a.id))
+        : '')+
+    '. El precio de arriba no cambia solo al desmarcar piezas: lo ajustas tú si procede.</p>';
+}
+
+/* Lo que se ha dejado marcado, leído de la pantalla en el momento de añadir. */
+function piezasElegidasDelKit(kitId){
+  const caja = document.getElementById('pl-kit');
+  const base = piezasDeKitCompletas(kitId);
+  if (!caja || caja.hidden) return base.map(x => ({ articulo_id: x.fila.articulo_id,
+    descripcion: x.art ? x.art.descripcion : '', unidad: x.art ? (x.art.unidad||'ud') : 'ud',
+    cantidad: x.cantidad }));
+  const out = [];
+  [...caja.querySelectorAll('.pl-kit-va')].forEach(c => {
+    if (!c.checked) return;
+    const art = c.dataset.art;
+    const uds = parseFloat((caja.querySelector('.pl-kit-uds[data-art="'+art+'"]') || {}).value);
+    if (!(uds > 0)) return;
+    const b = base.find(x => x.fila.articulo_id === art);
+    out.push({ articulo_id: art,
+               descripcion: b && b.art ? b.art.descripcion : '',
+               unidad: b && b.art ? (b.art.unidad || 'ud') : 'ud',
+               cantidad: uds });
+  });
+  return out;
+}
+
+/* La lista que lee el cliente debajo del concepto. Sin precios: una línea con
+   el kit y lo que lleva, que es como David pidió que saliera. */
+function textoPiezasKit(piezas){
+  if (!piezas || !piezas.length) return '';
+  return 'Incluye: '+piezas.map(p =>
+    (Number(p.cantidad) !== 1 ? String(p.cantidad).replace('.', ',')+' '+(p.unidad||'ud')+' de ' : '')+
+    p.descripcion).join('; ')+'.';
+}
+
+/* El coste de las piezas que de verdad van. Null si a alguna le falta: un coste
+   al que le falta un sumando no es un coste. */
+function costeDePiezasElegidas(piezas){
+  if (!piezas || !piezas.length) return null;
+  let t = 0;
+  for (const p of piezas){
+    const a = articuloConCoste(p.articulo_id);
+    if (!a || a.coste == null) return null;
+    t += Number(a.coste) * Number(p.cantidad || 0);
+  }
+  return Math.round(t * 100) / 100;
+}
+
+/* ===================================================================
+   PRODUCTOS EN KIT                                        11-12-2026
+   ===================================================================
+   Un kit es una receta: la lista de lo que lleva un conjunto. Las piezas están
+   en el almacén y el kit no tiene existencias propias.
+
+   El COSTE del kit no se teclea: lo mantiene la base sumando sus piezas, y lo
+   recalcula sola cuando sube el precio de una de ellas. Aquí solo se lee.
+
+   El PRECIO DE VENTA sí es propio y cerrado, porque un kit se vende a un precio
+   que no es la suma de los precios sueltos. La pantalla dice cuánto sería
+   sumando piezas, al lado, para poder comparar; aplicarlo o no lo decide David.
+   =================================================================== */
+const esKit = a => !!(a && a.es_kit);
+const piezasDeKit = kitId => (S.piezasKit || {})[kitId] || [];
+/* Las piezas con su artículo y sus importes resueltos, listas para pintar. Una
+   pieza cuyo artículo ya no esté en el catálogo se devuelve igual, marcada: es
+   mejor que desaparezca de la vista y nadie sepa que el kit está incompleto. */
+function piezasDeKitCompletas(kitId){
+  return piezasDeKit(kitId).map(k => {
+    const art = articuloConCoste(k.articulo_id) || articuloDe(k.articulo_id) || null;
+    const coste = art && art.coste != null ? Number(art.coste) : null;
+    const pv = art ? precioVentaMaterial(k.articulo_id) : null;
+    return { fila: k, art, cantidad: Number(k.cantidad) || 0,
+             coste, costeLinea: coste == null ? null : Math.round(coste * k.cantidad * 100) / 100,
+             pv, pvLinea: pv == null ? null : Math.round(pv * k.cantidad * 100) / 100,
+             perdida: !art };
+  });
+}
+/* Lo que valdría el kit sumando el precio de venta de sus piezas. Devuelve null
+   si a alguna le falta el precio: una suma con un sumando de menos no es un
+   precio, es un número que engaña. */
+function ventaSumandoPiezas(kitId){
+  const ps = piezasDeKitCompletas(kitId);
+  if (!ps.length || ps.some(x => x.pvLinea == null)) return null;
+  return Math.round(ps.reduce((t, x) => t + x.pvLinea, 0) * 100) / 100;
+}
+/* Y el coste sumando piezas, para enseñarlo aunque la base no lo haya guardado
+   todavía (por ejemplo en la pantalla, justo después de añadir una). */
+function costeSumandoPiezas(kitId){
+  const ps = piezasDeKitCompletas(kitId);
+  if (!ps.length || ps.some(x => x.costeLinea == null)) return null;
+  return Math.round(ps.reduce((t, x) => t + x.costeLinea, 0) * 100) / 100;
+}
+
+/* La lista de piezas dentro de la ficha del artículo. */
+function bloquePiezasKit(a){
+  const ps = piezasDeKitCompletas(a.id);
+  const cos = costeSumandoPiezas(a.id);
+  const ven = ventaSumandoPiezas(a.id);
+  let h = '<div id="x-piezas">';
+  if (!ps.length)
+    h += '<div class="sin-ficha">Este kit todavía no lleva nada. Añade sus piezas abajo: '+
+         'mientras esté vacío, en un presupuesto sale como un material cualquiera.</div>';
+  else {
+    h += '<div class="lista-simple">';
+    ps.forEach(x => {
+      h += '<div class="fila" style="gap:8px;padding:6px 0;border-bottom:1px solid var(--line);flex-wrap:wrap">'+
+        '<span class="sp">'+
+          (x.perdida
+            ? '<b style="color:var(--mal)">Una pieza que ya no está en el catálogo</b>'
+            : '<b>'+esc(x.art.descripcion)+'</b>'+
+              (x.art.codigo ? ' <span class="chip gris sin">'+esc(x.art.codigo)+'</span>' : ''))+
+          '<span class="mini" style="display:block">'+
+            esc(String(x.cantidad).replace('.', ','))+' '+esc(x.art ? (x.art.unidad||'ud') : '')+
+            (x.costeLinea != null
+              ? ' · coste '+eur(x.costeLinea)
+              : ' · <span style="color:var(--mal)">sin coste puesto</span>')+
+          '</span>'+
+        '</span>'+
+        '<input type="number" step="any" min="0.01" value="'+esc(x.cantidad)+'" '+
+          'data-act="x-pieza-cant" data-fila="'+x.fila.id+'" style="width:88px" '+
+          'aria-label="Cantidad">'+
+        '<button type="button" class="btn sm plana" data-act="x-pieza-quitar" '+
+          'data-fila="'+x.fila.id+'">Quitar</button>'+
+      '</div>';
+    });
+    h += '</div>';
+    /* Los dos números que de verdad se miran al montar un kit: lo que cuesta
+       por dentro y a cuánto saldría si se vendieran las piezas por separado.
+       El segundo es el que dice si el precio cerrado del kit tiene sentido. */
+    h += '<div class="cifras" style="margin-top:10px">'+
+      '<div class="cifra"><b>'+(cos == null ? '—' : eur(cos))+'</b>'+
+        '<span>Coste, sumando piezas</span></div>'+
+      '<div class="cifra"><b>'+(ven == null ? '—' : eur(ven))+'</b>'+
+        '<span>Si se vendieran sueltas</span></div>'+
+      '<div class="cifra"><b>'+(a.precio_venta != null ? eur(a.precio_venta) : '—')+'</b>'+
+        '<span>Precio del kit</span></div></div>';
+    if (cos == null)
+      h += '<p class="mini" style="margin:8px 0 0;color:var(--mal)">Alguna pieza no tiene coste '+
+        'puesto, así que el kit tampoco lo tiene. Y sin coste no hay margen: ni de este kit ni '+
+        'de los presupuestos donde salga.</p>';
+    if (ven != null)
+      h += '<p class="mini" style="margin:8px 0 0">'+
+        '<button type="button" class="btn sm" data-act="x-kit-precio" data-v="'+ven+'">'+
+        'Poner '+eur(ven)+' como precio del kit</button> '+
+        'No se pone solo: un kit suele venderse por menos que sus piezas sueltas, y ese '+
+        'descuento lo decides tú.</p>';
+  }
+  /* Añadir una pieza. Fuera de la lista los kits (no se anidan, y la base lo
+     impide) y el propio artículo. */
+  const libres = (S.articulos || [])
+    .filter(x => x.activo !== false && x.id !== a.id && !x.es_kit)
+    .filter(x => !piezasDeKit(a.id).some(k => k.articulo_id === x.id))
+    .sort((p, q) => (p.descripcion||'').localeCompare(q.descripcion||'', 'es'));
+  h += '<div class="fila" style="gap:8px;margin-top:12px;flex-wrap:wrap">'+
+    '<select id="x-pieza-nueva" style="flex:1 1 220px"><option value="">Añadir una pieza…</option>'+
+    libres.map(x => '<option value="'+x.id+'">'+esc(x.descripcion)+
+      (x.codigo ? ' · '+esc(x.codigo) : '')+
+      (x.coste != null ? ' · '+eur(x.coste) : ' · sin coste')+'</option>').join('')+
+    '</select>'+
+    '<input type="number" id="x-pieza-uds" step="any" min="0.01" value="1" style="width:88px" '+
+      'aria-label="Unidades">'+
+    '<button type="button" class="btn sm pri" data-act="x-pieza-anadir" data-id="'+a.id+'">'+
+      'Añadir</button></div>'+
+    (libres.length ? '' : '<p class="mini" style="margin:6px 0 0">No queda material que añadir: '+
+      'o ya está todo dentro, o lo que falta son otros kits, y un kit no puede llevar otro kit.</p>')+
+    '</div>';
+  return h;
+}
+
+/* Repinta SOLO la lista de piezas, sin rehacer la ficha: lo que el usuario
+   lleve escrito en los demás campos se queda donde estaba. Misma razón que la
+   foto del artículo. */
+function pintarPiezasKit(id){
+  const hueco = document.getElementById('x-piezas');
+  const a = articuloConCoste(id) || articuloDe(id);
+  if (!hueco || !a) return;
+  const nuevo = bloquePiezasKit(a);
+  /* bloquePiezasKit devuelve el div entero, así que se sustituye el nodo. */
+  const tmp = document.createElement('div');
+  tmp.innerHTML = nuevo;
+  const dentro = tmp.firstElementChild;
+  if (dentro) hueco.replaceWith(dentro);
+}
+
+async function marcarArticuloKit(id, quiere){
+  const a = articuloDe(id);
+  if (!a) return;
+  /* Un kit-receta no tiene existencias. Si este artículo tiene unidades
+     apuntadas, se avisa ANTES de marcarlo: la base deja marcarlo, pero luego
+     esas unidades solo se podrán regularizar con un ajuste, y es mejor saberlo
+     ahora que descubrirlo cuando no cuadre el inventario. */
+  if (quiere){
+    const e = existenciasDe(id);
+    if (e && e.total > 0){
+      const sigue = confirm('«'+a.descripcion+'» tiene '+e.total+' '+(a.unidad||'ud')+
+        ' apuntadas en el almacén.\n\nUn kit que se monta en casa no tiene existencias '+
+        'propias: las tienen sus piezas. Si lo marcas como kit, esas unidades se quedan '+
+        'ahí y solo podrás regularizarlas con un ajuste.\n\n¿Lo marcas como kit igualmente?');
+      if (!sigue){
+        const c = document.getElementById('x-kit');
+        if (c) c.checked = false;
+        return;
+      }
+    }
+  }
+  try {
+    const { error } = await sb.from('articulos').update({ es_kit: !!quiere }).eq('id', id);
+    if (error) throw error;
+    await cargar();
+    dlgArticulo(id);
+    toast(quiere ? 'Ahora es un kit. Añádele sus piezas.' : 'Ya no es un kit.');
+  } catch(e){
+    const c = document.getElementById('x-kit');
+    if (c) c.checked = !quiere;
+    fallo(e);
+  }
+}
+
+async function anadirPiezaKit(kitId){
+  const art = val('x-pieza-nueva');
+  const uds = parseFloat(val('x-pieza-uds'));
+  if (!art){ toast('Elige la pieza que quieres añadir.'); return; }
+  if (!(uds > 0)){ toast('Pon cuántas unidades lleva.'); return; }
+  try {
+    const n = piezasDeKit(kitId).length;
+    const { error } = await sb.from('articulo_kit').insert({
+      kit_id: kitId, articulo_id: art, cantidad: uds, orden: n + 1, creado_por: yo() });
+    if (error) throw error;
+    await cargar();
+    pintarPiezasKit(kitId);
+    toast('Pieza añadida.');
+  } catch(e){ fallo(e); }
+}
+
+async function cambiarCantidadPieza(filaId, uds){
+  if (!(uds > 0)){ toast('La cantidad tiene que ser mayor que cero. Para sacarla, dale a Quitar.'); return; }
+  try {
+    const { error } = await sb.from('articulo_kit').update({ cantidad: uds }).eq('id', filaId);
+    if (error) throw error;
+    const fila = Object.values(S.piezasKit || {}).flat().find(x => x.id === filaId);
+    await cargar();
+    if (fila) pintarPiezasKit(fila.kit_id);
+  } catch(e){ fallo(e); }
+}
+
+async function quitarPiezaKit(filaId){
+  const fila = Object.values(S.piezasKit || {}).flat().find(x => x.id === filaId);
+  if (!fila) return;
+  try {
+    const { error } = await sb.from('articulo_kit').delete().eq('id', filaId);
+    if (error) throw error;
+    await cargar();
+    pintarPiezasKit(fila.kit_id);
+    toast('Pieza quitada del kit.');
+  } catch(e){ fallo(e); }
+}
+
+async function ponerPrecioKit(valor){
+  const id = (S.artAbierto || null);
+  if (!id) return;
+  try {
+    const { error } = await sb.from('articulos').update({ precio_venta: valor }).eq('id', id);
+    if (error) throw error;
+    await cargar();
+    dlgArticulo(id);
+    toast('Precio del kit puesto en '+eur(valor)+'. Puedes cambiarlo a mano.');
+  } catch(e){ fallo(e); }
 }
 
 /* La foto del producto. Va al cubo «ofertas» y no al de fotos de puertas
@@ -9181,6 +9534,10 @@ async function guardarPresupuesto(emitiendo){
         cantidad: Number(l.cantidad || 0), dto: Number(l.dto || 0),
         variante: l.variante || null, km: l.km != null ? Number(l.km) : null,
         foto_ruta: l.foto_ruta || null,
+        /* Las piezas del kit de ESTA línea. Si todavía no está ejecutado
+           kits.sql, la columna no existe y mandarla haría fallar el guardado
+           entero del presupuesto: por eso solo va cuando la hay. (11-12-2026) */
+        ...(S.sinKits ? {} : { kit_piezas: l.kit_piezas || null }),
         unidad: l.unidad || 'ud', precio: Number(l.precio || 0),
         importe: Number(l.importe || 0), coste: Number(l.coste || 0) }));
       const { error } = await sb.from('presupuesto_lineas').insert(filas);
@@ -29944,6 +30301,9 @@ function dlgArticulo(id, inicial){
      petición de un técnico: lo que él escribió y el código de barras que leyó,
      para no teclearlo otra vez (08-11-2026). */
   FOTO_ESPERANDO = null;   /* una foto a medio poner no se arrastra a otra ficha */
+  /* Cuál es el artículo abierto: lo necesita el botón que pone el precio del
+     kit, que se pulsa dentro de este mismo diálogo. (11-12-2026) */
+  S.artAbierto = id || null;
   const ini = inicial || {};
   /* Si se viene de crear un proveedor, «inicial» trae TODO lo que había
      escrito, no solo lo de una petición: se vuelve a pintar tal cual estaba.
@@ -30070,6 +30430,34 @@ function dlgArticulo(id, inicial){
       : '')+
     '<div class="campo full"><label for="x-notas">Notas internas</label><input id="x-notas" type="text" maxlength="200" value="'+esc(a&&a.notas?a.notas:'')+'"><span class="pista">No salen en el presupuesto</span></div>'+
     '</div>'+
+    /* ===== El producto en kit (11-12-2026) =====
+       DAVID, 09-12-2026: «En almacén tengo unos productos que son en kit y
+       quiero poder crear productos en kit, los cuales estarán compuestos de
+       varios productos.»
+
+       Un kit aquí es UNA RECETA: la lista de lo que lleva un conjunto. Las
+       piezas están en el almacén; el kit no tiene existencias propias, y la
+       base lo impide (servidor/kits.sql), no solo esta pantalla.
+
+       Solo gestión, porque esto es coste y precio. Y solo en un artículo YA
+       GUARDADO: las piezas cuelgan de su id, así que en uno nuevo primero se
+       guarda y luego se le ponen. Decirlo es mejor que enseñar una lista que
+       no se puede usar. */
+    (S.sinKits || !esGestion() ? '' :
+      '<div class="grupo"><h3>¿Es un kit?</h3>'+
+      '<p class="mini" style="margin:0 0 10px">Un kit es un conjunto que montas tú con material '+
+      'del almacén: un automatismo completo, por ejemplo. Aquí se dice <b>lo que lleva</b>, y al '+
+      'meterlo en un presupuesto sale en una línea con su lista debajo, pudiendo quitar lo que no '+
+      'haga falta.</p>'+
+      (!a || !a.id
+        ? '<div class="sin-ficha">Guarda primero el material y vuelve a abrirlo: las piezas de un '+
+          'kit se cuelgan de él, así que necesita existir antes.</div>'
+        : '<label class="fila" style="gap:8px;align-items:center;cursor:pointer;margin-bottom:10px">'+
+          '<input type="checkbox" id="x-kit"'+(a.es_kit ? ' checked' : '')+
+          ' data-act="x-kit-marcar" data-id="'+a.id+'" style="width:18px;height:18px">'+
+          '<span>Este material es un kit</span></label>'+
+          (a.es_kit ? bloquePiezasKit(a) : ''))+
+      '</div>')+
     /* Lo que convierte el almacén en un catálogo de ventas: la foto y el
        párrafo que lee el cliente. Se escribe UNA vez, aquí, y se repite solo
        en cada presupuesto donde salga este material. */
@@ -34748,15 +35136,65 @@ function materialesDelForm(){
    cada guardado, una visita que se guarda cuatro veces descontaría cuatro.
    Y se rehace entero, igual que las líneas del parte, para que reabrir y volver
    a cerrar no deje movimientos de más. */
+/* ---- Un kit se descuenta por sus piezas (11-12-2026) ----
+   DAVID, preguntado por qué se descuenta al cerrar la visita: «lo que diga cada
+   kit». Los suyos son recetas, así que se descuentan sus piezas.
+
+   De dónde salen las piezas, por este orden:
+     1. Las de ESTE material, si se apuntaron al meterlo (kit_piezas). Son las
+        que de verdad se pusieron, y pueden no ser las de la receta: esa oferta
+        iba sin fotocélulas.
+     2. Si no hay, la receta del catálogo.
+   Y la cantidad se multiplica: dos kits son dos motores.
+
+   Un kit comprado montado (kit_descuenta = 'kit') se descuenta él mismo, como
+   cualquier material. Hoy no hay ninguno, pero el día que lo haya funciona sin
+   tocar nada. */
+function materialesEnPiezas(mats){
+  const out = [];
+  (mats || []).forEach(m => {
+    const art = m.articulo_id ? articuloDe(m.articulo_id) : null;
+    if (!art || !esKit(art) || (art.kit_descuenta || 'piezas') !== 'piezas'){
+      out.push(m);
+      return;
+    }
+    const uds = Number(m.cantidad) || 0;
+    let piezas = [];
+    try {
+      piezas = Array.isArray(m.kit_piezas) ? m.kit_piezas
+             : (m.kit_piezas ? JSON.parse(m.kit_piezas) : []);
+    } catch(_){ piezas = []; }
+    if (!piezas.length)
+      piezas = piezasDeKit(art.id).map(k => ({ articulo_id: k.articulo_id, cantidad: k.cantidad }));
+    /* Un kit sin piezas no descuenta nada, y eso no se traga en silencio: se
+       devuelve con una marca para poder decirlo al cerrar. */
+    if (!piezas.length){ out.push(Object.assign({}, m, { kitVacio: true })); return; }
+    piezas.forEach(p => out.push({
+      articulo_id: p.articulo_id,
+      cantidad: (Number(p.cantidad) || 0) * uds,
+      deKit: art.descripcion }));
+  });
+  return out;
+}
+
 async function descontarMaterialDelParte(a, mats){
   if (S.sinAlmacen) return { bajas:0, aviso:'' };
-  const conArticulo = (mats || []).filter(m => m.articulo_id && m.cantidad > 0);
+  /* Los kits se abren en sus piezas antes de descontar: ver materialesEnPiezas. */
+  const enPiezas = materialesEnPiezas(mats);
+  const kitsVacios = enPiezas.filter(m => m.kitVacio)
+    .map(m => (articuloDe(m.articulo_id) || {}).descripcion || 'un kit');
+  const conArticulo = enPiezas.filter(m => m.articulo_id && m.cantidad > 0 && !m.kitVacio);
   /* Primero se tiran los movimientos que este mismo parte hubiera generado antes */
   try {
     await sb.from('movimientos_material').delete()
       .eq('aviso_id', a.id).in('motivo', ['obra','averia']);
   } catch(_){ /* si no se pueden borrar, mejor no duplicar: se sale */ }
-  if (!conArticulo.length) return { bajas:0, aviso:'' };
+  if (!conArticulo.length)
+    return { bajas:0,
+             aviso: kitsVacios.length
+               ? 'No se ha descontado nada de '+kitsVacios.join(', ')+': es un kit sin piezas '+
+                 'dentro. Ponle sus piezas en el almacén para que la próxima vez se descuente solo.'
+               : '' };
 
   /* El material sale de donde lo lleva quien hace la visita: su furgoneta. Si
      todavía no tenía, se crea ahora, que es cuando hace falta. */
@@ -34786,11 +35224,14 @@ async function descontarMaterialDelParte(a, mats){
       bajas++;
     } catch(_){ /* una línea que falle no puede impedir cerrar la visita */ }
   }
-  return { bajas, origen: origen.nombre,
-           aviso: negativos.length
-             ? 'Se ha descontado más de lo que constaba en '+origen.nombre+' de: '+
-               negativos.join(', ')+'. Revisa el inventario cuando puedas.'
-             : '' };
+  const avisos = [];
+  if (negativos.length)
+    avisos.push('Se ha descontado más de lo que constaba en '+origen.nombre+' de: '+
+      negativos.join(', ')+'. Revisa el inventario cuando puedas.');
+  if (kitsVacios.length)
+    avisos.push('No se ha descontado nada de '+kitsVacios.join(', ')+': es un kit sin piezas '+
+      'dentro. Ponle sus piezas en el almacén para que la próxima vez se descuente solo.');
+  return { bajas, origen: origen.nombre, aviso: avisos.join(' ') };
 }
 
 async function guardarCierre(a, cerrando, corrigiendo){
@@ -37351,6 +37792,17 @@ document.addEventListener('drop', e => {
   else if (unoSolo && valen.length > 1)
     toast('Ahí cabe uno: subo «'+(mando[0].name || '')+'».');
 });
+/* ---- Lo que se escribe en un recuadro dentro de un diálogo (11-12-2026) ----
+   El despachador de abajo escucha CLICS, y un número que se teclea no genera un
+   clic útil: genera un «change» al salir del campo. La cantidad de una pieza de
+   un kit se teclea, así que necesita este escuchador aparte. Sin él la casilla
+   se podía cambiar en pantalla y no se guardaba nada, que es peor que no poder
+   cambiarla. */
+dlgForm.addEventListener('change', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  if (b.dataset.act === 'x-pieza-cant')
+    await cambiarCantidadPieza(b.dataset.fila, parseFloat(b.value));
+});
 dlgForm.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act;
@@ -38077,6 +38529,12 @@ dlgForm.addEventListener('click', async e => {
     presupuestoDesdeAsistencia(av);
     return;
   }
+  /* ---- Los productos en kit (11-12-2026) ---- */
+  if (a === 'x-kit-marcar'){ await marcarArticuloKit(b.dataset.id, !!b.checked); return; }
+  if (a === 'x-pieza-anadir'){ await anadirPiezaKit(b.dataset.id); return; }
+  if (a === 'x-pieza-quitar'){ await quitarPiezaKit(b.dataset.fila); return; }
+  if (a === 'x-pieza-cant'){ await cambiarCantidadPieza(b.dataset.fila, parseFloat(b.value)); return; }
+  if (a === 'x-kit-precio'){ await ponerPrecioKit(parseFloat(b.dataset.v)); return; }
   if (a === 'quitar-foto-art'){
     if (!armar(b, 'Confirmar')) return;
     const art = articuloDe(b.dataset.id);
