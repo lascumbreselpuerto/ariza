@@ -1739,12 +1739,26 @@ async function vistaPresupuestoPublico(tok){
      los navegadores saben guardar como PDF y es lo mismo que hace la oficina
      con sus documentos. Así no hay dos documentos distintos que mantener.
 
-     Solo sale si la oferta trae los datos de la empresa: un presupuesto sin la
-     razón social y el NIF de quien lo emite no es un documento, es un papel con
-     precios, y es mejor no ofrecer la descarga que dar eso por bueno. Los datos
-     salen de Equipo, no escritos aquí: servidor/presupuesto-pdf.sql. */
+     QUÉ DATOS HACEN FALTA, corregido el 11-12-2026. Yo exigía la razón social y
+     el NIF. DAVID: «el que no salga el botón de descarga del presupuesto si no
+     lleva el NIF es un problema ya que hay momentos donde se oferta sin ese dato
+     y se solicita a la hora de facturar. Lo que sí es imprescindible es el
+     nombre, el teléfono y el correo.»
+
+     Es su criterio y es el correcto para una OFERTA: un presupuesto no es una
+     factura, y lo que el cliente necesita de un presupuesto es saber quién se lo
+     manda y cómo contestar. El NIF sale en el documento si está puesto, y si no
+     está no bloquea nada.
+
+     Nota de por si acaso: el NIF que se mira aquí es el DE LA EMPRESA, el de
+     Equipo, nunca el del cliente. El presupuesto no pide el NIF del cliente en
+     ningún momento: ni para verlo, ni para descargarlo, ni para aceptarlo.
+
+     Los datos salen de Equipo, no escritos aquí: servidor/presupuesto-pdf.sql. */
   const em = d.empresa || {};
-  const hayEmpresa = !!(String(em.razon_social || '').trim() && String(em.nif || '').trim());
+  const hayEmpresa = !!(String(em.razon_social || '').trim() &&
+                        String(em.telefono || '').trim() &&
+                        String(em.email || '').trim());
   if (hayEmpresa)
     h += '<div class="tarjeta" style="text-align:center">'+
       '<button class="btn" id="pb-pdf" style="width:100%">Descargar el presupuesto</button>'+
@@ -2493,7 +2507,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.10-2';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.11-1';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -3652,6 +3666,64 @@ function limpiaTel(t){
   const s = String(t || '').trim().replace(/[^\d+]/g, '');
   return /^\+?\d{6,}$/.test(s) ? s : '';
 }
+/* ===== Mandar cosas por WhatsApp (11-12-2026) =====
+   DAVID: «¿Y sería posible el enviar por WhatsApp?»
+
+   Sí, y por el camino que no cuesta nada ni depende de nadie: un enlace wa.me
+   que abre WhatsApp con el número del cliente y el mensaje ya escrito. David lo
+   lee, lo retoca si quiere y le da a enviar.
+
+   POR QUÉ ASÍ Y NO AUTOMÁTICO. Mandar un WhatsApp desde el servidor, sin que
+   nadie esté delante, exige la API de WhatsApp Business: cuenta de empresa,
+   verificación del negocio en Meta, cada plantilla de mensaje registrada y
+   aprobada por ellos, un proveedor y un coste por conversación. Eso es un
+   proyecto aparte con su alta y su factura mensual, y se decide con números
+   delante. Esto de aquí funciona hoy, en el móvil y en WhatsApp Web, sin dar de
+   alta nada.
+
+   LO QUE NO HACE, Y HAY QUE TENERLO CLARO: la aplicación no puede saber si el
+   mensaje se mandó de verdad. Abre WhatsApp y ahí se acaba lo que ella ve. Por
+   eso lo que se apunta es que SE ABRIÓ WhatsApp para mandarlo, con su fecha y
+   su número, que es lo único que de verdad ocurrió. Dar por enviado lo que no
+   consta enviado es lo que hace que un presupuesto se quede sin mandar y nadie
+   vuelva a mirarlo. */
+const PREFIJO_PAIS = '34';          // España. Si algún día hay clientes fuera, va a ajustes.
+/* El número como lo quiere wa.me: solo dígitos y con prefijo de país.
+   Nueve dígitos que empiezan por 6, 7, 8 o 9 son un número español sin prefijo
+   y se les pone el 34. Lo que ya venga con un + se respeta: puede ser de fuera. */
+function telInternacional(t){
+  const s = limpiaTel(t);
+  if (!s) return '';
+  if (s[0] === '+') return s.slice(1);
+  if (/^[6789]\d{8}$/.test(s)) return PREFIJO_PAIS + s;
+  return s;
+}
+/* En España los móviles empiezan por 6 o por 7. Un 8 o un 9 es un fijo, y en un
+   fijo WhatsApp casi nunca encuentra a nadie: no se esconde el botón por eso,
+   pero se avisa, que es más útil que un enlace que no abre ninguna conversación. */
+function pareceMovil(t){
+  const n = telInternacional(t);
+  if (!n) return false;
+  if (n.indexOf(PREFIJO_PAIS) === 0 && n.length === 11) return /^[67]/.test(n.slice(2));
+  return true;    // de fuera de España no se opina
+}
+function enlaceWhatsApp(tel, texto){
+  const n = telInternacional(tel);
+  if (!n) return '';
+  return 'https://wa.me/' + n + (texto ? '?text=' + encodeURIComponent(texto) : '');
+}
+/* El botón, igual en los cuatro sitios donde se usa. Devuelve cadena vacía si no
+   hay número: un botón que no puede funcionar es peor que ninguno. */
+function botonWhatsApp(tel, texto, etiqueta, clase){
+  const url = enlaceWhatsApp(tel, texto);
+  if (!url) return '';
+  return '<a class="btn '+(clase || 'sm plana')+'" href="'+esc(url)+'" target="_blank" '+
+    'rel="noopener" data-wa="1">'+esc(etiqueta || 'Mandar por WhatsApp')+'</a>'+
+    (pareceMovil(tel) ? ''
+      : '<span class="mini" style="color:var(--mal)">Ese número parece un fijo: '+
+        'WhatsApp puede no encontrarlo</span>');
+}
+
 function contactoDeAviso(a){
   if (!a) return null;
   const cliA = a.cliente_id ? clienteDe(a.cliente_id) : null;
@@ -4062,6 +4134,29 @@ function accionesAsis(a, firmada){
                : '<span class="mini" title="A este correo saldría">'+esc(mail)+'</span>'));
     else
       b.push('<span class="mini">Sin correo del cliente: no se le puede mandar el parte</span>');
+    /* ---- El parte por WhatsApp (11-12-2026) ----
+       Lo pidió David junto con el presupuesto. Aquí no hay enlace público del
+       parte, así que lo que va en el mensaje es el resumen de la visita: qué se
+       hizo, cuándo y por quién. El cliente lo quiere para saber que la avería
+       está resuelta, no para firmar nada.
+
+       Este sí es un enlace y no un botón: el texto no se puede retocar antes,
+       así que no hay nada que leer de la pantalla en el momento del clic. */
+    const cw = contactoDeAviso(a);
+    const telP = (cw && cw.telefono) || '';
+    if (telP){
+      const pu = a.puerta_id ? puertaDe(a.puerta_id) : null;
+      const txt = 'Buenos días:\n\nResumen de la visita'+
+        (pu && pu.codigo ? ' de la puerta '+pu.codigo : '')+
+        (a.cerrado ? ' del '+fechaCorta(String(a.cerrado).slice(0,10)) : '')+'.\n'+
+        (a.descripcion ? '\nLo que nos avisó: '+a.descripcion+'\n' : '')+
+        (a.trabajo ? '\nLo que se ha hecho: '+a.trabajo+'\n' : '')+
+        (a.pendiente ? '\nQueda pendiente: '+(a.pendiente_texto || 'lo indicado en el parte')+'\n' : '')+
+        '\nCualquier duda, quedamos a su disposición.\n\n'+
+        (datosEmpresa().razon_social || 'Ariza Puertas y Automatismos')+
+        (datosEmpresa().telefono ? '\n'+datosEmpresa().telefono : '');
+      b.push(botonWhatsApp(telP, txt, 'Mandar el parte por WhatsApp'));
+    }
   }
   /* ---- Corregir un parte ya cerrado (27-11-2026) ----
      David: «Poder editar una asistencia realizada… aun estando firmadas.
@@ -4213,6 +4308,28 @@ function tarjetaTrabajo(a){
       (limpiaTel(telSitio) && limpiaTel(telSitio) !== limpiaTel(tel)
         ? '<a class="btn sm" href="tel:'+esc(limpiaTel(telSitio))+'">Llamar al sitio'+
           (ceT && ceT.contacto_nombre ? ' ('+esc(ceT.contacto_nombre.split(/[\s,;·]+/)[0])+')' : '')+'</a>' : '')+
+      /* ---- «Voy de camino», por WhatsApp (11-12-2026) ----
+         Lo pidió David con el resto de los envíos por WhatsApp, y de los cuatro
+         es el que más llamadas ahorra: el cliente sabe que vas y no llama a la
+         oficina a preguntar, y tú no tienes que parar la furgoneta para marcar.
+
+         El mensaje va escrito y corto, que es lo que se lee en un WhatsApp. No
+         lleva hora de llegada a propósito: una hora que luego no se cumple es
+         peor que no decir ninguna, y en esta casa una avería se mete entre dos
+         trabajos y las horas se mueven. */
+      (() => {
+        if (a.cerrado || !limpiaTel(tel)) return '';
+        const pu = a.puerta_id ? puertaDe(a.puerta_id) : null;
+        const quien = (nombreTec(a.tecnico_id) || '').split(' ')[0];
+        const txt = 'Buenos días'+(cAv.nombre ? ', '+cAv.nombre.split(' ')[0] : '')+':\n\n'+
+          'Le escribo de '+(datosEmpresa().razon_social || 'Ariza Puertas y Automatismos')+'. '+
+          'Vamos de camino'+(pu && pu.ubicacion ? ' a '+pu.ubicacion : '')+
+          ' para '+(a.tipo === 'mantenimiento' ? 'el mantenimiento' : 'la avería')+
+          ' que tiene avisada'+(pu && pu.codigo ? ' (puerta '+pu.codigo+')' : '')+'.\n\n'+
+          (quien ? 'Va '+quien+'. ' : '')+
+          '¿Hay alguien en el sitio para abrirnos?';
+        return botonWhatsApp(tel, txt, 'Avisar de que voy', 'sm');
+      })()+
       (donde ? '<a class="btn sm" target="_blank" rel="noopener" href="'+esc(MAPA(donde))+'">Cómo llegar</a>' : '')+
       (a.puerta_id ? '<button class="btn sm" data-act="abrir" data-id="'+a.puerta_id+'">Ficha de la puerta</button>' : '')+
       /* ---- La pegatina, desde la furgoneta (09-11-2026) ----
@@ -4719,6 +4836,22 @@ function vistaContratos(){
           '<button class="btn sm" data-act="contrato-hoja" data-id="'+c.id+'">Ver contrato</button>'+
           '<button class="btn sm" data-act="contrato-firmar" data-id="'+c.id+'">'+(c.firmado_el?'Volver a firmar':'Firmar')+'</button>'+
           (cli.email ? '<button class="btn sm" data-act="contrato-enviar" data-id="'+c.id+'">Enviar al cliente</button>' : '')+
+          /* ---- El contrato por WhatsApp (11-12-2026) ----
+             El cuarto de los envíos que pidió David. Va el enlace del contrato,
+             el mismo que lleva impreso el QR del documento: con él el cliente ve
+             sus condiciones cuando quiera sin tener que buscar el papel. */
+          (() => {
+            if (!c.token || !limpiaTel(cli.telefono)) return '';
+            const em = datosEmpresa();
+            const txt = 'Buenos días:\n\nLe mandamos su contrato de mantenimiento'+
+              (c.referencia ? ' '+c.referencia : '')+'. Puede consultarlo cuando quiera aquí:\n'+
+              enlaceContrato(c.token)+
+              (c.fecha_vencimiento ? '\n\nVence el '+fechaCorta(c.fecha_vencimiento)+'.' : '')+
+              '\n\nQuedamos a su disposición.\n\n'+
+              (em.razon_social || 'Ariza Puertas y Automatismos')+
+              (em.telefono ? '\n'+em.telefono : '');
+            return botonWhatsApp(cli.telefono, txt, 'Mandar por WhatsApp');
+          })()+
           '<span class="sp"></span></div>') : '')+'</div>';
     });
     h += '</div>';
@@ -9137,6 +9270,9 @@ function dlgEnlacePresu(id, op){
      ficha del cliente, que es lo que había antes de que existieran. */
   const pre = cli ? contactoPrincipal(cli.id) : null;
   const mail = (pre && pre.email) || (cli ? (cli.email || '') : '');
+  /* El teléfono para WhatsApp: el del contacto al que va la oferta y, si no
+     tiene, el de la ficha del cliente. (11-12-2026) */
+  const telPresu = (pre && pre.telefono) || (cli ? (cli.telefono || '') : '');
   const destino = mail;
   const texto = 'Buenos días:\n\nLe mandamos el presupuesto '+(p.referencia||'')+', '+p.titulo+
     '.\nImporte total: '+eur(p.total)+' (IVA incluido).\n'+
@@ -9160,9 +9296,10 @@ function dlgEnlacePresu(id, op){
     (mail ? ' El correo que tenemos suyo es <b>'+esc(mail)+'</b>.' : ' No tenemos correo suyo en la ficha.')+'</p>'+
     '<p class="nota-oficina" style="margin:10px 0 0"><b>Los dos botones de abajo no hacen lo mismo.</b> '+
     '«Mandarlo por correo» lo manda ahora mismo desde el servidor, a la dirección que haya aquí abajo, '+
-    'con el enlace dentro. «Apuntar que lo entregué» no manda nada: deja escrito que salió por otro camino, '+
-    'que es lo que hace falta cuando se manda por WhatsApp o se deja en mano. El texto de arriba está ahí '+
-    'para eso, para copiarlo.</p>'+
+    'con el enlace dentro. «Mandarlo por WhatsApp» abre WhatsApp con el texto de arriba ya escrito, y lo '+
+    'mandas tú: la aplicación no puede saber si le diste a enviar, así que apunta que se abrió. '+
+    '«Apuntar que lo entregué» no manda nada: deja escrito que salió por otro camino, que es lo que hace '+
+    'falta cuando se deja en mano.</p>'+
     /* A quién va. En una obra hay varias personas y la oferta no siempre va a
        la misma: se elige de la lista, o se escribe la dirección a mano. */
     '<div class="campos" style="margin-top:10px">'+
@@ -9200,6 +9337,14 @@ function dlgEnlacePresu(id, op){
     '<button type="button" class="btn sm plana" data-act="pz-documento" data-id="'+p.id+'">Ver el documento</button>'+
     '<button type="button" class="btn sm plana" data-act="pz-marcar-enviado" data-id="'+p.id+'">'+
       'Apuntar que lo entregué</button>'+
+    /* ---- Por WhatsApp (11-12-2026) ----
+       Es un BOTÓN y no un enlace a propósito: así manda el texto que haya en el
+       recuadro de arriba en el momento de pulsarlo, con los retoques que se le
+       hayan hecho, y no el que se escribió al abrir el diálogo. */
+    (telInternacional(telPresu)
+      ? '<button type="button" class="btn sm" data-act="pz-whatsapp" data-id="'+p.id+'">'+
+        'Mandarlo por WhatsApp</button>'
+      : '')+
     '<span class="sp"></span><button type="button" class="btn plana" data-cerrar>Ahora no</button>'+
     '<button type="button" class="btn pri" data-act="pz-enviar-correo" data-id="'+p.id+'">'+
       'Mandarlo por correo</button>'+
@@ -9284,6 +9429,44 @@ async function marcarPresuEnviado(id){
     } catch(_){ /* sin historial, pero mandado */ }
     cerrarDlg(); await cargar(); pintar();
     toast('Anotado como mandado'+(c ? ' a '+c.nombre : (a ? ' a '+a : ''))+'.');
+  } catch(e){ fallo(e); }
+}
+
+/* ---- Mandar el presupuesto por WhatsApp (11-12-2026) ----
+   Abre WhatsApp con el texto que haya en el diálogo y apunta la salida. Lo que
+   se escribe en el historial es lo que de verdad ha pasado: que se abrió
+   WhatsApp. Si luego no se le dio a enviar, el historial lo dice y se puede
+   volver a mandar; lo que no se hace es escribir «entregado» de algo que la
+   aplicación no ha visto salir. */
+async function presuPorWhatsApp(id){
+  const p = presuDe(id);
+  if (!p) return;
+  const cli = p.cliente_id ? clienteDe(p.cliente_id) : null;
+  const cid = val('pe-cont') || null;
+  const c = cid ? contactoDe(cid) : (cli ? contactoPrincipal(cli.id) : null);
+  const tel = (c && c.telefono) || (cli ? (cli.telefono || '') : '');
+  const texto = val('pe-txt') || '';
+  const url = enlaceWhatsApp(tel, texto);
+  if (!url){ toast('No hay un teléfono válido al que mandarlo.'); return; }
+  /* Se abre ANTES de guardar: si el navegador va a bloquear la ventana, que lo
+     haga con el gesto del clic todavía vivo. Abriéndola después de un await,
+     Safari la bloquea siempre. */
+  const w = window.open(url, '_blank', 'noopener');
+  if (!w) toast('El navegador ha bloqueado la ventana de WhatsApp.');
+  try {
+    const ahora = new Date().toISOString();
+    const { error } = await sb.from('presupuestos').update({
+      estado: p.estado === 'emitido' ? 'enviado' : p.estado,
+      enviado_el: ahora, enviado_a: tel, contacto_id: cid,
+      actualizado: ahora }).eq('id', id);
+    if (error) throw error;
+    try {
+      await sb.from('presupuesto_envios').insert({ presupuesto_id: id, contacto_id: cid,
+        destino: tel, nombre: c ? c.nombre : null,
+        nota: 'Se abrió WhatsApp para mandarlo desde la aplicación', por: yo() });
+    } catch(_){ /* sin historial, pero abierto */ }
+    cerrarDlg(); await cargar(); pintar();
+    toast('WhatsApp abierto'+(c ? ' para '+c.nombre : '')+'. Dale a enviar allí.');
   } catch(e){ fallo(e); }
 }
 
@@ -37832,6 +38015,7 @@ dlgForm.addEventListener('click', async e => {
     cerrarDlg(); dlgEnlacePresu(b.dataset.id, op); return;
   }
   if (a === 'pz-marcar-enviado'){ await marcarPresuEnviado(b.dataset.id); return; }
+  if (a === 'pz-whatsapp'){ await presuPorWhatsApp(b.dataset.id); return; }
   if (a === 'pz-enviar-correo'){ await enviarPresupuesto(b.dataset.id, b); return; }
   if (a === 'pz-firmar'){ cerrarDlg(); dlgFirmarPresu(b.dataset.id); return; }
   if (a === 'pz-rechazado'){ cerrarDlg(); dlgRechazoPresu(b.dataset.id); return; }
