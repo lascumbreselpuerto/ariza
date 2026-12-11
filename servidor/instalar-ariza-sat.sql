@@ -1817,6 +1817,201 @@ end $function$
 ;
 
 
+-- ---- Los productos en kit (kits.sql, 11-12-2026) ----
+-- Un kit es una receta: no tiene existencias, las tienen sus piezas. Su coste es
+-- la suma de ellas y se mantiene solo. Y no se puede meter un kit dentro de otro,
+-- a propósito: el porqué entero está en servidor/kits.sql.
+
+create or replace function public.articulo_kit_sin_anidar()
+returns trigger
+language plpgsql
+as $$
+declare
+  v_es_kit boolean;
+  v_desc   text;
+begin
+  -- El que hace de kit tiene que estar marcado como kit.
+  select es_kit, descripcion into v_es_kit, v_desc
+    from public.articulos where id = new.kit_id;
+  if not coalesce(v_es_kit, false) then
+    raise exception 'El artículo «%» no está marcado como kit, así que no puede '
+      'llevar piezas dentro. Márcalo como kit primero.', coalesce(v_desc, '?');
+  end if;
+  -- Y la pieza NO puede ser a su vez un kit.
+  select es_kit, descripcion into v_es_kit, v_desc
+    from public.articulos where id = new.articulo_id;
+  if coalesce(v_es_kit, false) then
+    raise exception 'No se puede meter el kit «%» dentro de otro kit. Un kit dentro '
+      'de otro kit hace que el precio y el descuento de almacén dependan de dos '
+      'reglas a la vez, y es donde se cuela el error. Mete sus piezas una a una.',
+      coalesce(v_desc, '?');
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function public.articulos_kit_coherente()
+returns trigger
+language plpgsql
+as $$
+declare n integer;
+begin
+  if new.es_kit and not coalesce(old.es_kit, false) then
+    select count(*) into n from public.articulo_kit where articulo_id = new.id;
+    if n > 0 then
+      raise exception 'Este artículo es pieza de % kit(s), así que no puede convertirse '
+        'en kit: sería un kit dentro de otro. Sácalo de esos kits primero.', n;
+    end if;
+  end if;
+  -- Dejar de ser kit no borra sus piezas a escondidas: se avisa.
+  if coalesce(old.es_kit, false) and not new.es_kit then
+    select count(*) into n from public.articulo_kit where kit_id = new.id;
+    if n > 0 then
+      raise exception 'Este kit todavía lleva % pieza(s). Quítalas antes de dejar de '
+        'ser kit, para que no se queden colgadas.', n;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function public.movimiento_no_de_kit()
+returns trigger
+language plpgsql
+as $$
+declare
+  v_kit boolean;
+  v_mod text;
+  v_desc text;
+begin
+  select es_kit, kit_descuenta, descripcion into v_kit, v_mod, v_desc
+    from public.articulos where id = new.articulo_id;
+  if coalesce(v_kit, false) and coalesce(v_mod, 'piezas') = 'piezas'
+     and new.motivo <> 'ajuste' then
+    raise exception '«%» es un kit que se monta en casa: no tiene existencias propias, '
+      'las tienen sus piezas. Mueve las piezas, no el kit. (Si lo que quieres es '
+      'regularizar lo que tenía apuntado, usa un ajuste.)', coalesce(v_desc, '?');
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function public.piezas_del_kit(p_kit uuid)
+returns table (
+  articulo_id uuid,
+  descripcion text,
+  codigo      text,
+  unidad      text,
+  cantidad    numeric,
+  coste       numeric,
+  coste_linea numeric,
+  orden       integer
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select a.id, a.descripcion, a.codigo, coalesce(a.unidad, 'ud'),
+         k.cantidad, a.coste,
+         round(coalesce(a.coste, 0) * k.cantidad, 2),
+         k.orden
+    from public.articulo_kit k
+    join public.articulos a on a.id = k.articulo_id
+   where k.kit_id = p_kit
+   order by k.orden, a.descripcion;
+$$;
+
+create or replace function public.coste_del_kit(p_kit uuid)
+returns numeric
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  n_piezas integer;
+  n_sin    integer;
+  v_total  numeric;
+begin
+  select count(*), count(*) filter (where a.coste is null), sum(coalesce(a.coste,0) * k.cantidad)
+    into n_piezas, n_sin, v_total
+    from public.articulo_kit k
+    join public.articulos a on a.id = k.articulo_id
+   where k.kit_id = p_kit;
+  if coalesce(n_piezas, 0) = 0 then return null; end if;
+  if coalesce(n_sin, 0) > 0 then return null; end if;
+  return round(v_total, 2);
+end;
+$$;
+
+create or replace function public.recalcular_coste_kit(p_kit uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  update public.articulos
+     set coste = public.coste_del_kit(p_kit)
+   where id = p_kit and es_kit;
+end;
+$$;
+
+create or replace function public.articulo_kit_tras_cambio()
+returns trigger
+language plpgsql
+as $$
+begin
+  perform public.recalcular_coste_kit(coalesce(new.kit_id, old.kit_id));
+  if old.kit_id is not null and new.kit_id is not null and old.kit_id <> new.kit_id then
+    perform public.recalcular_coste_kit(old.kit_id);
+  end if;
+  return null;
+end;
+$$;
+
+create or replace function public.articulo_coste_propaga()
+returns trigger
+language plpgsql
+as $$
+declare r record;
+begin
+  if coalesce(old.coste, -1) = coalesce(new.coste, -1) then return null; end if;
+  for r in select distinct kit_id from public.articulo_kit where articulo_id = new.id loop
+    perform public.recalcular_coste_kit(r.kit_id);
+  end loop;
+  return null;
+end;
+$$;
+
+create or replace function public.kits_con_piezas()
+returns table (
+  kit_id      uuid,
+  descripcion text,
+  piezas      integer,
+  coste       numeric,
+  sin_coste   integer
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select a.id, a.descripcion,
+         count(k.id)::integer,
+         public.coste_del_kit(a.id),
+         count(*) filter (where p.coste is null)::integer
+    from public.articulos a
+    left join public.articulo_kit k on k.kit_id = a.id
+    left join public.articulos p on p.id = k.articulo_id
+   where a.es_kit
+   group by a.id, a.descripcion
+   order by a.descripcion;
+$$;
+
+
+
 -- ==========================================================================
 -- LAS TABLAS  ·  42
 --
@@ -1855,7 +2050,19 @@ create table if not exists public.articulos (
   proveedor_id uuid,
   ubicacion_id uuid,
   precio_compra numeric(10,2),
-  logistica numeric(10,2)
+  logistica numeric(10,2),
+  es_kit boolean not null default false,
+  kit_descuenta text not null default 'piezas'::text
+);
+
+create table if not exists public.articulo_kit (
+  id uuid not null default gen_random_uuid(),
+  kit_id uuid not null,
+  articulo_id uuid not null,
+  cantidad numeric not null default 1,
+  orden integer not null default 0,
+  creado timestamp with time zone not null default now(),
+  creado_por text default ''::text
 );
 
 create table if not exists public.aviso_puertas (
@@ -2243,7 +2450,8 @@ create table if not exists public.materiales (
   articulo_id uuid,
   coste numeric(10,2),
   precio numeric(10,2),
-  jornada_id uuid
+  jornada_id uuid,
+  kit_piezas jsonb
 );
 
 create table if not exists public.materiales_previstos (
@@ -2391,7 +2599,8 @@ create table if not exists public.presupuesto_lineas (
   dto numeric not null default 0,
   variante text,
   km numeric,
-  foto_ruta text
+  foto_ruta text,
+  kit_piezas jsonb
 );
 
 create table if not exists public.presupuesto_visitas (
@@ -2628,6 +2837,18 @@ end $$;
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'articulos_pkey' and conrelid = 'public.articulos'::regclass) then
     alter table public.articulos add constraint articulos_pkey PRIMARY KEY (id);
+  end if;
+end $$;
+
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'articulo_kit_pkey' and conrelid = 'public.articulo_kit'::regclass) then
+    alter table public.articulo_kit add constraint articulo_kit_pkey PRIMARY KEY (id);
+  end if;
+end $$;
+
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'articulo_kit_una_vez' and conrelid = 'public.articulo_kit'::regclass) then
+    alter table public.articulo_kit add constraint articulo_kit_una_vez UNIQUE (kit_id, articulo_id);
   end if;
 end $$;
 
@@ -2895,6 +3116,36 @@ end $$;
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'articulos_proveedor_id_fkey' and conrelid = 'public.articulos'::regclass) then
     alter table public.articulos add constraint articulos_proveedor_id_fkey FOREIGN KEY (proveedor_id) REFERENCES proveedores(id) ON DELETE SET NULL;
+  end if;
+end $$;
+
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'articulo_kit_kit_id_fkey' and conrelid = 'public.articulo_kit'::regclass) then
+    alter table public.articulo_kit add constraint articulo_kit_kit_id_fkey FOREIGN KEY (kit_id) REFERENCES articulos(id) ON DELETE CASCADE;
+  end if;
+end $$;
+
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'articulo_kit_articulo_id_fkey' and conrelid = 'public.articulo_kit'::regclass) then
+    alter table public.articulo_kit add constraint articulo_kit_articulo_id_fkey FOREIGN KEY (articulo_id) REFERENCES articulos(id) ON DELETE RESTRICT;
+  end if;
+end $$;
+
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'articulo_kit_cantidad_ok' and conrelid = 'public.articulo_kit'::regclass) then
+    alter table public.articulo_kit add constraint articulo_kit_cantidad_ok CHECK (cantidad > 0);
+  end if;
+end $$;
+
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'articulo_kit_no_si_mismo' and conrelid = 'public.articulo_kit'::regclass) then
+    alter table public.articulo_kit add constraint articulo_kit_no_si_mismo CHECK (kit_id <> articulo_id);
+  end if;
+end $$;
+
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'articulos_kit_descuenta_ok' and conrelid = 'public.articulos'::regclass) then
+    alter table public.articulos add constraint articulos_kit_descuenta_ok CHECK (kit_descuenta in ('piezas', 'kit'));
   end if;
 end $$;
 
@@ -3578,6 +3829,8 @@ end $$;
 -- lo que la aplicación hace: cambian lo que tarda.
 -- ==========================================================================
 
+create index if not exists articulo_kit_kit_idx ON public.articulo_kit USING btree (kit_id);
+create index if not exists articulo_kit_art_idx ON public.articulo_kit USING btree (articulo_id);
 create index if not exists articulos_familia_idx ON public.articulos USING btree (familia);
 
 create index if not exists articulos_ubicacion_idx ON public.articulos USING btree (ubicacion_id);
@@ -4143,6 +4396,22 @@ create or replace view public.visitas_sin_puerta as
 -- puerta de un mensaje que llega sin ella.
 -- ==========================================================================
 
+-- ---- Los productos en kit (kits.sql, 11-12-2026) ----
+drop trigger if exists articulo_kit_sin_anidar on public.articulo_kit;
+CREATE TRIGGER articulo_kit_sin_anidar BEFORE INSERT OR UPDATE ON public.articulo_kit FOR EACH ROW EXECUTE FUNCTION articulo_kit_sin_anidar();
+
+drop trigger if exists articulo_kit_tras_cambio on public.articulo_kit;
+CREATE TRIGGER articulo_kit_tras_cambio AFTER INSERT OR UPDATE OR DELETE ON public.articulo_kit FOR EACH ROW EXECUTE FUNCTION articulo_kit_tras_cambio();
+
+drop trigger if exists articulos_kit_coherente on public.articulos;
+CREATE TRIGGER articulos_kit_coherente BEFORE UPDATE ON public.articulos FOR EACH ROW EXECUTE FUNCTION articulos_kit_coherente();
+
+drop trigger if exists articulo_coste_propaga on public.articulos;
+CREATE TRIGGER articulo_coste_propaga AFTER UPDATE ON public.articulos FOR EACH ROW EXECUTE FUNCTION articulo_coste_propaga();
+
+drop trigger if exists movimiento_no_de_kit on public.movimientos_material;
+CREATE TRIGGER movimiento_no_de_kit BEFORE INSERT ON public.movimientos_material FOR EACH ROW EXECUTE FUNCTION movimiento_no_de_kit();
+
 drop trigger if exists articulos_coste on public.articulos;
 CREATE TRIGGER articulos_coste BEFORE INSERT OR UPDATE OF precio_compra, logistica, coste ON public.articulos FOR EACH ROW EXECUTE FUNCTION articulo_coste();
 
@@ -4197,6 +4466,8 @@ CREATE TRIGGER perfiles_rol BEFORE INSERT OR UPDATE ON public.perfiles FOR EACH 
 alter table public.ajustes enable row level security;
 
 alter table public.articulos enable row level security;
+
+alter table public.articulo_kit enable row level security;
 
 alter table public.aviso_puertas enable row level security;
 
@@ -4301,6 +4572,17 @@ create policy "equipo lee ajustes" on public.ajustes as PERMISSIVE for SELECT to
 
 drop policy if exists "gestion articulos" on public.articulos;
 create policy "gestion articulos" on public.articulos as PERMISSIVE for ALL to authenticated using (es_gestion()) with check (es_gestion());
+
+-- Las piezas de un kit son coste y precio: las ve el equipo, las cambia gestión.
+-- El «drop policy if exists» delante NO es opcional: el instalador se ejecuta dos
+-- veces en la prueba, y sin él la segunda vuelta se cae en esta línea y deja la
+-- base a medias, con las funciones del final sin aplicar. Es el mismo error que
+-- cometí el 09-12-2026 con el disparador articulos_coste. (11-12-2026)
+drop policy if exists articulo_kit_ver on public.articulo_kit;
+create policy articulo_kit_ver on public.articulo_kit as PERMISSIVE for SELECT to authenticated using (es_equipo());
+
+drop policy if exists articulo_kit_tocar on public.articulo_kit;
+create policy articulo_kit_tocar on public.articulo_kit as PERMISSIVE for ALL to authenticated using (es_gestion()) with check (es_gestion());
 
 drop policy if exists "equipo aviso puertas" on public.aviso_puertas;
 create policy "equipo aviso puertas" on public.aviso_puertas as PERMISSIVE for ALL to authenticated using (es_equipo()) with check (es_equipo());
@@ -4593,8 +4875,10 @@ grant DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE on public.aj
 grant DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE on public.articulos to anon;
 
 grant DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE on public.articulos to authenticated;
+grant DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE on public.articulo_kit to authenticated;
 
 grant DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE on public.articulos to service_role;
+grant DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE on public.articulo_kit to service_role;
 
 grant DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE on public.aviso_puertas to anon;
 
