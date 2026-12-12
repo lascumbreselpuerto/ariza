@@ -4090,7 +4090,9 @@ create or replace view public.catalogo as
     notas,
     activo,
     detalle,
-    foto_ruta
+    foto_ruta,
+    es_kit,
+    kit_descuenta
    FROM articulos a;
 
 create or replace view public.clientes_sin_ruta as

@@ -211,6 +211,43 @@ create trigger movimiento_no_de_kit
   for each row execute function public.movimiento_no_de_kit();
 
 -- ============================================================================
+-- La VISTA del catálogo tiene que saber qué es un kit
+-- ============================================================================
+-- ESTO LO ENCONTRÓ DAVID PROBANDO, Y ES EL FALLO QUE MÁS ME ENSEÑA DE HOY.
+--
+-- DAVID, 11-12-2026: «he ido a almacén, he editado un producto, le he marcado
+-- kit y no hace nada diferente, e incluso si vuelves a entrar en editar de
+-- nuevo esa marca de kit sale desmarcado.»
+--
+-- En esta base hay dos sitios donde viven los materiales: la TABLA «articulos»,
+-- con todas sus columnas, y la VISTA «catalogo», que es lo que la aplicación
+-- lee en casi todas las pantallas y que enumera sus columnas A MANO. La marca de
+-- kit se guardaba en la tabla y se leía de la vista, donde no existía: se
+-- guardaba bien y al repintar la ficha salía desmarcada.
+--
+-- Y el fallo gordo era el otro: el descuento del material al cerrar la visita
+-- también lee del catálogo, y lo cierra UN TÉCNICO, que no carga la tabla
+-- entera. Sin estas dos columnas en la vista, al cerrar no se reconocía el kit y
+-- se habría descontado el kit entero en vez de sus piezas. Eso no se ve hasta
+-- que no cuadra el inventario, que es la peor forma de enterarse.
+--
+-- Van en la vista y no se resuelven en la aplicación porque el técnico NO tiene
+-- la tabla cargada: solo el catálogo. Y saber que algo es un kit no es un dato
+-- sensible: no es un precio ni un coste, es la forma del material.
+--
+-- SI ALGÚN DÍA SE AÑADE OTRA COLUMNA A ESTA VISTA, hay que añadirla también en
+-- pruebas/mock-supabase.js, en COLUMNAS_CATALOGO. Hay una comprobación que
+-- compara las dos listas y se pone en rojo si se separan.
+create or replace view public.catalogo as
+  select id, descripcion, referencia, unidad, codigo, token, familia, marca,
+         proveedor, proveedor_id, minimo, ubicacion, ean, notas, activo,
+         detalle, foto_ruta,
+         es_kit, kit_descuenta
+    from public.articulos a;
+
+grant select on public.catalogo to anon, authenticated, service_role;
+
+-- ============================================================================
 -- Qué piezas van en CADA línea de presupuesto y en cada material de una visita
 -- ============================================================================
 -- DAVID: «a la hora de seleccionarlos tanto para presupuestos como para
