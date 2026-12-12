@@ -99,7 +99,15 @@ const cuentas = await T(() => {
       (x.art ? x.art.descripcion : '?')+' ×'+x.cantidad+' = '+x.costeLinea),
     coste:    g.costeSumandoPiezas('k-kit'),
     venta:    g.ventaSumandoPiezas('k-kit'),
-    precioKit: g.articuloDe('k-kit').precio_venta,
+    /* De la TABLA, no de la vista: el precio de venta no está en «catalogo». Lo
+       aprendí el 11-12-2026 con este mismo fallo. */
+    precioKit: g.articuloConCoste('k-kit').precio_venta,
+    /* Y lo que se fija para que no vuelva: la vista NO lleva precios, y el
+       catálogo SÍ lleva la marca de kit, que es lo que el técnico necesita al
+       cerrar la visita. */
+    vistaSinPrecio: g.articuloDe('k-kit').precio_venta === undefined,
+    vistaSinCoste:  g.articuloDe('k-kit').coste === undefined,
+    vistaConKit:    g.articuloDe('k-kit').es_kit === true,
     vacio:    g.piezasDeKit('k-vacio').length,
     costeVacio: g.costeSumandoPiezas('k-vacio'),
   };
@@ -116,6 +124,22 @@ paso('el precio del kit es propio y más bajo que la suma: 650',
   Number(cuentas.precioKit) === 650 && Number(cuentas.precioKit) < cuentas.venta);
 paso('un kit sin piezas no suma nada, y lo dice en vez de dar cero',
   cuentas.vacio === 0 && cuentas.costeVacio === null, String(cuentas.costeVacio));
+
+/* ---- La vista «catalogo» y la tabla «articulos» no son lo mismo ----
+   DAVID, 11-12-2026: «le he marcado kit y no hace nada diferente, e incluso si
+   vuelves a entrar esa marca de kit sale desmarcado.» La causa: la marca se
+   guardaba en la tabla y se leía de la VISTA, que no tenía esa columna. Y el
+   descuento al cerrar la visita, que lo hace un técnico y solo lee el catálogo,
+   tampoco reconocía el kit.
+
+   Esto fija las dos mitades de la lección: la vista lleva la marca de kit,
+   porque el técnico la necesita, y NO lleva precios, porque esos son de
+   gestión y se leen de la tabla. */
+paso('EL CATÁLOGO SABE QUÉ ES UN KIT: lo necesita el técnico al cerrar',
+  cuentas.vistaConKit === true);
+paso('y NO lleva el precio de venta: eso se lee de la tabla, no de la vista',
+  cuentas.vistaSinPrecio === true);
+paso('ni el coste', cuentas.vistaSinCoste === true);
 
 /* Una pieza sin coste deja el kit sin coste. Es la misma regla que en la base y
    hace falta repetirla aquí: la pantalla calcula su propio total para poder

@@ -177,7 +177,58 @@ if (typeof window !== 'undefined') window.__DB = DB;
 
 /* ---- Utilidades ---- */
 const clonar = x => (x === undefined || x === null) ? x : JSON.parse(JSON.stringify(x));
-const tabla = t => (DB[t] = DB[t] || []);
+
+/* ---------------------------------------------------------------------------
+   «catalogo» ES UNA VISTA, no una tabla                        11-12-2026
+
+   POR QUÉ ESTO EXISTE
+   David, probando los productos en kit: «he ido a almacén, he editado un
+   producto, le he marcado kit y no hace nada diferente, e incluso si vuelves a
+   entrar en editar de nuevo esa marca de kit sale desmarcado.»
+
+   Tenía razón. En la base de verdad hay dos sitios: la tabla «articulos», con
+   todas sus columnas, y la VISTA «catalogo», que es la que la aplicación lee en
+   casi todas las pantallas y que enumera 18 columnas A MANO. La marca de kit se
+   guardaba en la tabla y se leía de la vista, donde esa columna no existía. Así
+   que se guardaba bien y al repintar salía desmarcada.
+
+   Y el fallo gordo era el otro: el descuento del material al cerrar la visita
+   también lee de la vista, así que tampoco reconocía el kit y habría descontado
+   el kit entero en vez de sus piezas. Eso no se ve hasta que no cuadra el
+   inventario, que es la peor forma de enterarse.
+
+   POR QUÉ NO LO CAZARON LAS 50 PRUEBAS DE LOS KITS
+   Porque aquí «catalogo» era la MISMA LISTA que «articulos»: las suites hacen
+   «db.catalogo = db.articulos» y se daba por bueno. Un simulador que no
+   reproduce la diferencia entre una tabla y una vista deja pasar exactamente
+   esto. Mismo caso que las columnas uuid del 08-11-2026.
+
+   Así que ahora la vista se construye al leerla, con SUS columnas y nada más,
+   y da igual lo que una prueba haya metido en db.catalogo: se ignora. Si la
+   aplicación lee del catálogo una columna que la vista no tiene, aquí sale
+   undefined igual que en producción.
+
+   SI SE AÑADE UNA COLUMNA A LA VISTA EN servidor/, HAY QUE AÑADIRLA AQUÍ.
+   La lista se lee de la vista de verdad: ver «create or replace view
+   public.catalogo» en servidor/instalar-ariza-sat.sql. */
+const COLUMNAS_CATALOGO = [
+  'id', 'descripcion', 'referencia', 'unidad', 'codigo', 'token', 'familia',
+  'marca', 'proveedor', 'proveedor_id', 'minimo', 'ubicacion', 'ean', 'notas',
+  'activo', 'detalle', 'foto_ruta',
+  /* Añadidas el 11-12-2026 con los productos en kit: sin ellas, la ficha del
+     artículo y el descuento al cerrar la visita no sabían que algo era un kit. */
+  'es_kit', 'kit_descuenta',
+];
+const vistaCatalogo = () => (DB.articulos || []).map(a => {
+  const o = {};
+  COLUMNAS_CATALOGO.forEach(c => { o[c] = a[c]; });
+  return o;
+});
+
+const tabla = t => {
+  if (t === 'catalogo') return vistaCatalogo();
+  return (DB[t] = DB[t] || []);
+};
 
 /* ---------------------------------------------------------------------------
    Las columnas que en la base de datos de verdad son UUID       08-11-2026

@@ -1792,7 +1792,13 @@ const alta = await T(async () => {
   await new Promise(r => setTimeout(r, 1800));
   const dialogoAbierto = document.getElementById('dlg').open === true;
   const avisoTras = document.getElementById('dlg-form').innerText;
-  const creado = g.S.catalogo.find(x => x.descripcion === 'Rodillo de nylon 20 mm') || null;
+  /* De S.articulos, que es la TABLA, y no de S.catalogo, que es una VISTA sin
+     coste ni precios. Hasta el 11-12-2026 el simulador las trataba como lo
+     mismo y esto parecía funcionar; al separarlas salió que aquí se leía el
+     coste de donde no está. El código de la aplicación sí lo leía bien: era
+     esta comprobación la que miraba el sitio equivocado. */
+  const creado = (g.S.articulos || []).find(x => x.descripcion === 'Rodillo de nylon 20 mm')
+    || g.S.catalogo.find(x => x.descripcion === 'Rodillo de nylon 20 mm') || null;
   const rodillo = (await g.sb.from('materiales').select('*').eq('aviso_id','av-alta2')).data[0];
   const trasAlta = g.S.catalogo.length;
 

@@ -708,6 +708,41 @@ fi
 # pasó con la lista de ficheros: había 38 en la carpeta y 37 en la lista, así
 # que el SQL de aquella entrega NO SE ESTABA PROBANDO y el banco decía que todo
 # iba bien. Esto compara la carpeta con lo que este guion ejecuta de verdad y
+# ---- La vista del catalogo y el simulador, la misma lista (11-12-2026) ----
+# POR QUE ESTA ESTO AQUI
+# David, probando los kits: «le he marcado kit y no hace nada diferente, e
+# incluso si vuelves a entrar esa marca de kit sale desmarcado.»
+#
+# La causa: «catalogo» es una VISTA que enumera sus columnas A MANO, la marca de
+# kit se guardaba en la tabla «articulos» y se leia de la vista, donde no
+# existia. Y las 50 pruebas de los kits no lo cazaron porque en el simulador el
+# catalogo era la MISMA LISTA que los articulos.
+#
+# Arreglado el simulador, queda el riesgo de que las dos listas se separen: que
+# alguien anada una columna a la vista en servidor/ y no al simulador, y
+# volvamos a probar algo que no se parece a la base de David. Esto las compara.
+echo ""
+echo "── La vista del catalogo, igual aqui y en el simulador ──"
+VISTA=$(psql -h $SOCK -p $PUERTO -U ariza -d ariza -t -A -c \
+  "select string_agg(column_name, ' ' order by column_name)
+     from information_schema.columns
+    where table_schema = 'public' and table_name = 'catalogo'" 2>/dev/null)
+MOCK=$(sed -n '/^const COLUMNAS_CATALOGO = \[/,/^\];/p' "$AQUI/mock-supabase.js" \
+       | grep -oE "'[a-z_]+'" | tr -d "'" | sort | tr '\n' ' ' | sed 's/ $//')
+VISTA_ORD=$(echo "$VISTA" | tr ' ' '\n' | sort | tr '\n' ' ' | sed 's/ $//')
+if [ -z "$VISTA" ]; then
+  echo " FALLA no se ha podido leer la vista «catalogo» de la base de los ficheros"
+  fallos=$((fallos+1))
+elif [ "$VISTA_ORD" = "$MOCK" ]; then
+  echo "  OK   las dos listas tienen las mismas $(echo $VISTA | wc -w) columnas"
+else
+  echo " FALLA la vista «catalogo» y COLUMNAS_CATALOGO del simulador no coinciden:"
+  echo "         en la vista y no en el simulador: $(comm -23 <(echo "$VISTA_ORD" | tr ' ' '\n') <(echo "$MOCK" | tr ' ' '\n') | tr '\n' ' ')"
+  echo "         en el simulador y no en la vista: $(comm -13 <(echo "$VISTA_ORD" | tr ' ' '\n') <(echo "$MOCK" | tr ' ' '\n') | tr '\n' ' ')"
+  echo "         Si se separan, el banco prueba algo que no se parece a la base."
+  fallos=$((fallos+1))
+fi
+
 # se pone en rojo si alguien añade una prueba y se olvida de llamarla.
 echo ""
 echo "── Que no falte ninguna prueba por lanzar ──────"

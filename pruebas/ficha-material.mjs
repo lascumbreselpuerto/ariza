@@ -187,7 +187,12 @@ const sitio = await T(async () => {
   document.getElementById('x-sitio').value = 'estanteria B, balda 3';
   document.querySelector('#dlg-form [type=submit]').click();
   await new Promise(r => setTimeout(r, 2000));
-  const a = (g.S.catalogo||[]).find(x => x.id === 'art-foto');
+  /* De la TABLA: «catalogo» es una vista y no lleva ubicacion_id, igual que no
+     lleva coste ni precios. Hasta el 11-12-2026 el simulador trataba la vista y
+     la tabla como lo mismo, así que esto parecía mirar bien. (Lo destapó el
+     fallo de los kits que encontró David.) */
+  const a = (g.S.articulos||[]).find(x => x.id === 'art-foto')
+         || (g.S.catalogo||[]).find(x => x.id === 'art-foto');
   return { hay: !!sel, almacenes,
     preguntaAlmacen: etiqueta.some(t => /En qué almacén se guarda/i.test(t)),
     preguntaParte: etiqueta.some(t => /En qué parte de ese almacén/i.test(t)),
