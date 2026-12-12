@@ -2520,7 +2520,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.11-2';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.11-3';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -30297,7 +30297,17 @@ function dlgArticulo(id, inicial){
      escrito, no solo lo de una petición: se vuelve a pintar tal cual estaba.
      Y si el material ya existía, lo de «inicial» manda sobre lo guardado,
      porque es lo que el usuario tenía delante. (08-11-2026) */
-  const guardado = id ? S.catalogo.find(x => x.id === id) : null;
+  /* ---- De dónde se lee lo guardado (11-12-2026) ----
+     Antes: S.catalogo, que es una VISTA con 19 columnas escritas a mano. En esa
+     vista no están el coste, el recargo, el precio de compra, la logística ni el
+     precio de venta, así que TODO el bloque de precios de esta ficha se pintaba
+     vacío aunque estuviera guardado. Lo encontró David al probar los kits, por
+     la casilla del kit, pero el fallo llevaba ahí desde antes y era más gordo:
+     quien abriera un material no veía su precio de venta ni su recargo.
+
+     Ahora se lee de S.articulos, que es la tabla entera y la carga gestión, y
+     solo se cae al catálogo si no está (un técnico, que no la carga). */
+  const guardado = id ? (articuloConCoste(id) || articuloDe(id)) : null;
   const a = Object.keys(ini).length
     ? Object.assign({}, guardado || {}, {
         descripcion: ini.descripcion != null ? ini.descripcion : (guardado||{}).descripcion || '',
