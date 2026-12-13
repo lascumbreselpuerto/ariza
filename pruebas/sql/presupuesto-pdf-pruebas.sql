@@ -89,16 +89,21 @@ begin
   raise notice 'y el teléfono, el correo y la web';
 
   -- ---- Lo que NO se publica ----
-  -- Se devuelven nueve campos nombrados, no el objeto de ajustes entero. Si
+  -- Se devuelven once campos nombrados, no el objeto de ajustes entero. Si
   -- algún día alguien mete algo interno en esa clave, no se publica solo.
+  -- Eran nueve hasta el 13-12-2026: ese día se añadieron nombre_comercial y
+  -- representante porque el documento del cliente tiene que ser el mismo que
+  -- el de la oficina, y la oficina imprime el nombre comercial en la cabecera
+  -- y el del representante bajo la firma. Los dos salen ya en el papel que el
+  -- cliente recibe por correo, así que publicarlos no enseña nada nuevo.
   if em ? 'responsable_tecnico' then
     raise exception 'se está publicando el objeto entero de ajustes: salió responsable_tecnico';
   end if;
-  if (select count(*) from jsonb_object_keys(em)) <> 9 then
-    raise exception 'el bloque de empresa tiene % campos y deberían ser 9: %',
+  if (select count(*) from jsonb_object_keys(em)) <> 11 then
+    raise exception 'el bloque de empresa tiene % campos y deberían ser 11: %',
       (select count(*) from jsonb_object_keys(em)), em;
   end if;
-  raise notice 'y NADA más de los ajustes: nueve campos nombrados y punto';
+  raise notice 'y NADA más de los ajustes: once campos nombrados y punto';
 
   -- ---- Lo de siempre, que no se puede haber roto ----
   if r->>'referencia' <> 'PR-8001' or r->>'titulo' <> 'Cambio del cuadro' then
