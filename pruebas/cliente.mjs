@@ -212,11 +212,20 @@ paso('y hasta cuándo vale', /Válido hasta/.test(doc.html));
    la suite: el documento lo monta el navegador DEL CLIENTE, así que si algún día
    alguien añade el coste a lo que devuelve presupuesto_publico, el cliente se
    lleva el margen de la empresa en un PDF. */
-paso('NO LLEVA EL COSTE', !/620|Coste|coste/.test(doc.html),
-  (doc.html.match(/.{0,30}[Cc]oste.{0,20}/) || ['limpio'])[0]);
-paso('NO LLEVA EL MARGEN', !/[Mm]argen|\b380\b/.test(doc.html),
-  (doc.html.match(/.{0,30}[Mm]argen.{0,20}/) || ['limpio'])[0]);
-paso('ni el coste de ninguna línea', !/\b250\b|\b300\b/.test(doc.html));
+/* ---- Buscando SOLO en el texto, no en el CSS (13-12-2026) ----
+   Antes esto buscaba «620» en todo el HTML y saltaba por un color del CSS
+   (#8A6200 lleva 620 dentro). Un rojo que no es un fallo enseña a no mirar los
+   rojos, así que se quita el estilo antes de buscar. Lo que se comprueba sigue
+   siendo lo mismo y es lo que de verdad importa. */
+const docTexto = doc.html.replace(/<style[\s\S]*?<\/style>/gi, '')
+                         .replace(/<[^>]+>/g, ' ');
+paso('NO LLEVA LA PALABRA COSTE', !/[Cc]oste/.test(docTexto),
+  (docTexto.match(/.{0,30}[Cc]oste.{0,20}/) || ['limpio'])[0]);
+paso('ni el importe del coste', !/\b620\b/.test(docTexto),
+  (docTexto.match(/.{0,30}620.{0,20}/) || ['limpio'])[0]);
+paso('NO LLEVA EL MARGEN', !/[Mm]argen|\b380\b/.test(docTexto),
+  (docTexto.match(/.{0,30}[Mm]argen.{0,20}/) || ['limpio'])[0]);
+paso('ni el coste de ninguna línea', !/\b250\b|\b300\b/.test(docTexto));
 
 /* La impresión, con la lección del 09-12-2026 dentro: cabecera y pie repetidos
    con thead y tfoot, no con position:fixed, que en Chrome los pinta encima del
@@ -224,8 +233,13 @@ paso('ni el coste de ninguna línea', !/\b250\b|\b300\b/.test(doc.html));
 paso('la cabecera se repite en cada página con thead',
   /display:table-header-group/.test(doc.html));
 paso('y el pie con tfoot', /display:table-footer-group/.test(doc.html));
-paso('sin position:fixed, que fue lo que rompió la impresión en diciembre',
-  !/position:fixed/.test(doc.html));
+/* La cabecera y el pie, los que se repiten en cada página, no pueden ir con
+   position:fixed: en Chrome se pintan ENCIMA del texto. Lo que sí puede llevarlo
+   es la marca de agua, que va detrás a propósito. Antes esto buscaba
+   position:fixed en todo el documento y saltaba por ella. (13-12-2026) */
+paso('la cabecera que se repite no va con position:fixed',
+  !/\.cabfija\s*\{[^}]*position:fixed/.test(doc.html));
+paso('ni el pie', !/\.piefijo\s*\{[^}]*position:fixed/.test(doc.html));
 
 /* ================================================================
    3. Sin los datos de la empresa, no se ofrece la descarga
@@ -474,6 +488,59 @@ paso('4. EL CONTRATO tiene el suyo, con su enlace',
   /wa\.me/.test(sitios.contrato || ''), /wa\.me/.test(sitios.contrato||'') ? '' : 'no sale');
 paso('   y el mensaje lleva el enlace del contrato, no el de la aplicación',
   /C-CONTRATO12345/.test(decodeURIComponent(sitios.contrato || '')));
+
+/* ---------------------------------------------------------------
+   LA PRUEBA QUE IMPORTA: los dos documentos, uno al lado del otro.
+   Lo que pidió David el 13-12-2026: «quiero que sea igual cuando lo
+   descarga un cliente a cuando lo descargo yo o mi oficina». Las
+   comprobaciones de arriba miran que el documento del cliente lleve
+   cada cosa; esta compara los dos HTML carácter a carácter. Es la
+   única que se entera si mañana alguien toca el de la oficina y el
+   del cliente se queda atrás.
+
+   Los dos se generan desde la MISMA pestaña y con la base en el mismo
+   estado: si no, cualquier diferencia podría ser de los datos y no
+   del documento. --------------------------------------------------- */
+bloque('Los dos documentos, comparados');
+
+const comparados = await pag2.evaluate(async () => {
+  const g = window.__T;
+  const capturar = async (fn) => {
+    let html = '';
+    const abrir = window.open;
+    window.open = () => ({ document:{ write: t => { html += t; }, close(){} },
+                           focus(){}, print(){} });
+    try { await fn(); } finally { window.open = abrir; }
+    await new Promise(r => setTimeout(r, 400));
+    return html;
+  };
+  const pz = (g.S.presupuestos || []).find(x => x.token === 'CLIENTE12345');
+  if (!pz) return { falta:true };
+
+  const oficina = await capturar(() => g.documentoPresupuesto(pz.id,
+    { formato:'valorado', qr:false, fotos:true, anexos:true }));
+  const datos = await g.sb.rpc('presupuesto_publico', { p_token:'CLIENTE12345' })
+    .then(r => r.data);
+  const cliente = await capturar(() => g.documentoOfertaCliente(datos));
+  return { oficina, cliente };
+});
+
+paso('los dos documentos se montan', !comparados.falta &&
+  comparados.oficina.length > 500 && comparados.cliente.length > 500,
+  comparados.falta ? 'no está el presupuesto sembrado'
+    : comparados.oficina.length + ' / ' + comparados.cliente.length + ' caracteres');
+
+if (!comparados.falta){
+  const limpia = h => h.replace(/\s+/g, ' ').trim();
+  const A = limpia(comparados.oficina), B = limpia(comparados.cliente);
+  paso('SON EL MISMO DOCUMENTO, carácter a carácter', A === B,
+    A === B ? 'idénticos ('+A.length+' caracteres)' : (() => {
+      let i = 0; while (i < A.length && i < B.length && A[i] === B[i]) i++;
+      return 'se separan en el carácter '+i+':\n   oficina: …'+
+        A.slice(Math.max(0,i-60), i+90)+'\n   cliente: …'+
+        B.slice(Math.max(0,i-60), i+90);
+    })());
+}
 
 console.log('\n'+ok+' bien, '+mal+' mal.');
 const graves = errores.filter(x => !/fonts\.googleapis|ERR_TUNNEL|ERR_NAME|net::ERR|provocado por la prueba/.test(x));

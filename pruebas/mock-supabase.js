@@ -767,21 +767,52 @@ const RPC = {
       aceptado_el:p.aceptado_el, aceptado_por:p.aceptado_por,
       rechazado_el:p.rechazado_el,
       /* Quién emite la oferta, para que el cliente pueda descargarla como
-         documento (servidor/presupuesto-pdf.sql, 10-12-2026). Nueve campos
-         nombrados, igual que en el servidor: NO el objeto entero de ajustes,
-         que ahí hay tarifas y límites que no son del cliente. */
+         documento (servidor/presupuesto-pdf.sql, 10-12-2026). Campos nombrados,
+         igual que en el servidor: NO el objeto entero de ajustes, que ahí hay
+         tarifas y límites que no son del cliente. */
       empresa: (() => {
         const em = ((DB.ajustes.find(x => x.clave === 'empresa') || {}).valor) || {};
         const c = k => String(em[k] == null ? '' : em[k]);
-        return { razon_social:c('razon_social'), nif:c('nif'), domicilio:c('domicilio'),
+        return { razon_social:c('razon_social'), nombre_comercial:c('nombre_comercial'),
+                 nif:c('nif'), domicilio:c('domicilio'),
                  cp:c('cp'), poblacion:c('poblacion'), provincia:c('provincia'),
-                 telefono:c('telefono'), email:c('email'), web:c('web') };
+                 telefono:c('telefono'), email:c('email'), web:c('web'),
+                 representante:c('representante') };
       })(),
+      /* Y lo que hace que el documento del cliente sea EL MISMO que el de la
+         oficina: el logo, los sellos, a quién va dirigida y sobre qué puerta.
+         (13-12-2026) */
+      marca: (() => {
+        const mk = ((DB.ajustes.find(x => x.clave === 'marca') || {}).valor) || {};
+        return { logo: String(mk.logo == null ? '' : mk.logo),
+                 sellos: Array.isArray(mk.sellos) ? mk.sellos : [] };
+      })(),
+      cliente_datos: cli
+        ? { id:cli.id, nombre:cli.nombre || '', nif:cli.nif || '',
+            direccion:cli.direccion || '', poblacion:cli.poblacion || '',
+            telefono:cli.telefono || '', email:cli.email || '' }
+        : {},
+      contacto: (() => {
+        const ct = (DB.contactos || []).find(x => p.contacto_id
+          ? x.id === p.contacto_id
+          : (x.cliente_id === p.cliente_id && x.principal));
+        return ct ? { nombre:ct.nombre || '', cargo:ct.cargo || '' } : {};
+      })(),
+      puerta_datos: pu
+        ? { codigo:pu.codigo || '', tipo:pu.tipo || '',
+            ubicacion:pu.ubicacion || '', direccion:pu.direccion || '' }
+        : {},
+      token: p.token, subtitulo: p.subtitulo,
+      firma_nombre: p.firma_nombre, firma_nif: p.firma_nif,
+      firma_el: p.firma_el, firma_info: p.firma_info,
       lineas: DB.presupuesto_lineas.filter(l => l.presupuesto_id === p.id)
         .sort((a,b) => (a.orden||0)-(b.orden||0))
         .map(l => ({ descripcion:l.descripcion, nombre:l.nombre, referencia:l.referencia,
-                     cantidad:l.cantidad, unidad:l.unidad,
-                     precio:l.precio, importe:l.importe, tipo:l.tipo })),
+                     cantidad:l.cantidad, unidad:l.unidad, detalle:l.detalle, dto:l.dto,
+                     precio:l.precio, importe:l.importe, tipo:l.tipo,
+                     /* La foto del producto y las piezas del kit: el documento
+                        las pinta. El COSTE no sale, igual que en el servidor. */
+                     foto_ruta:l.foto_ruta, kit_piezas:l.kit_piezas })),
     };
   },
   responder_presupuesto({ p_token, p_acepta, p_nombre, p_motivo }){
