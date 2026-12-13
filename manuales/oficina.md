@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.11-3
+Versión 2026.12.13-1
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -1301,6 +1301,15 @@ usuario ahí ni lo va a tener. Ya no sale. Los correos internos no cambian.
 **Descargar el presupuesto**: se abre el documento y su navegador lo guarda en
 PDF o lo imprime. Lleva la razón social, el NIF y el domicilio de la empresa, el
 detalle, los totales, las condiciones y la validez. No lleva coste ni margen.
+
+**Y es el mismo documento que descargas tú (13 de diciembre de 2026).** El primer
+día ese botón sacaba un documento aparte, más pobre: sin logo, sin las fotos de
+los productos y sin el encuadre. Lo vio David probándolo y se corrigió de raíz:
+ahora no hay dos documentos, hay uno. El de la oficina y el del cliente salen de
+la misma plantilla, con los mismos logos, los mismos sellos y las mismas fotos; lo
+único que cambia es que el del cliente no lleva el QR interno. El banco de pruebas
+genera los dos y los compara letra a letra, así que no se pueden volver a separar
+sin que salte.
 
 **Lo que tienes que tener puesto para que ese botón salga:** en **Equipo**, el
 nombre de la empresa, el teléfono y el correo. Esos tres, y nada más. **El NIF no
