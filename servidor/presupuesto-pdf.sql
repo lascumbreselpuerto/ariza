@@ -55,6 +55,16 @@ declare
   v_puerta  text;
   v_em     jsonb;
   v_empresa jsonb;
+  v_mk      jsonb;
+  v_marca   jsonb;
+  /* Ojo al nombre: v_cliente ya existía desde antes y lleva SOLO el nombre, que
+     es lo que la pantalla pública imprime en la cabecera. Esta es la ficha
+     entera, y se llama distinto. Llamarla igual dejó el fichero sin poder
+     ejecutarse («duplicate declaration»), y eso no lo vio nadie hasta correr
+     las pruebas de SQL. (13-12-2026) */
+  v_cli_datos jsonb;
+  v_contacto jsonb;
+  v_puerta_d jsonb;
 begin
   if p_token is null or length(p_token) < 8 then
     return jsonb_build_object('ok', false, 'motivo', 'sin_token');
@@ -76,11 +86,19 @@ begin
   select coalesce(nombre, '') into v_cliente from public.clientes where id = p.cliente_id;
   select coalesce(codigo, '') into v_puerta  from public.puertas  where id = p.puerta_id;
 
+  -- La FOTO de cada línea va desde el 13-12-2026: el documento la pinta al lado
+  -- del concepto, y sin ella el del cliente salía sin fotos de producto. La ruta
+  -- apunta al almacén «ofertas», que es de lectura abierta a propósito, porque
+  -- el cliente tiene que poder ver esas imágenes sin entrar en la aplicación.
+  --
+  -- El COSTE de la línea NO se devuelve, igual que antes. Es lo único que de
+  -- verdad no puede salir de aquí.
   select coalesce(jsonb_agg(jsonb_build_object(
            'descripcion', l.descripcion, 'cantidad', l.cantidad,
            'unidad', l.unidad, 'precio', l.precio, 'importe', l.importe,
            'tipo', l.tipo, 'nombre', l.nombre, 'referencia', l.referencia,
-           'detalle', l.detalle, 'dto', l.dto) order by l.orden), '[]'::jsonb)
+           'detalle', l.detalle, 'dto', l.dto,
+           'foto_ruta', l.foto_ruta, 'kit_piezas', l.kit_piezas) order by l.orden), '[]'::jsonb)
     into v_lineas
     from public.presupuesto_lineas l
    where l.presupuesto_id = p.id;
@@ -93,13 +111,18 @@ begin
     from public.presupuesto_adjuntos a
    where a.presupuesto_id = p.id and a.publico;
 
-  -- ---- Quién emite la oferta (10-12-2026) ----
-  -- Nueve campos nombrados, no el objeto entero. Si la clave no está o le
-  -- falta algo, cada campo sale vacío y la aplicación decide qué hacer: no se
-  -- inventa aquí ningún dato de la empresa.
+  -- ---- Quién emite la oferta (10-12-2026, ampliado el 13-12-2026) ----
+  -- Campos nombrados, no el objeto entero. Si la clave no está o le falta algo,
+  -- cada campo sale vacío y la aplicación decide qué hacer: no se inventa aquí
+  -- ningún dato de la empresa.
+  --
+  -- El 13-12-2026 se añaden el nombre comercial y el representante: el
+  -- documento que descarga el cliente es EL MISMO que imprime la oficina, y ese
+  -- documento los lleva en la cabecera y en el pie de firma.
   select valor into v_em from public.ajustes where clave = 'empresa';
   v_empresa := jsonb_build_object(
     'razon_social', coalesce(v_em->>'razon_social', ''),
+    'nombre_comercial', coalesce(v_em->>'nombre_comercial', ''),
     'nif',          coalesce(v_em->>'nif', ''),
     'domicilio',    coalesce(v_em->>'domicilio', ''),
     'cp',           coalesce(v_em->>'cp', ''),
@@ -107,7 +130,53 @@ begin
     'provincia',    coalesce(v_em->>'provincia', ''),
     'telefono',     coalesce(v_em->>'telefono', ''),
     'email',        coalesce(v_em->>'email', ''),
-    'web',          coalesce(v_em->>'web', ''));
+    'web',          coalesce(v_em->>'web', ''),
+    'representante', coalesce(v_em->>'representante', ''));
+
+  -- ---- El logo y los sellos (13-12-2026) ----
+  -- DAVID: «el pdf que se descarga no lleva logos, ni fotos de productos ni el
+  -- encuadre del documento. Quiero que sea igual cuando lo descarga un cliente
+  -- a cuando lo descargo yo.»
+  --
+  -- El logo y los sellos viven en la clave «marca» de ajustes, como imágenes
+  -- embebidas. Sin ellos la cabecera del documento sale con el nombre en texto
+  -- en vez de con el logo, que es lo que vio David.
+  --
+  -- Se devuelven SOLO estos dos campos de esa clave, igual que arriba: lo que
+  -- haya además en «marca» no se publica.
+  select valor into v_mk from public.ajustes where clave = 'marca';
+  v_marca := jsonb_build_object(
+    'logo',   coalesce(v_mk->>'logo', ''),
+    'sellos', coalesce(v_mk->'sellos', '[]'::jsonb));
+
+  -- ---- A quién va dirigida (13-12-2026) ----
+  -- Son los datos DEL PROPIO CLIENTE en su propio presupuesto, los mismos que
+  -- salen impresos en el papel que se le manda por correo. Antes solo se
+  -- mandaba el nombre y por eso el documento del cliente salía sin el bloque
+  -- de «a quién va».
+  select jsonb_build_object(
+           'id', c.id, 'nombre', coalesce(c.nombre, ''), 'nif', coalesce(c.nif, ''),
+           'direccion', coalesce(c.direccion, ''), 'poblacion', coalesce(c.poblacion, ''),
+           'telefono', coalesce(c.telefono, ''), 'email', coalesce(c.email, ''))
+    into v_cli_datos
+    from public.clientes c where c.id = p.cliente_id;
+
+  -- La persona de contacto que figura en la oferta: la que se eligió al
+  -- mandarla y, si no se eligió ninguna, la principal de la ficha.
+  select jsonb_build_object('nombre', coalesce(ct.nombre, ''),
+                            'cargo', coalesce(ct.cargo, ''))
+    into v_contacto
+    from public.contactos ct
+   where (p.contacto_id is not null and ct.id = p.contacto_id)
+      or (p.contacto_id is null and ct.cliente_id = p.cliente_id and ct.principal)
+   limit 1;
+
+  -- La puerta sobre la que va la oferta, con lo que el documento imprime.
+  select jsonb_build_object('codigo', coalesce(pt.codigo, ''), 'tipo', coalesce(pt.tipo, ''),
+                            'ubicacion', coalesce(pt.ubicacion, ''),
+                            'direccion', coalesce(pt.direccion, ''))
+    into v_puerta_d
+    from public.puertas pt where pt.id = p.puerta_id;
 
   return jsonb_build_object(
     'ok', true,
@@ -123,6 +192,16 @@ begin
     'aceptado_el', p.aceptado_el, 'aceptado_por', p.aceptado_por,
     'rechazado_el', p.rechazado_el,
     'empresa', v_empresa,
+    -- Lo que hace falta para que el documento del cliente sea EL MISMO que el de
+    -- la oficina, y no una imitación más pobre. (13-12-2026)
+    'marca', v_marca,
+    'cliente_datos', coalesce(v_cli_datos, '{}'::jsonb),
+    'contacto', coalesce(v_contacto, '{}'::jsonb),
+    'puerta_datos', coalesce(v_puerta_d, '{}'::jsonb),
+    'token', p.token,
+    'subtitulo', p.subtitulo,
+    'firma_nombre', p.firma_nombre, 'firma_nif', p.firma_nif,
+    'firma_el', p.firma_el, 'firma_info', p.firma_info,
     'adjuntos', v_adj,
     'lineas', v_lineas);
 end;
