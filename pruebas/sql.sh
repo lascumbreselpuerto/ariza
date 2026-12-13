@@ -51,7 +51,7 @@ medidas.sql puesta-servicio.sql alta-puerta.sql comercial2.sql perifericos.sql f
 alta-por-bloques.sql elementos-unificados.sql fotos-elemento.sql fotos-hueco.sql \
 cobro-en-obra.sql corregir-parte.sql precio-a-mano.sql revisar-y-cobrar.sql informes-mensuales.sql obra-presupuestada.sql tarifa-cliente.sql \
 presupuesto-por-correo.sql coste-producto.sql sin-dueno-automatico.sql \
-presupuesto-cambios.sql presupuesto-pdf.sql kits.sql"
+presupuesto-cambios.sql presupuesto-pdf.sql kits.sql permisos.sql"
 
 echo "── Levantando Postgres ─────────────────────────"
 su postgres -s /bin/bash -c "$PGBIN/pg_ctl -D $PGD stop -m immediate" >/dev/null 2>&1
@@ -394,6 +394,26 @@ if [ "$fallos" -eq 0 ] && [ -f "$AQUI/sql/kits-pruebas.sql" ]; then
     fallos=$((fallos+1))
     echo " FALLA los productos en kit:"
     grep -a -m3 -E "ERROR|EXCEPTION" /tmp/kits-pruebas.log | sed 's/^/         /'
+  fi
+fi
+
+# Quien llega a que. Lo que se vigila: que ninguna vista se deje leer sin
+# identificarse (una vista se salta la seguridad por filas, asi que una abierta
+# es una ventana a datos tapados), que solo las cinco funciones publicas con
+# token se dejen llamar, que las cinco SIGAN abiertas, que la aplicacion no se
+# haya quedado fuera de lo suyo, y que el disparador que cierra las vistas
+# nuevas no solo exista sino que funcione. Se anade el 13-12-2026, el dia que el
+# repaso encontro 24 vistas y 60 funciones abiertas a cualquiera: no lo vio
+# nadie durante meses porque ninguna prueba miraba los permisos.
+if [ "$fallos" -eq 0 ] && [ -f "$AQUI/sql/permisos-pruebas.sql" ]; then
+  echo ""
+  echo "-- Quien llega a que --------------------------"
+  if $PSQL -f "$AQUI/sql/permisos-pruebas.sql" > /tmp/permisos-pruebas.log 2>&1; then
+    grep -a "NOTICE" /tmp/permisos-pruebas.log | sed 's/^psql:[^ ]* //; s/^NOTICE:  /  OK   /'
+  else
+    fallos=$((fallos+1))
+    echo " FALLA quien llega a que:"
+    grep -a -m3 -E "ERROR|EXCEPTION" /tmp/permisos-pruebas.log | sed 's/^/         /'
   fi
 fi
 
