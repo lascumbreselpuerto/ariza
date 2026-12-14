@@ -113,8 +113,12 @@ const bajarCopia = async (pag, act) => {
   await irAEquipo(pag);
   const { ruta, nombre } = await bajarCopia(pag, 'copia-datos');
   paso('la copia de datos se descarga', !!ruta, nombre);
+  /* El 13-12-2026 el fichero pasó de «ariza-sat-copia-…» a «safe2door-copia-…»:
+     el nombre de Ariza estaba escrito en el código y una copia descargada por
+     otra empresa habría salido con el nombre de Ariza. Safe2door es el nombre de
+     la herramienta, así que vale para cualquiera. */
   paso('con un nombre que lleva la fecha y el tipo',
-       /^ariza-sat-copia-\d{4}-\d{2}-\d{2}-datos\.zip$/.test(nombre), nombre);
+       /^safe2door-copia-\d{4}-\d{2}-\d{2}-datos\.zip$/.test(nombre), nombre);
   paso('el ZIP no está corrupto', zipIntegro(ruta) === 'bien', zipIntegro(ruta));
 
   const lista = zipLista(ruta);

@@ -166,7 +166,15 @@ const fuente = readFileSync(join(AQUI,'..','index.html'),'utf8');
 /* Fuera los comentarios: ahí el dominio se nombra a propósito, para contar
    lo que pasó, y eso tiene que poder escribirse. */
 const sinComentarios = fuente.replace(/\/\*[\s\S]*?\*\//g, '');
-const sueltos = (sinComentarios.match(/['"`][^'"`\n]*safe2door[^'"`\n]*['"`]/g) || []);
+/* Se busca el DOMINIO (safe2door.es o safe2door/), no la palabra: «safe2door»
+   es el nombre de la herramienta y sale con todo derecho en los nombres de los
+   ficheros que descarga el usuario (safe2door-copia-2026-12-13.json,
+   plantilla-puertas-safe2door.xlsx). Antes esto los cazaba y la suite salía
+   roja por un nombre de fichero, que no es un enlace a ningún sitio.
+   (13-12-2026) */
+const EXT_FICHERO = 'xlsx|xls|csv|json|pdf|png|jpe?g|svg|html?|md|zip|txt|webmanifest|js|css';
+const sueltos = (sinComentarios.match(
+  new RegExp("['\"`][^'\"`\\n]*safe2door\\s*(\\.(?!(" + EXT_FICHERO + ")\\b)[a-z]{2,}|\\/)[^'\"`\\n]*['\"`]", 'gi')) || []);
 paso('no queda ni un safe2door.es en el código (los comentarios aparte)',
   sueltos.length === 0, sueltos.join(' | ') || 'ninguno');
 
@@ -196,7 +204,8 @@ paso('y ese dominio es el del CNAME',
   new RegExp("const APP\\s*=\\s*'https://" + String(cname).replace('.','\\.')).test(srvSinCom),
   (srvSinCom.match(/const APP\s*=\s*'[^']*'/) || [''])[0]);
 paso('no compone ningún enlace con un dominio escuchado aparte',
-  !/safe2door/.test(srvSinCom), (srvSinCom.match(/.{0,30}safe2door.{0,20}/) || ['limpio'])[0]);
+  !/safe2door\s*(\.[a-z]{2,}|\/)/i.test(srvSinCom),
+  (srvSinCom.match(/.{0,30}safe2door\s*(\.[a-z]{2,}|\/).{0,20}/i) || ['limpio'])[0]);
 paso('el enlace del presupuesto se construye desde APP',
   /APP\.replace\([^)]*\)\s*\+\s*'\/#P-'/.test(srvSinCom),
   (srvSinCom.match(/const url =.*/) || [''])[0].trim());

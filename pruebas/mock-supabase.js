@@ -163,6 +163,18 @@ function existenciasCalculadas(){
 
 const DB = semilla();
 
+/* Los tres campos de empresa que el servidor manda a las pantallas públicas:
+   los mismos que van impresos en la etiqueta de la puerta, y ni uno más. Si no
+   hay ajustes de empresa, el servidor devuelve null y la aplicación se queda
+   sin pie, que es mejor que un pie con el nombre de otra empresa. */
+const soloMarca = () => {
+  const em = ((DB.ajustes.find(x => x.clave === 'empresa') || {}).valor) || null;
+  if (!em) return null;
+  return { razon_social: em.razon_social || '',
+           nombre_comercial: em.nombre_comercial || '',
+           telefono: em.telefono || '' };
+};
+
 /* Los ajustes de arranque llegan desde la prueba, como en el entorno real
    llegan de la tabla «ajustes». */
 if (typeof window !== 'undefined' && window.__AJUSTES)
@@ -735,15 +747,40 @@ const RPC = {
     return { ok:true };
   },
   enviar_contrato(){ return { ok:true }; },
-  contrato_publico(){ return { ok:false, motivo:'sin_token' }; },
+  /* El contrato que ve el cliente por su enlace. Devolvía siempre «sin_token»,
+     así que esta pantalla tampoco se podía probar. (13-12-2026) */
+  contrato_publico({ p_token }){
+    const k = (DB.contratos || []).find(x => x.token === p_token && x.estado !== 'baja');
+    if (!k) return null;
+    const cli = (DB.clientes || []).find(c => c.id === k.cliente_id);
+    if (!cli) return null;   // el servidor une por cliente: sin cliente no hay fila
+    const puertas = (DB.contrato_puertas || [])
+      .filter(cp => cp.contrato_id === k.id)
+      .map(cp => (DB.puertas || []).find(p => p.id === cp.puerta_id))
+      .filter(Boolean)
+      .sort((a, b) => (a.codigo || '').localeCompare(b.codigo || ''))
+      .map(p => ({ codigo:p.codigo, tipo:p.tipo, direccion:p.direccion,
+                   ubicacion:p.ubicacion, marca:p.marca, modelo:p.modelo,
+                   ultima_revision:p.ultima_revision, proxima_revision:p.proxima_revision }));
+    return {
+      referencia: k.referencia, estado: k.estado, cliente: cli.nombre,
+      alta: k.fecha_alta, vence: k.fecha_vencimiento, a_peticion: k.a_peticion,
+      periodicidad_meses: k.periodicidad_meses,
+      incluye: k.incluye, excluye: k.excluye, clausulas: k.clausulas,
+      prioridad_horas: k.prioridad_horas, firmado_el: k.firmado_el,
+      puertas, empresa: soloMarca(),
+    };
+  },
   aviso_publico(){ return { ok:false, motivo:'sin_token' }; },
   /* Los dos procedimientos del presupuesto público. Imitan lo que hace el
      servidor: devuelven el documento SIN costes y solo dejan responder a lo que
      está enviado, en plazo y sin respuesta previa. */
   presupuesto_publico({ p_token }){
     const p = DB.presupuestos.find(x => x.token === p_token);
-    if (!p) return { ok:false, motivo:'no_existe' };
-    if (p.estado === 'borrador') return { ok:false, motivo:'no_enviado' };
+    /* Con el teléfono, como el servidor desde el 13-12-2026: es cuando el
+       cliente necesita llamar y la pantalla lo llevaba escrito a mano. */
+    if (!p) return { ok:false, motivo:'no_existe', empresa: soloMarca() };
+    if (p.estado === 'borrador') return { ok:false, motivo:'no_enviado', empresa: soloMarca() };
     const cli = DB.clientes.find(c => c.id === p.cliente_id);
     const pu = DB.puertas.find(x => x.id === p.puerta_id);
     const hoyISO = new Date().toISOString().slice(0,10);
@@ -817,8 +854,10 @@ const RPC = {
   },
   responder_presupuesto({ p_token, p_acepta, p_nombre, p_motivo }){
     const p = DB.presupuestos.find(x => x.token === p_token);
-    if (!p) return { ok:false, motivo:'no_existe' };
-    if (p.estado === 'borrador') return { ok:false, motivo:'no_enviado' };
+    /* Con el teléfono, como el servidor desde el 13-12-2026: es cuando el
+       cliente necesita llamar y la pantalla lo llevaba escrito a mano. */
+    if (!p) return { ok:false, motivo:'no_existe', empresa: soloMarca() };
+    if (p.estado === 'borrador') return { ok:false, motivo:'no_enviado', empresa: soloMarca() };
     if (['aceptado','convertido'].includes(p.estado)) return { ok:false, motivo:'ya_aceptado' };
     if (p.estado === 'rechazado') return { ok:false, motivo:'ya_rechazado' };
     const hoyISO = new Date().toISOString().slice(0,10);
@@ -828,10 +867,32 @@ const RPC = {
     else { p.estado='rechazado'; p.rechazado_el=ahora(); p.rechazado_motivo=p_motivo||null; }
     return { ok:true, estado:p.estado };
   },
-  ficha_publica({ p_codigo }){
+  /* ---- La ficha que ve quien escanea el QR de una puerta ----
+     Esto devolvía { ok, puerta } y el servidor devuelve el objeto PLANO, con
+     'codigo', 'tipo' y 'estado' en la raíz. O sea que el simulador no se
+     parecía a la realidad, y no lo notó nadie porque ninguna prueba entraba en
+     esta pantalla, que es la cara que ve el cliente al escanear la pegatina.
+     Arreglado el 13-12-2026, con la clave «empresa» que el servidor añadió ese
+     mismo día para que el pie no lleve ningún nombre escrito a mano. */
+  ficha_publica({ p_codigo, p_token }){
     const pu = DB.puertas.find(x => x.codigo === p_codigo);
-    if (!pu) return { ok:false, motivo:'sin_puerta' };
-    return { ok:true, puerta: clonar(pu) };
+    if (!pu) return null;
+    const et = (DB.etiquetas || []).find(x => x.codigo === p_codigo);
+    if (p_token && et && et.token && et.token !== p_token) return null;
+    const av = (DB.avisos || []).filter(x => x.puerta_id === pu.id && !x.cerrado && x.tipo !== 'comercial')
+      .sort((x, y) => (y.creado || '').localeCompare(x.creado || ''))[0];
+    return {
+      codigo: pu.codigo, tipo: pu.tipo, uso: pu.uso,
+      marca: pu.marca, modelo: pu.modelo, ubicacion: pu.ubicacion,
+      estado: pu.estado, estado_desde: pu.estado_desde,
+      ultima_revision: pu.ultima_revision, proxima_revision: pu.proxima_revision,
+      aviso: av ? { tipo:av.tipo, estado:av.estado, creado:av.creado,
+                    fecha_prevista:av.fecha_prevista } : null,
+      documentos: (DB.documentos || [])
+        .filter(d => d.puerta_id === pu.id && d.publico)
+        .map(d => ({ nombre:d.nombre, tipo:d.tipo, ruta:d.ruta })),
+      empresa: soloMarca(),
+    };
   },
 };
 
