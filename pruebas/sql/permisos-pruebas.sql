@@ -182,4 +182,66 @@ begin
 end $$;
 drop view public.prueba_del_guardia;
 
+-- ---- 6. Quién sale administrador al darse de alta ----
+-- Antes esto lo decidía el navegador comparando el correo con el de Ariza, y la
+-- política de alta solo comprobaba la identidad, no el rol: quien supiera algo
+-- de esto podía pedirse 'admin'. Ahora lo impone la base.
+do $$
+declare
+  v_uno uuid := '11111111-1111-1111-1111-111111111111';
+  v_dos uuid := '22222222-2222-2222-2222-222222222222';
+  v_rol text;
+  v_habia int;
+begin
+  if not exists (select 1 from pg_trigger where tgname = 'tr_rol_del_alta') then
+    raise exception 'falta el disparador que decide el rol al darse de alta';
+  end if;
+
+  select count(*) into v_habia from public.perfiles;
+
+  -- Como una persona usando la aplicación: hay sesión.
+  perform set_config('request.jwt.claim.sub', v_uno::text, true);
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+
+  -- Pide 'admin' descaradamente. Si ya hay fichas, no cuela.
+  insert into public.perfiles (id, nombre, rol) values (v_uno, 'Quien lo intenta', 'admin');
+  select rol into v_rol from public.perfiles where id = v_uno;
+
+  if v_habia = 0 then
+    if v_rol <> 'admin' then
+      raise exception 'el primero de una instalación tiene que salir admin, y ha salido %', v_rol;
+    end if;
+    raise notice 'el primero que entra en una instalación sale administrador';
+  else
+    if v_rol <> 'tecnico' then
+      raise exception 'alguien se ha podido dar de alta como % habiendo ya fichas', v_rol;
+    end if;
+    raise notice 'nadie se da de alta con el rol que le apetece: sale técnico';
+  end if;
+
+  -- El siguiente, con fichas ya puestas, sale técnico pida lo que pida.
+  perform set_config('request.jwt.claim.sub', v_dos::text, true);
+  insert into public.perfiles (id, nombre, rol) values (v_dos, 'El siguiente', 'admin');
+  select rol into v_rol from public.perfiles where id = v_dos;
+  if v_rol <> 'tecnico' then
+    raise exception 'el segundo se ha dado de alta como % pidiéndolo', v_rol;
+  end if;
+  raise notice 'y el siguiente sale técnico aunque pida ser administrador';
+
+  -- Un script de administración (sin sesión) sí reparte roles: una migración no
+  -- puede verse pisada por esto.
+  perform set_config('request.jwt.claim.sub', '', true);
+  perform set_config('request.jwt.claim.role', '', true);
+  update public.perfiles set rol = 'oficina' where id = v_dos;
+  delete from public.perfiles where id = v_dos;
+  insert into public.perfiles (id, nombre, rol) values (v_dos, 'Puesto a mano', 'oficina');
+  select rol into v_rol from public.perfiles where id = v_dos;
+  if v_rol <> 'oficina' then
+    raise exception 'un script de administración no ha podido poner el rol: salió %', v_rol;
+  end if;
+  raise notice 'y un script de administración sí reparte los roles que quiera';
+
+  delete from public.perfiles where id in (v_uno, v_dos);
+end $$;
+
 select 'Los permisos están como tienen que estar.' as resultado;
