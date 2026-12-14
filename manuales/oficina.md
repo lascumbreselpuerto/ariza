@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.13-1
+Versión 2026.12.13-2
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -1301,6 +1301,30 @@ usuario ahí ni lo va a tener. Ya no sale. Los correos internos no cambian.
 **Descargar el presupuesto**: se abre el documento y su navegador lo guarda en
 PDF o lo imprime. Lleva la razón social, el NIF y el domicilio de la empresa, el
 detalle, los totales, las condiciones y la validez. No lleva coste ni margen.
+
+**Safe2door ya sirve a cualquier empresa (13 de diciembre de 2026).** El nombre
+y el teléfono de Ariza estaban escritos dentro del programa en treinta sitios: el
+logotipo de todos los documentos, las etiquetas de las puertas, la cláusula
+OBJETO de los contratos de mantenimiento, el pie de la ficha que ve quien escanea
+un QR, la firma de los correos y hasta el nombre del fichero de la copia de
+seguridad. Ahora todo eso sale de **Equipo → Datos de la empresa**, así que el día
+que cambie cualquier dato se cambia ahí una vez.
+
+Dos cosas que eso arregla y conviene saber:
+
+- La ficha pública de una puerta y el contrato que abre el cliente **no tenían de
+  dónde sacar el nombre**: sus procedimientos del servidor no lo devolvían. Ahora
+  sí, así que esas dos pantallas dicen de qué empresa son.
+- **Las cláusulas de los contratos ya firmados no cambian.** Se guardan dentro de
+  cada contrato cuando se emite, y un contrato firmado no se toca. El cambio solo
+  afecta a los contratos nuevos.
+
+**Quién es administrador.** Antes lo decidía un correo escrito en el programa, el
+de la oficina de Ariza. Ahora lo decide la base de datos: el primero que entra en
+una instalación nueva es administrador y los demás, técnicos. De paso se cerró
+algo que estaba abierto: el alta de una ficha comprobaba quién eras pero no el
+rol que pedías, así que alguien de dentro podía darse de alta como administrador
+y ver tarifas, costes y márgenes. Ya no.
 
 **Y es el mismo documento que descargas tú (13 de diciembre de 2026).** El primer
 día ese botón sacaba un documento aparte, más pobre: sin logo, sin las fotos de
