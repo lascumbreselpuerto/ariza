@@ -659,7 +659,13 @@ AS $function$
              order by p.codigo)
         from public.contrato_puertas cp
         join public.puertas p on p.id = cp.puerta_id
-       where cp.contrato_id = k.id), '[]'::jsonb))
+       where cp.contrato_id = k.id), '[]'::jsonb),
+    -- Quién presta el servicio (13-12-2026), por el mismo motivo que arriba.
+    'empresa', (select jsonb_build_object(
+                  'razon_social',     coalesce(aj.valor->>'razon_social', ''),
+                  'nombre_comercial', coalesce(aj.valor->>'nombre_comercial', ''),
+                  'telefono',         coalesce(aj.valor->>'telefono', ''))
+                from public.ajustes aj where aj.clave = 'empresa'))
     from public.contratos k
     join public.clientes c on c.id = k.cliente_id
    where k.token = p_token and k.estado <> 'baja';
@@ -1007,7 +1013,14 @@ AS $function$
               order by a.creado desc limit 1),
     'documentos', (select coalesce(json_agg(json_build_object('nombre', d.nombre, 'tipo', d.tipo, 'ruta', d.ruta)
                      order by d.creado), '[]'::json)
-                   from documentos d where d.puerta_id = p.id and d.publico))
+                   from documentos d where d.puerta_id = p.id and d.publico),
+    -- Quién mantiene esta puerta (13-12-2026). Tres campos y no más: los que
+    -- van impresos en la propia etiqueta que el cliente acaba de escanear.
+    'empresa', (select json_build_object(
+                  'razon_social',     coalesce(aj.valor->>'razon_social', ''),
+                  'nombre_comercial', coalesce(aj.valor->>'nombre_comercial', ''),
+                  'telefono',         coalesce(aj.valor->>'telefono', ''))
+                from ajustes aj where aj.clave = 'empresa'))
   from puertas p join etiquetas e on e.codigo = p.codigo
   where p.codigo = p_codigo and e.token = p_token;
 $function$
@@ -1209,10 +1222,21 @@ begin
   end if;
   select * into p from public.presupuestos where token = p_token;
   if not found then
-    return jsonb_build_object('ok', false, 'motivo', 'no_existe');
+    -- Con el teléfono de la empresa aunque el enlace no valga: es justo cuando
+    -- el cliente necesita llamar. Antes la pantalla lo llevaba escrito a mano y
+    -- en otra empresa habría dado el número de Ariza. (13-12-2026)
+    return jsonb_build_object('ok', false, 'motivo', 'no_existe',
+      'empresa', (select jsonb_build_object(
+                    'razon_social', coalesce(aj.valor->>'razon_social', ''),
+                    'telefono',     coalesce(aj.valor->>'telefono', ''))
+                  from public.ajustes aj where aj.clave = 'empresa'));
   end if;
   if p.estado = 'borrador' then
-    return jsonb_build_object('ok', false, 'motivo', 'no_enviado');
+    return jsonb_build_object('ok', false, 'motivo', 'no_enviado',
+      'empresa', (select jsonb_build_object(
+                    'razon_social', coalesce(aj.valor->>'razon_social', ''),
+                    'telefono',     coalesce(aj.valor->>'telefono', ''))
+                  from public.ajustes aj where aj.clave = 'empresa'));
   end if;
 
   begin
@@ -7437,6 +7461,47 @@ union all select 'comentarios',   count(*) from pg_description d join pg_class c
 order by 1;
 
 
+
+-- ============================================================================
+-- QUIÉN ES EL ADMINISTRADOR (13-12-2026)
+-- ============================================================================
+-- El rol de una ficha de equipo lo impone la base, no el navegador: el primero
+-- de una instalación es admin y los demás técnicos. Antes se decidía comparando
+-- el correo con uno escrito en el código (el de Ariza) y la política de alta no
+-- comprobaba el rol, así que podía pedirse 'admin'. Ver servidor/primer-usuario.sql.
+create or replace function public.rol_del_alta()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+begin
+  -- Lo que NO viene de una persona usando la aplicación se respeta tal cual:
+  -- el servidor interno con el que la oficina da de alta a un técnico, un script
+  -- de administración en el editor de Supabase, la siembra del banco de pruebas
+  -- o una tarea programada. Ahí el rol lo pone quien tiene permiso para ponerlo.
+  --
+  -- Lo descubrió la siembra del banco el 13-12-2026: miraba solo service_role, y
+  -- un script que crea una ficha de técnico se ejecuta como postgres, sin sesión
+  -- de usuario, así que el trigger le cambiaba el rol a admin por ser la primera
+  -- ficha. Una migración que reparte roles no puede verse pisada por esto.
+  if auth.uid() is null or auth.role() = 'service_role' then
+    return new;
+  end if;
+
+  -- Una ficha que se da de alta a sí misma: el rol no lo elige quien la pide.
+  if not exists (select 1 from public.perfiles) then
+    new.rol := 'admin';      -- el que monta la aplicación
+  else
+    new.rol := 'tecnico';    -- cualquier otro, y ya le cambiará el rol la oficina
+  end if;
+  return new;
+end $function$;
+
+drop trigger if exists tr_rol_del_alta on public.perfiles;
+create trigger tr_rol_del_alta
+  before insert on public.perfiles
+  for each row execute function public.rol_del_alta();
 -- ============================================================================
 -- QUIÉN PUEDE PEDIRLE QUÉ AL SERVIDOR (13-12-2026)
 -- ============================================================================

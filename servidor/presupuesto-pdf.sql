@@ -71,10 +71,21 @@ begin
   end if;
   select * into p from public.presupuestos where token = p_token;
   if not found then
-    return jsonb_build_object('ok', false, 'motivo', 'no_existe');
+    -- Con el teléfono de la empresa aunque el enlace no valga: es justo cuando
+    -- el cliente necesita llamar. Antes la pantalla lo llevaba escrito a mano y
+    -- en otra empresa habría dado el número de Ariza. (13-12-2026)
+    return jsonb_build_object('ok', false, 'motivo', 'no_existe',
+      'empresa', (select jsonb_build_object(
+                    'razon_social', coalesce(aj.valor->>'razon_social', ''),
+                    'telefono',     coalesce(aj.valor->>'telefono', ''))
+                  from public.ajustes aj where aj.clave = 'empresa'));
   end if;
   if p.estado = 'borrador' then
-    return jsonb_build_object('ok', false, 'motivo', 'no_enviado');
+    return jsonb_build_object('ok', false, 'motivo', 'no_enviado',
+      'empresa', (select jsonb_build_object(
+                    'razon_social', coalesce(aj.valor->>'razon_social', ''),
+                    'telefono',     coalesce(aj.valor->>'telefono', ''))
+                  from public.ajustes aj where aj.clave = 'empresa'));
   end if;
 
   begin
