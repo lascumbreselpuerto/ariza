@@ -692,7 +692,34 @@ const BASE_QR = (() => {
 })();
 /* El dominio sin protocolo, para los pies de documento y las etiquetas. */
 const DOMINIO_APP = BASE_QR.replace(/^https?:\/\//i, '').replace(/\/#$/, '');
-const ADMIN    = 'arizapuertasautomaticas@gmail.com';
+
+/* ---- El pie de las pantallas que ve un cliente (13-12-2026) ----
+   DAVID, 22-11-2026: «cada empresa cliente usaría sus propios datos, nombre y
+   logo en sus documentos».
+
+   Estas pantallas (la ficha de la puerta al escanear el QR, su presupuesto, su
+   contrato) se abren SIN sesión, así que no hay S.ajustes de donde sacar el
+   nombre: llega en la respuesta del servidor, dentro de la clave «empresa».
+   Hasta hoy no llegaba, y por eso el pie estaba escrito a mano con el nombre de
+   Ariza en tres sitios. Instalada en otra empresa, su cliente escaneaba la
+   puerta y leía el nombre de Ariza.
+
+   Si no llega nada, el pie no sale: mejor sin pie que con el nombre de otro. */
+const pieCliente = (em) => {
+  const n = (em && (em.nombre_comercial || em.razon_social)) || '';
+  if (!n) return '';
+  return '<p class="pie">'+esc(n)+' · Instalación, mantenimiento y reparación</p>';
+};
+/* ---- Quién es administrador (13-12-2026) ----
+   Aquí había un correo escrito a mano, el de Ariza, y con él se decidía quién
+   entra como administrador. En otra empresa no coincide con nadie: el primero
+   que entrase sería técnico y no habría nadie que pudiera darle permisos.
+
+   Ahora lo decide la base de datos (servidor/primer-usuario.sql): el primero de
+   una instalación es administrador y los demás técnicos. Se quita de aquí a
+   propósito, porque el rol que pide el navegador no se comprueba en ningún
+   sitio y quien supiera algo de esto podía pedirse 'admin'. El rol que mande
+   esta pantalla da igual: lo pone el servidor. */
 
 const sb = createClient(SUPA_URL, SUPA_KEY);
 
@@ -1149,7 +1176,12 @@ function clausulasFabrica(o){
             : (o.periodicidad_meses === 1 ? 'una revisión al mes'
             : 'una revisión cada ' + o.periodicidad_meses + ' meses'));
   const c = [];
-  c.push('OBJETO. Ariza Puertas y Automatismos S.L.U. se encarga del mantenimiento preventivo de las puertas automáticas relacionadas en este contrato, en el estado y la ubicación que figuran en él.');
+  /* El nombre sale de Equipo, no escrito aquí: este es el documento que firma
+     el cliente y en otra empresa decía que el servicio lo presta Ariza. Las
+     cláusulas de los contratos YA FIRMADOS se guardan dentro del propio
+     contrato, así que no cambian: un contrato firmado no se toca. (13-12-2026) */
+  const quien = datosEmpresa().razon_social || '';
+  c.push('OBJETO. '+quien+' se encarga del mantenimiento preventivo de las puertas automáticas relacionadas en este contrato, en el estado y la ubicación que figuran en él.');
   c.push('ALCANCE DEL MANTENIMIENTO PREVENTIVO. Se realiza ' + rev + ' por puerta. Cada revisión incluye la comprobación del funcionamiento, de los elementos de seguridad y de los sistemas de desbloqueo, el ajuste y engrase que procedan, y la entrega del informe de la revisión.');
   if (o.mano_obra_incluida !== false)
     c.push('INCLUIDO. La mano de obra de las revisiones preventivas está incluida en la cuota.');
@@ -1175,7 +1207,7 @@ const puertasDeContrato = kid => S.contratoPuertas.filter(x => x.contrato_id ===
 const RESP = { ok:'Bien', mal:'Mal', na:'N/A' };
 /* Guiones de revisión de fábrica, por tipo de puerta. Se guardan en ajustes la primera vez
    que entra el administrador; a partir de ahí mandan los que haya guardados. */
-const GUIONES_FABRICA = {"Corredera": [{"h": "Documentación e identificación"}, {"t": "Placa de características y marcado CE legibles", "n": "UNE-EN 13241"}, {"t": "Instrucciones de uso y de desbloqueo visibles para el usuario", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Registro de mantenimiento disponible en la instalación", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Etiqueta ARIZA colocada, visible y legible"}, {"h": "Estructura y mecánica"}, {"t": "Anclajes y fijaciones apretados, sin holguras"}, {"t": "Guías, carriles y rodamientos limpios y sin desgaste"}, {"t": "Hoja sin deformaciones, roturas ni corrosión"}, {"t": "Engrase de los puntos previstos por el fabricante"}, {"t": "Cables, cadenas o correas y sus fijaciones en buen estado"}, {"h": "Accionamiento y maniobra"}, {"t": "Motorreductor sin ruidos, vibraciones, sobrecalentamiento ni fugas"}, {"t": "Fijación del operador y de la transmisión"}, {"t": "Finales de carrera bien ajustados"}, {"t": "Cuadro de maniobra limpio, seco y con las bornas apretadas"}, {"t": "Batería de respaldo, si la lleva"}, {"t": "Consumo del motor en marcha", "m": "num", "u": "A"}, {"h": "Propio de corredera"}, {"t": "Cremallera: estado, fijación y holgura con el piñón"}, {"t": "Rodillos de guía superior y carro inferior"}, {"t": "Topes mecánicos de final de recorrido en ambos extremos"}, {"t": "Sistema antidescarrilamiento y antivuelco"}, {"t": "Hoja nivelada y aplomada"}, {"t": "Separación entre hoja y elementos fijos, o protección equivalente", "m": "num", "u": "mm", "n": "UNE-EN 12604"}, {"t": "Protección del hueco de arrastre al abrir"}, {"t": "Bucle magnético o radar de seguridad, si lo lleva"}, {"h": "Seguridad (bloque crítico)"}, {"t": "Fuerza dinámica máxima medida", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "Duración de la fuerza dinámica", "m": "num", "u": "s", "n": "UNE-EN 12453"}, {"t": "Fuerza estática residual", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "La puerta para e invierte ante un obstáculo en todo el recorrido", "n": "UNE-EN 12453"}, {"t": "Fotocélulas alineadas, limpias y con corte efectivo", "n": "UNE-EN 12978"}, {"t": "Banda de seguridad responde y su autocontrol funciona", "n": "UNE-EN 12978"}, {"t": "Zonas de aplastamiento, cizallamiento y arrastre protegidas", "n": "UNE-EN 12604"}, {"t": "Desbloqueo manual accesible, señalizado y operativo", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Parada de emergencia, si la lleva"}, {"t": "Señalización de puerta automática, semáforo o baliza"}, {"h": "Instalación eléctrica"}, {"t": "Cuadro cerrado, con tapas y grado de protección adecuado", "n": "REBT"}, {"t": "Puesta a tierra y continuidad comprobadas", "n": "REBT"}, {"t": "Protección diferencial y magnetotérmica correctas", "n": "REBT"}, {"t": "Cableado, prensaestopas y canalizaciones en buen estado"}, {"t": "Tensión de alimentación medida", "m": "num", "u": "V"}, {"h": "Prueba de funcionamiento"}, {"t": "Ciclo completo de apertura y cierre sin incidencias"}, {"t": "Tiempo de apertura", "m": "num", "u": "s"}, {"t": "Tiempo de cierre", "m": "num", "u": "s"}, {"t": "Mandos, teclados, lectores y pulsadores responden"}, {"t": "Maniobra de hombre presente, si aplica"}], "Batiente": [{"h": "Documentación e identificación"}, {"t": "Placa de características y marcado CE legibles", "n": "UNE-EN 13241"}, {"t": "Instrucciones de uso y de desbloqueo visibles para el usuario", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Registro de mantenimiento disponible en la instalación", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Etiqueta ARIZA colocada, visible y legible"}, {"h": "Estructura y mecánica"}, {"t": "Anclajes y fijaciones apretados, sin holguras"}, {"t": "Guías, carriles y rodamientos limpios y sin desgaste"}, {"t": "Hoja sin deformaciones, roturas ni corrosión"}, {"t": "Engrase de los puntos previstos por el fabricante"}, {"t": "Cables, cadenas o correas y sus fijaciones en buen estado"}, {"h": "Accionamiento y maniobra"}, {"t": "Motorreductor sin ruidos, vibraciones, sobrecalentamiento ni fugas"}, {"t": "Fijación del operador y de la transmisión"}, {"t": "Finales de carrera bien ajustados"}, {"t": "Cuadro de maniobra limpio, seco y con las bornas apretadas"}, {"t": "Batería de respaldo, si la lleva"}, {"t": "Consumo del motor en marcha", "m": "num", "u": "A"}, {"h": "Propio de batiente"}, {"t": "Bisagras y quicios: holguras y engrase"}, {"t": "Brazos o pistones: fijación, estanqueidad y recorrido ajustado"}, {"t": "Topes mecánicos de apertura y de cierre"}, {"t": "Electrocerradura o golpe eléctrico"}, {"t": "Desfase de hojas y solapamiento de cierre correctos"}, {"t": "Zona de aplastamiento junto a la bisagra protegida", "n": "UNE-EN 12604"}, {"t": "Comportamiento con viento, si la hoja es ciega"}, {"h": "Seguridad (bloque crítico)"}, {"t": "Fuerza dinámica máxima medida", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "Duración de la fuerza dinámica", "m": "num", "u": "s", "n": "UNE-EN 12453"}, {"t": "Fuerza estática residual", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "La puerta para e invierte ante un obstáculo en todo el recorrido", "n": "UNE-EN 12453"}, {"t": "Fotocélulas alineadas, limpias y con corte efectivo", "n": "UNE-EN 12978"}, {"t": "Banda de seguridad responde y su autocontrol funciona", "n": "UNE-EN 12978"}, {"t": "Zonas de aplastamiento, cizallamiento y arrastre protegidas", "n": "UNE-EN 12604"}, {"t": "Desbloqueo manual accesible, señalizado y operativo", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Parada de emergencia, si la lleva"}, {"t": "Señalización de puerta automática, semáforo o baliza"}, {"h": "Instalación eléctrica"}, {"t": "Cuadro cerrado, con tapas y grado de protección adecuado", "n": "REBT"}, {"t": "Puesta a tierra y continuidad comprobadas", "n": "REBT"}, {"t": "Protección diferencial y magnetotérmica correctas", "n": "REBT"}, {"t": "Cableado, prensaestopas y canalizaciones en buen estado"}, {"t": "Tensión de alimentación medida", "m": "num", "u": "V"}, {"h": "Prueba de funcionamiento"}, {"t": "Ciclo completo de apertura y cierre sin incidencias"}, {"t": "Tiempo de apertura", "m": "num", "u": "s"}, {"t": "Tiempo de cierre", "m": "num", "u": "s"}, {"t": "Mandos, teclados, lectores y pulsadores responden"}, {"t": "Maniobra de hombre presente, si aplica"}], "Seccional": [{"h": "Documentación e identificación"}, {"t": "Placa de características y marcado CE legibles", "n": "UNE-EN 13241"}, {"t": "Instrucciones de uso y de desbloqueo visibles para el usuario", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Registro de mantenimiento disponible en la instalación", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Etiqueta ARIZA colocada, visible y legible"}, {"h": "Estructura y mecánica"}, {"t": "Anclajes y fijaciones apretados, sin holguras"}, {"t": "Guías, carriles y rodamientos limpios y sin desgaste"}, {"t": "Hoja sin deformaciones, roturas ni corrosión"}, {"t": "Engrase de los puntos previstos por el fabricante"}, {"t": "Cables, cadenas o correas y sus fijaciones en buen estado"}, {"h": "Accionamiento y maniobra"}, {"t": "Motorreductor sin ruidos, vibraciones, sobrecalentamiento ni fugas"}, {"t": "Fijación del operador y de la transmisión"}, {"t": "Finales de carrera bien ajustados"}, {"t": "Cuadro de maniobra limpio, seco y con las bornas apretadas"}, {"t": "Batería de respaldo, si la lleva"}, {"t": "Consumo del motor en marcha", "m": "num", "u": "A"}, {"h": "Propio de seccional"}, {"t": "Muelles de torsión: estado, tensión y ciclos consumidos"}, {"t": "Paracaídas de muelle y paracaídas de cable"}, {"t": "Cables de acero, tambores y ajuste de los tambores"}, {"t": "Rodillos, herrajes y bisagras entre paneles"}, {"t": "Protección contra atrapamiento de dedos entre paneles", "n": "UNE-EN 12604"}, {"t": "Equilibrado: la hoja se mantiene sola a media altura"}, {"t": "Juntas perimetrales y burlete inferior"}, {"t": "Puerta peatonal integrada: micro de seguridad y cierrapuertas"}, {"h": "Seguridad (bloque crítico)"}, {"t": "Fuerza dinámica máxima medida", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "Duración de la fuerza dinámica", "m": "num", "u": "s", "n": "UNE-EN 12453"}, {"t": "Fuerza estática residual", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "La puerta para e invierte ante un obstáculo en todo el recorrido", "n": "UNE-EN 12453"}, {"t": "Fotocélulas alineadas, limpias y con corte efectivo", "n": "UNE-EN 12978"}, {"t": "Banda de seguridad responde y su autocontrol funciona", "n": "UNE-EN 12978"}, {"t": "Zonas de aplastamiento, cizallamiento y arrastre protegidas", "n": "UNE-EN 12604"}, {"t": "Desbloqueo manual accesible, señalizado y operativo", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Parada de emergencia, si la lleva"}, {"t": "Señalización de puerta automática, semáforo o baliza"}, {"h": "Instalación eléctrica"}, {"t": "Cuadro cerrado, con tapas y grado de protección adecuado", "n": "REBT"}, {"t": "Puesta a tierra y continuidad comprobadas", "n": "REBT"}, {"t": "Protección diferencial y magnetotérmica correctas", "n": "REBT"}, {"t": "Cableado, prensaestopas y canalizaciones en buen estado"}, {"t": "Tensión de alimentación medida", "m": "num", "u": "V"}, {"h": "Prueba de funcionamiento"}, {"t": "Ciclo completo de apertura y cierre sin incidencias"}, {"t": "Tiempo de apertura", "m": "num", "u": "s"}, {"t": "Tiempo de cierre", "m": "num", "u": "s"}, {"t": "Mandos, teclados, lectores y pulsadores responden"}, {"t": "Maniobra de hombre presente, si aplica"}], "Enrollable": [{"h": "Documentación e identificación"}, {"t": "Placa de características y marcado CE legibles", "n": "UNE-EN 13241"}, {"t": "Instrucciones de uso y de desbloqueo visibles para el usuario", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Registro de mantenimiento disponible en la instalación", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Etiqueta ARIZA colocada, visible y legible"}, {"h": "Estructura y mecánica"}, {"t": "Anclajes y fijaciones apretados, sin holguras"}, {"t": "Guías, carriles y rodamientos limpios y sin desgaste"}, {"t": "Hoja sin deformaciones, roturas ni corrosión"}, {"t": "Engrase de los puntos previstos por el fabricante"}, {"t": "Cables, cadenas o correas y sus fijaciones en buen estado"}, {"h": "Accionamiento y maniobra"}, {"t": "Motorreductor sin ruidos, vibraciones, sobrecalentamiento ni fugas"}, {"t": "Fijación del operador y de la transmisión"}, {"t": "Finales de carrera bien ajustados"}, {"t": "Cuadro de maniobra limpio, seco y con las bornas apretadas"}, {"t": "Batería de respaldo, si la lleva"}, {"t": "Consumo del motor en marcha", "m": "num", "u": "A"}, {"h": "Propio de enrollable"}, {"t": "Eje, coronas y muelles compensadores"}, {"t": "Lamas sin deformación y con ganchos antidescarrilamiento"}, {"t": "Guías laterales limpias y engrasadas"}, {"t": "Freno de caída o paracaídas"}, {"t": "Barra final y perfil de seguridad inferior"}, {"t": "Caja o tambor cerrado y accesible para mantenimiento"}, {"h": "Seguridad (bloque crítico)"}, {"t": "Fuerza dinámica máxima medida", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "Duración de la fuerza dinámica", "m": "num", "u": "s", "n": "UNE-EN 12453"}, {"t": "Fuerza estática residual", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "La puerta para e invierte ante un obstáculo en todo el recorrido", "n": "UNE-EN 12453"}, {"t": "Fotocélulas alineadas, limpias y con corte efectivo", "n": "UNE-EN 12978"}, {"t": "Banda de seguridad responde y su autocontrol funciona", "n": "UNE-EN 12978"}, {"t": "Zonas de aplastamiento, cizallamiento y arrastre protegidas", "n": "UNE-EN 12604"}, {"t": "Desbloqueo manual accesible, señalizado y operativo", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Parada de emergencia, si la lleva"}, {"t": "Señalización de puerta automática, semáforo o baliza"}, {"h": "Instalación eléctrica"}, {"t": "Cuadro cerrado, con tapas y grado de protección adecuado", "n": "REBT"}, {"t": "Puesta a tierra y continuidad comprobadas", "n": "REBT"}, {"t": "Protección diferencial y magnetotérmica correctas", "n": "REBT"}, {"t": "Cableado, prensaestopas y canalizaciones en buen estado"}, {"t": "Tensión de alimentación medida", "m": "num", "u": "V"}, {"h": "Prueba de funcionamiento"}, {"t": "Ciclo completo de apertura y cierre sin incidencias"}, {"t": "Tiempo de apertura", "m": "num", "u": "s"}, {"t": "Tiempo de cierre", "m": "num", "u": "s"}, {"t": "Mandos, teclados, lectores y pulsadores responden"}, {"t": "Maniobra de hombre presente, si aplica"}], "Basculante": [{"h": "Documentación e identificación"}, {"t": "Placa de características y marcado CE legibles", "n": "UNE-EN 13241"}, {"t": "Instrucciones de uso y de desbloqueo visibles para el usuario", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Registro de mantenimiento disponible en la instalación", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Etiqueta ARIZA colocada, visible y legible"}, {"h": "Estructura y mecánica"}, {"t": "Anclajes y fijaciones apretados, sin holguras"}, {"t": "Guías, carriles y rodamientos limpios y sin desgaste"}, {"t": "Hoja sin deformaciones, roturas ni corrosión"}, {"t": "Engrase de los puntos previstos por el fabricante"}, {"t": "Cables, cadenas o correas y sus fijaciones en buen estado"}, {"h": "Accionamiento y maniobra"}, {"t": "Motorreductor sin ruidos, vibraciones, sobrecalentamiento ni fugas"}, {"t": "Fijación del operador y de la transmisión"}, {"t": "Finales de carrera bien ajustados"}, {"t": "Cuadro de maniobra limpio, seco y con las bornas apretadas"}, {"t": "Batería de respaldo, si la lleva"}, {"t": "Consumo del motor en marcha", "m": "num", "u": "A"}, {"h": "Propio de basculante"}, {"t": "Contrapesos o muelles: estado, anclajes y recorrido"}, {"t": "Brazos articulados y guías"}, {"t": "Recorrido de los contrapesos protegido"}, {"t": "Holguras del bastidor y del marco"}, {"t": "Equilibrado de la hoja"}, {"h": "Seguridad (bloque crítico)"}, {"t": "Fuerza dinámica máxima medida", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "Duración de la fuerza dinámica", "m": "num", "u": "s", "n": "UNE-EN 12453"}, {"t": "Fuerza estática residual", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "La puerta para e invierte ante un obstáculo en todo el recorrido", "n": "UNE-EN 12453"}, {"t": "Fotocélulas alineadas, limpias y con corte efectivo", "n": "UNE-EN 12978"}, {"t": "Banda de seguridad responde y su autocontrol funciona", "n": "UNE-EN 12978"}, {"t": "Zonas de aplastamiento, cizallamiento y arrastre protegidas", "n": "UNE-EN 12604"}, {"t": "Desbloqueo manual accesible, señalizado y operativo", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Parada de emergencia, si la lleva"}, {"t": "Señalización de puerta automática, semáforo o baliza"}, {"h": "Instalación eléctrica"}, {"t": "Cuadro cerrado, con tapas y grado de protección adecuado", "n": "REBT"}, {"t": "Puesta a tierra y continuidad comprobadas", "n": "REBT"}, {"t": "Protección diferencial y magnetotérmica correctas", "n": "REBT"}, {"t": "Cableado, prensaestopas y canalizaciones en buen estado"}, {"t": "Tensión de alimentación medida", "m": "num", "u": "V"}, {"h": "Prueba de funcionamiento"}, {"t": "Ciclo completo de apertura y cierre sin incidencias"}, {"t": "Tiempo de apertura", "m": "num", "u": "s"}, {"t": "Tiempo de cierre", "m": "num", "u": "s"}, {"t": "Mandos, teclados, lectores y pulsadores responden"}, {"t": "Maniobra de hombre presente, si aplica"}], "Peatonal automática": [{"h": "Documentación e identificación"}, {"t": "Placa de características y marcado CE legibles", "n": "UNE-EN 16361"}, {"t": "Instrucciones de uso y de desbloqueo visibles para el usuario", "n": "UNE-EN 16005+A1:2024"}, {"t": "Registro de mantenimiento disponible en la instalación", "n": "UNE-EN 16005+A1:2024"}, {"t": "Etiqueta ARIZA colocada, visible y legible"}, {"h": "Estructura y mecánica"}, {"t": "Anclajes y fijaciones apretados, sin holguras"}, {"t": "Guías, carriles y rodamientos limpios y sin desgaste"}, {"t": "Hoja sin deformaciones, roturas ni corrosión"}, {"t": "Engrase de los puntos previstos por el fabricante"}, {"t": "Cables, cadenas o correas y sus fijaciones en buen estado"}, {"h": "Accionamiento y maniobra"}, {"t": "Motorreductor sin ruidos, vibraciones, sobrecalentamiento ni fugas"}, {"t": "Fijación del operador y de la transmisión"}, {"t": "Finales de carrera bien ajustados"}, {"t": "Cuadro de maniobra limpio, seco y con las bornas apretadas"}, {"t": "Batería de respaldo, si la lleva"}, {"t": "Consumo del motor en marcha", "m": "num", "u": "A"}, {"h": "Propio de peatonal automática"}, {"t": "Sensores de apertura: cobertura y ajuste", "n": "UNE-EN 16005"}, {"t": "Sensores de presencia: detectan persona parada en la línea de cierre", "n": "UNE-EN 16005"}, {"t": "Fuerza dinámica en la hoja", "m": "num", "u": "N", "n": "UNE-EN 16005"}, {"t": "Tiempo de mantenimiento en abierto", "m": "num", "u": "s"}, {"t": "Zonas de atrapamiento entre hoja y jamba protegidas", "n": "UNE-EN 16005"}, {"t": "Señalización de los vidrios y estado del acristalamiento", "n": "UNE-EN 16005"}, {"t": "Apertura manual ante fallo de tensión con la fuerza admisible", "n": "UNE 85121:2018"}, {"t": "Fuerza de accionamiento manual de la hoja", "m": "num", "u": "N", "n": "UNE-EN 16005+A1:2024"}, {"t": "Si está en recorrido de evacuación: apertura garantizada y pulsador de emergencia", "n": "UNE 85121:2018"}, {"t": "Fuerza para activar el antipánico", "m": "num", "u": "N", "n": "UNE-EN 16005+A1:2024"}, {"t": "Tiempo de apertura en sentido de evacuación", "m": "num", "u": "s", "n": "UNE-EN 16005+A1:2024"}, {"t": "Tiempo de apertura con la corriente cortada", "m": "num", "u": "s", "n": "UNE-EN 16005+A1:2024"}, {"t": "Pictograma antipánico colocado y visible", "n": "UNE-EN 16005+A1:2024"}, {"t": "Selector de modo identificado y el cerrado seguro con llave o código", "n": "UNE-EN 16005+A1:2024"}, {"t": "Ranuras de guía en el suelo y altura del umbral", "m": "num", "u": "mm", "n": "UNE-EN 16005+A1:2024"}, {"t": "Selector de modos y llave"}, {"t": "Electroimán o bloqueo y su liberación"}, {"t": "Modo de baja energía, si está configurado", "n": "UNE-EN 16005"}, {"t": "Baja energía: fuerza con la puerta en reposo", "m": "num", "u": "N", "n": "UNE-EN 16005+A1:2024"}, {"t": "Baja energía: fuerza de apertura manual con el motor parado", "m": "num", "u": "N", "n": "UNE-EN 16005+A1:2024"}, {"h": "Seguridad (bloque crítico)"}, {"t": "Fuerza dinámica máxima medida", "m": "num", "u": "N", "n": "UNE-EN 16005+A1:2024"}, {"t": "Duración de la fuerza dinámica", "m": "num", "u": "s", "n": "UNE-EN 16005+A1:2024"}, {"t": "Fuerza estática residual (bajar de 80 N en 5 s)", "m": "num", "u": "N", "n": "UNE-EN 16005+A1:2024"}, {"t": "La puerta para e invierte ante un obstáculo en todo el recorrido", "n": "UNE-EN 16005+A1:2024"}, {"t": "Fotocélulas alineadas, limpias y con corte efectivo", "n": "UNE-EN 12978"}, {"t": "Banda de seguridad responde y su autocontrol funciona", "n": "UNE-EN 12978"}, {"t": "Zonas de aplastamiento, cizallamiento y arrastre protegidas", "n": "UNE-EN 16005+A1:2024"}, {"t": "Desbloqueo manual accesible, señalizado y operativo", "n": "UNE-EN 16005+A1:2024"}, {"t": "Parada de emergencia, si la lleva"}, {"t": "Señalización de puerta automática, semáforo o baliza"}, {"h": "Instalación eléctrica"}, {"t": "Cuadro cerrado, con tapas y grado de protección adecuado", "n": "REBT"}, {"t": "Puesta a tierra y continuidad comprobadas", "n": "REBT"}, {"t": "Protección diferencial y magnetotérmica correctas", "n": "REBT"}, {"t": "Cableado, prensaestopas y canalizaciones en buen estado"}, {"t": "Tensión de alimentación medida", "m": "num", "u": "V"}, {"h": "Prueba de funcionamiento"}, {"t": "Ciclo completo de apertura y cierre sin incidencias"}, {"t": "Tiempo de apertura", "m": "num", "u": "s"}, {"t": "Tiempo de cierre", "m": "num", "u": "s"}, {"t": "Mandos, teclados, lectores y pulsadores responden"}, {"t": "Maniobra de hombre presente, si aplica"}], "Barrera": [{"h": "Documentación e identificación"}, {"t": "Placa de características y marcado CE legibles", "n": "UNE-EN 13241"}, {"t": "Instrucciones de uso y de desbloqueo visibles para el usuario", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Registro de mantenimiento disponible en la instalación", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Etiqueta ARIZA colocada, visible y legible"}, {"h": "Estructura y mecánica"}, {"t": "Anclajes y fijaciones apretados, sin holguras"}, {"t": "Guías, carriles y rodamientos limpios y sin desgaste"}, {"t": "Hoja sin deformaciones, roturas ni corrosión"}, {"t": "Engrase de los puntos previstos por el fabricante"}, {"t": "Cables, cadenas o correas y sus fijaciones en buen estado"}, {"h": "Accionamiento y maniobra"}, {"t": "Motorreductor sin ruidos, vibraciones, sobrecalentamiento ni fugas"}, {"t": "Fijación del operador y de la transmisión"}, {"t": "Finales de carrera bien ajustados"}, {"t": "Cuadro de maniobra limpio, seco y con las bornas apretadas"}, {"t": "Batería de respaldo, si la lleva"}, {"t": "Consumo del motor en marcha", "m": "num", "u": "A"}, {"h": "Propio de barrera"}, {"t": "Mástil: estado, equilibrado y ajuste del muelle o contrapeso"}, {"t": "Eje de giro y bisagra sin holguras"}, {"t": "Fotocélula bajo el mástil"}, {"t": "Bucle magnético de seguridad y de presencia"}, {"t": "Banda de seguridad o faldón del mástil"}, {"t": "Horquilla o apoyo de descanso"}, {"t": "Desbloqueo manual y comportamiento ante fallo de tensión"}, {"t": "Señalización reflectante del mástil"}, {"t": "Lector, mando o sistema de control de accesos"}, {"h": "Seguridad (bloque crítico)"}, {"t": "Fuerza dinámica máxima medida", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "Duración de la fuerza dinámica", "m": "num", "u": "s", "n": "UNE-EN 12453"}, {"t": "Fuerza estática residual", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "La puerta para e invierte ante un obstáculo en todo el recorrido", "n": "UNE-EN 12453"}, {"t": "Fotocélulas alineadas, limpias y con corte efectivo", "n": "UNE-EN 12978"}, {"t": "Banda de seguridad responde y su autocontrol funciona", "n": "UNE-EN 12978"}, {"t": "Zonas de aplastamiento, cizallamiento y arrastre protegidas", "n": "UNE-EN 12604"}, {"t": "Desbloqueo manual accesible, señalizado y operativo", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Parada de emergencia, si la lleva"}, {"t": "Señalización de puerta automática, semáforo o baliza"}, {"h": "Instalación eléctrica"}, {"t": "Cuadro cerrado, con tapas y grado de protección adecuado", "n": "REBT"}, {"t": "Puesta a tierra y continuidad comprobadas", "n": "REBT"}, {"t": "Protección diferencial y magnetotérmica correctas", "n": "REBT"}, {"t": "Cableado, prensaestopas y canalizaciones en buen estado"}, {"t": "Tensión de alimentación medida", "m": "num", "u": "V"}, {"h": "Prueba de funcionamiento"}, {"t": "Ciclo completo de apertura y cierre sin incidencias"}, {"t": "Tiempo de apertura", "m": "num", "u": "s"}, {"t": "Tiempo de cierre", "m": "num", "u": "s"}, {"t": "Mandos, teclados, lectores y pulsadores responden"}, {"t": "Maniobra de hombre presente, si aplica"}], "Otro": [{"h": "Documentación e identificación"}, {"t": "Placa de características y marcado CE legibles", "n": "UNE-EN 13241"}, {"t": "Instrucciones de uso y de desbloqueo visibles para el usuario", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Registro de mantenimiento disponible en la instalación", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Etiqueta ARIZA colocada, visible y legible"}, {"h": "Estructura y mecánica"}, {"t": "Anclajes y fijaciones apretados, sin holguras"}, {"t": "Guías, carriles y rodamientos limpios y sin desgaste"}, {"t": "Hoja sin deformaciones, roturas ni corrosión"}, {"t": "Engrase de los puntos previstos por el fabricante"}, {"t": "Cables, cadenas o correas y sus fijaciones en buen estado"}, {"h": "Accionamiento y maniobra"}, {"t": "Motorreductor sin ruidos, vibraciones, sobrecalentamiento ni fugas"}, {"t": "Fijación del operador y de la transmisión"}, {"t": "Finales de carrera bien ajustados"}, {"t": "Cuadro de maniobra limpio, seco y con las bornas apretadas"}, {"t": "Batería de respaldo, si la lleva"}, {"t": "Consumo del motor en marcha", "m": "num", "u": "A"}, {"h": "Propio de esta puerta"}, {"t": "Comprobaciones específicas según el manual del fabricante"}, {"h": "Seguridad (bloque crítico)"}, {"t": "Fuerza dinámica máxima medida", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "Duración de la fuerza dinámica", "m": "num", "u": "s", "n": "UNE-EN 12453"}, {"t": "Fuerza estática residual", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "La puerta para e invierte ante un obstáculo en todo el recorrido", "n": "UNE-EN 12453"}, {"t": "Fotocélulas alineadas, limpias y con corte efectivo", "n": "UNE-EN 12978"}, {"t": "Banda de seguridad responde y su autocontrol funciona", "n": "UNE-EN 12978"}, {"t": "Zonas de aplastamiento, cizallamiento y arrastre protegidas", "n": "UNE-EN 12604"}, {"t": "Desbloqueo manual accesible, señalizado y operativo", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Parada de emergencia, si la lleva"}, {"t": "Señalización de puerta automática, semáforo o baliza"}, {"h": "Instalación eléctrica"}, {"t": "Cuadro cerrado, con tapas y grado de protección adecuado", "n": "REBT"}, {"t": "Puesta a tierra y continuidad comprobadas", "n": "REBT"}, {"t": "Protección diferencial y magnetotérmica correctas", "n": "REBT"}, {"t": "Cableado, prensaestopas y canalizaciones en buen estado"}, {"t": "Tensión de alimentación medida", "m": "num", "u": "V"}, {"h": "Prueba de funcionamiento"}, {"t": "Ciclo completo de apertura y cierre sin incidencias"}, {"t": "Tiempo de apertura", "m": "num", "u": "s"}, {"t": "Tiempo de cierre", "m": "num", "u": "s"}, {"t": "Mandos, teclados, lectores y pulsadores responden"}, {"t": "Maniobra de hombre presente, si aplica"}]};  /* GUIONES-AQUI */
+const GUIONES_FABRICA = {"Corredera": [{"h": "Documentación e identificación"}, {"t": "Placa de características y marcado CE legibles", "n": "UNE-EN 13241"}, {"t": "Instrucciones de uso y de desbloqueo visibles para el usuario", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Registro de mantenimiento disponible en la instalación", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Etiqueta de identificación colocada, visible y legible"}, {"h": "Estructura y mecánica"}, {"t": "Anclajes y fijaciones apretados, sin holguras"}, {"t": "Guías, carriles y rodamientos limpios y sin desgaste"}, {"t": "Hoja sin deformaciones, roturas ni corrosión"}, {"t": "Engrase de los puntos previstos por el fabricante"}, {"t": "Cables, cadenas o correas y sus fijaciones en buen estado"}, {"h": "Accionamiento y maniobra"}, {"t": "Motorreductor sin ruidos, vibraciones, sobrecalentamiento ni fugas"}, {"t": "Fijación del operador y de la transmisión"}, {"t": "Finales de carrera bien ajustados"}, {"t": "Cuadro de maniobra limpio, seco y con las bornas apretadas"}, {"t": "Batería de respaldo, si la lleva"}, {"t": "Consumo del motor en marcha", "m": "num", "u": "A"}, {"h": "Propio de corredera"}, {"t": "Cremallera: estado, fijación y holgura con el piñón"}, {"t": "Rodillos de guía superior y carro inferior"}, {"t": "Topes mecánicos de final de recorrido en ambos extremos"}, {"t": "Sistema antidescarrilamiento y antivuelco"}, {"t": "Hoja nivelada y aplomada"}, {"t": "Separación entre hoja y elementos fijos, o protección equivalente", "m": "num", "u": "mm", "n": "UNE-EN 12604"}, {"t": "Protección del hueco de arrastre al abrir"}, {"t": "Bucle magnético o radar de seguridad, si lo lleva"}, {"h": "Seguridad (bloque crítico)"}, {"t": "Fuerza dinámica máxima medida", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "Duración de la fuerza dinámica", "m": "num", "u": "s", "n": "UNE-EN 12453"}, {"t": "Fuerza estática residual", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "La puerta para e invierte ante un obstáculo en todo el recorrido", "n": "UNE-EN 12453"}, {"t": "Fotocélulas alineadas, limpias y con corte efectivo", "n": "UNE-EN 12978"}, {"t": "Banda de seguridad responde y su autocontrol funciona", "n": "UNE-EN 12978"}, {"t": "Zonas de aplastamiento, cizallamiento y arrastre protegidas", "n": "UNE-EN 12604"}, {"t": "Desbloqueo manual accesible, señalizado y operativo", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Parada de emergencia, si la lleva"}, {"t": "Señalización de puerta automática, semáforo o baliza"}, {"h": "Instalación eléctrica"}, {"t": "Cuadro cerrado, con tapas y grado de protección adecuado", "n": "REBT"}, {"t": "Puesta a tierra y continuidad comprobadas", "n": "REBT"}, {"t": "Protección diferencial y magnetotérmica correctas", "n": "REBT"}, {"t": "Cableado, prensaestopas y canalizaciones en buen estado"}, {"t": "Tensión de alimentación medida", "m": "num", "u": "V"}, {"h": "Prueba de funcionamiento"}, {"t": "Ciclo completo de apertura y cierre sin incidencias"}, {"t": "Tiempo de apertura", "m": "num", "u": "s"}, {"t": "Tiempo de cierre", "m": "num", "u": "s"}, {"t": "Mandos, teclados, lectores y pulsadores responden"}, {"t": "Maniobra de hombre presente, si aplica"}], "Batiente": [{"h": "Documentación e identificación"}, {"t": "Placa de características y marcado CE legibles", "n": "UNE-EN 13241"}, {"t": "Instrucciones de uso y de desbloqueo visibles para el usuario", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Registro de mantenimiento disponible en la instalación", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Etiqueta de identificación colocada, visible y legible"}, {"h": "Estructura y mecánica"}, {"t": "Anclajes y fijaciones apretados, sin holguras"}, {"t": "Guías, carriles y rodamientos limpios y sin desgaste"}, {"t": "Hoja sin deformaciones, roturas ni corrosión"}, {"t": "Engrase de los puntos previstos por el fabricante"}, {"t": "Cables, cadenas o correas y sus fijaciones en buen estado"}, {"h": "Accionamiento y maniobra"}, {"t": "Motorreductor sin ruidos, vibraciones, sobrecalentamiento ni fugas"}, {"t": "Fijación del operador y de la transmisión"}, {"t": "Finales de carrera bien ajustados"}, {"t": "Cuadro de maniobra limpio, seco y con las bornas apretadas"}, {"t": "Batería de respaldo, si la lleva"}, {"t": "Consumo del motor en marcha", "m": "num", "u": "A"}, {"h": "Propio de batiente"}, {"t": "Bisagras y quicios: holguras y engrase"}, {"t": "Brazos o pistones: fijación, estanqueidad y recorrido ajustado"}, {"t": "Topes mecánicos de apertura y de cierre"}, {"t": "Electrocerradura o golpe eléctrico"}, {"t": "Desfase de hojas y solapamiento de cierre correctos"}, {"t": "Zona de aplastamiento junto a la bisagra protegida", "n": "UNE-EN 12604"}, {"t": "Comportamiento con viento, si la hoja es ciega"}, {"h": "Seguridad (bloque crítico)"}, {"t": "Fuerza dinámica máxima medida", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "Duración de la fuerza dinámica", "m": "num", "u": "s", "n": "UNE-EN 12453"}, {"t": "Fuerza estática residual", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "La puerta para e invierte ante un obstáculo en todo el recorrido", "n": "UNE-EN 12453"}, {"t": "Fotocélulas alineadas, limpias y con corte efectivo", "n": "UNE-EN 12978"}, {"t": "Banda de seguridad responde y su autocontrol funciona", "n": "UNE-EN 12978"}, {"t": "Zonas de aplastamiento, cizallamiento y arrastre protegidas", "n": "UNE-EN 12604"}, {"t": "Desbloqueo manual accesible, señalizado y operativo", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Parada de emergencia, si la lleva"}, {"t": "Señalización de puerta automática, semáforo o baliza"}, {"h": "Instalación eléctrica"}, {"t": "Cuadro cerrado, con tapas y grado de protección adecuado", "n": "REBT"}, {"t": "Puesta a tierra y continuidad comprobadas", "n": "REBT"}, {"t": "Protección diferencial y magnetotérmica correctas", "n": "REBT"}, {"t": "Cableado, prensaestopas y canalizaciones en buen estado"}, {"t": "Tensión de alimentación medida", "m": "num", "u": "V"}, {"h": "Prueba de funcionamiento"}, {"t": "Ciclo completo de apertura y cierre sin incidencias"}, {"t": "Tiempo de apertura", "m": "num", "u": "s"}, {"t": "Tiempo de cierre", "m": "num", "u": "s"}, {"t": "Mandos, teclados, lectores y pulsadores responden"}, {"t": "Maniobra de hombre presente, si aplica"}], "Seccional": [{"h": "Documentación e identificación"}, {"t": "Placa de características y marcado CE legibles", "n": "UNE-EN 13241"}, {"t": "Instrucciones de uso y de desbloqueo visibles para el usuario", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Registro de mantenimiento disponible en la instalación", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Etiqueta de identificación colocada, visible y legible"}, {"h": "Estructura y mecánica"}, {"t": "Anclajes y fijaciones apretados, sin holguras"}, {"t": "Guías, carriles y rodamientos limpios y sin desgaste"}, {"t": "Hoja sin deformaciones, roturas ni corrosión"}, {"t": "Engrase de los puntos previstos por el fabricante"}, {"t": "Cables, cadenas o correas y sus fijaciones en buen estado"}, {"h": "Accionamiento y maniobra"}, {"t": "Motorreductor sin ruidos, vibraciones, sobrecalentamiento ni fugas"}, {"t": "Fijación del operador y de la transmisión"}, {"t": "Finales de carrera bien ajustados"}, {"t": "Cuadro de maniobra limpio, seco y con las bornas apretadas"}, {"t": "Batería de respaldo, si la lleva"}, {"t": "Consumo del motor en marcha", "m": "num", "u": "A"}, {"h": "Propio de seccional"}, {"t": "Muelles de torsión: estado, tensión y ciclos consumidos"}, {"t": "Paracaídas de muelle y paracaídas de cable"}, {"t": "Cables de acero, tambores y ajuste de los tambores"}, {"t": "Rodillos, herrajes y bisagras entre paneles"}, {"t": "Protección contra atrapamiento de dedos entre paneles", "n": "UNE-EN 12604"}, {"t": "Equilibrado: la hoja se mantiene sola a media altura"}, {"t": "Juntas perimetrales y burlete inferior"}, {"t": "Puerta peatonal integrada: micro de seguridad y cierrapuertas"}, {"h": "Seguridad (bloque crítico)"}, {"t": "Fuerza dinámica máxima medida", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "Duración de la fuerza dinámica", "m": "num", "u": "s", "n": "UNE-EN 12453"}, {"t": "Fuerza estática residual", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "La puerta para e invierte ante un obstáculo en todo el recorrido", "n": "UNE-EN 12453"}, {"t": "Fotocélulas alineadas, limpias y con corte efectivo", "n": "UNE-EN 12978"}, {"t": "Banda de seguridad responde y su autocontrol funciona", "n": "UNE-EN 12978"}, {"t": "Zonas de aplastamiento, cizallamiento y arrastre protegidas", "n": "UNE-EN 12604"}, {"t": "Desbloqueo manual accesible, señalizado y operativo", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Parada de emergencia, si la lleva"}, {"t": "Señalización de puerta automática, semáforo o baliza"}, {"h": "Instalación eléctrica"}, {"t": "Cuadro cerrado, con tapas y grado de protección adecuado", "n": "REBT"}, {"t": "Puesta a tierra y continuidad comprobadas", "n": "REBT"}, {"t": "Protección diferencial y magnetotérmica correctas", "n": "REBT"}, {"t": "Cableado, prensaestopas y canalizaciones en buen estado"}, {"t": "Tensión de alimentación medida", "m": "num", "u": "V"}, {"h": "Prueba de funcionamiento"}, {"t": "Ciclo completo de apertura y cierre sin incidencias"}, {"t": "Tiempo de apertura", "m": "num", "u": "s"}, {"t": "Tiempo de cierre", "m": "num", "u": "s"}, {"t": "Mandos, teclados, lectores y pulsadores responden"}, {"t": "Maniobra de hombre presente, si aplica"}], "Enrollable": [{"h": "Documentación e identificación"}, {"t": "Placa de características y marcado CE legibles", "n": "UNE-EN 13241"}, {"t": "Instrucciones de uso y de desbloqueo visibles para el usuario", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Registro de mantenimiento disponible en la instalación", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Etiqueta de identificación colocada, visible y legible"}, {"h": "Estructura y mecánica"}, {"t": "Anclajes y fijaciones apretados, sin holguras"}, {"t": "Guías, carriles y rodamientos limpios y sin desgaste"}, {"t": "Hoja sin deformaciones, roturas ni corrosión"}, {"t": "Engrase de los puntos previstos por el fabricante"}, {"t": "Cables, cadenas o correas y sus fijaciones en buen estado"}, {"h": "Accionamiento y maniobra"}, {"t": "Motorreductor sin ruidos, vibraciones, sobrecalentamiento ni fugas"}, {"t": "Fijación del operador y de la transmisión"}, {"t": "Finales de carrera bien ajustados"}, {"t": "Cuadro de maniobra limpio, seco y con las bornas apretadas"}, {"t": "Batería de respaldo, si la lleva"}, {"t": "Consumo del motor en marcha", "m": "num", "u": "A"}, {"h": "Propio de enrollable"}, {"t": "Eje, coronas y muelles compensadores"}, {"t": "Lamas sin deformación y con ganchos antidescarrilamiento"}, {"t": "Guías laterales limpias y engrasadas"}, {"t": "Freno de caída o paracaídas"}, {"t": "Barra final y perfil de seguridad inferior"}, {"t": "Caja o tambor cerrado y accesible para mantenimiento"}, {"h": "Seguridad (bloque crítico)"}, {"t": "Fuerza dinámica máxima medida", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "Duración de la fuerza dinámica", "m": "num", "u": "s", "n": "UNE-EN 12453"}, {"t": "Fuerza estática residual", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "La puerta para e invierte ante un obstáculo en todo el recorrido", "n": "UNE-EN 12453"}, {"t": "Fotocélulas alineadas, limpias y con corte efectivo", "n": "UNE-EN 12978"}, {"t": "Banda de seguridad responde y su autocontrol funciona", "n": "UNE-EN 12978"}, {"t": "Zonas de aplastamiento, cizallamiento y arrastre protegidas", "n": "UNE-EN 12604"}, {"t": "Desbloqueo manual accesible, señalizado y operativo", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Parada de emergencia, si la lleva"}, {"t": "Señalización de puerta automática, semáforo o baliza"}, {"h": "Instalación eléctrica"}, {"t": "Cuadro cerrado, con tapas y grado de protección adecuado", "n": "REBT"}, {"t": "Puesta a tierra y continuidad comprobadas", "n": "REBT"}, {"t": "Protección diferencial y magnetotérmica correctas", "n": "REBT"}, {"t": "Cableado, prensaestopas y canalizaciones en buen estado"}, {"t": "Tensión de alimentación medida", "m": "num", "u": "V"}, {"h": "Prueba de funcionamiento"}, {"t": "Ciclo completo de apertura y cierre sin incidencias"}, {"t": "Tiempo de apertura", "m": "num", "u": "s"}, {"t": "Tiempo de cierre", "m": "num", "u": "s"}, {"t": "Mandos, teclados, lectores y pulsadores responden"}, {"t": "Maniobra de hombre presente, si aplica"}], "Basculante": [{"h": "Documentación e identificación"}, {"t": "Placa de características y marcado CE legibles", "n": "UNE-EN 13241"}, {"t": "Instrucciones de uso y de desbloqueo visibles para el usuario", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Registro de mantenimiento disponible en la instalación", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Etiqueta de identificación colocada, visible y legible"}, {"h": "Estructura y mecánica"}, {"t": "Anclajes y fijaciones apretados, sin holguras"}, {"t": "Guías, carriles y rodamientos limpios y sin desgaste"}, {"t": "Hoja sin deformaciones, roturas ni corrosión"}, {"t": "Engrase de los puntos previstos por el fabricante"}, {"t": "Cables, cadenas o correas y sus fijaciones en buen estado"}, {"h": "Accionamiento y maniobra"}, {"t": "Motorreductor sin ruidos, vibraciones, sobrecalentamiento ni fugas"}, {"t": "Fijación del operador y de la transmisión"}, {"t": "Finales de carrera bien ajustados"}, {"t": "Cuadro de maniobra limpio, seco y con las bornas apretadas"}, {"t": "Batería de respaldo, si la lleva"}, {"t": "Consumo del motor en marcha", "m": "num", "u": "A"}, {"h": "Propio de basculante"}, {"t": "Contrapesos o muelles: estado, anclajes y recorrido"}, {"t": "Brazos articulados y guías"}, {"t": "Recorrido de los contrapesos protegido"}, {"t": "Holguras del bastidor y del marco"}, {"t": "Equilibrado de la hoja"}, {"h": "Seguridad (bloque crítico)"}, {"t": "Fuerza dinámica máxima medida", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "Duración de la fuerza dinámica", "m": "num", "u": "s", "n": "UNE-EN 12453"}, {"t": "Fuerza estática residual", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "La puerta para e invierte ante un obstáculo en todo el recorrido", "n": "UNE-EN 12453"}, {"t": "Fotocélulas alineadas, limpias y con corte efectivo", "n": "UNE-EN 12978"}, {"t": "Banda de seguridad responde y su autocontrol funciona", "n": "UNE-EN 12978"}, {"t": "Zonas de aplastamiento, cizallamiento y arrastre protegidas", "n": "UNE-EN 12604"}, {"t": "Desbloqueo manual accesible, señalizado y operativo", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Parada de emergencia, si la lleva"}, {"t": "Señalización de puerta automática, semáforo o baliza"}, {"h": "Instalación eléctrica"}, {"t": "Cuadro cerrado, con tapas y grado de protección adecuado", "n": "REBT"}, {"t": "Puesta a tierra y continuidad comprobadas", "n": "REBT"}, {"t": "Protección diferencial y magnetotérmica correctas", "n": "REBT"}, {"t": "Cableado, prensaestopas y canalizaciones en buen estado"}, {"t": "Tensión de alimentación medida", "m": "num", "u": "V"}, {"h": "Prueba de funcionamiento"}, {"t": "Ciclo completo de apertura y cierre sin incidencias"}, {"t": "Tiempo de apertura", "m": "num", "u": "s"}, {"t": "Tiempo de cierre", "m": "num", "u": "s"}, {"t": "Mandos, teclados, lectores y pulsadores responden"}, {"t": "Maniobra de hombre presente, si aplica"}], "Peatonal automática": [{"h": "Documentación e identificación"}, {"t": "Placa de características y marcado CE legibles", "n": "UNE-EN 16361"}, {"t": "Instrucciones de uso y de desbloqueo visibles para el usuario", "n": "UNE-EN 16005+A1:2024"}, {"t": "Registro de mantenimiento disponible en la instalación", "n": "UNE-EN 16005+A1:2024"}, {"t": "Etiqueta de identificación colocada, visible y legible"}, {"h": "Estructura y mecánica"}, {"t": "Anclajes y fijaciones apretados, sin holguras"}, {"t": "Guías, carriles y rodamientos limpios y sin desgaste"}, {"t": "Hoja sin deformaciones, roturas ni corrosión"}, {"t": "Engrase de los puntos previstos por el fabricante"}, {"t": "Cables, cadenas o correas y sus fijaciones en buen estado"}, {"h": "Accionamiento y maniobra"}, {"t": "Motorreductor sin ruidos, vibraciones, sobrecalentamiento ni fugas"}, {"t": "Fijación del operador y de la transmisión"}, {"t": "Finales de carrera bien ajustados"}, {"t": "Cuadro de maniobra limpio, seco y con las bornas apretadas"}, {"t": "Batería de respaldo, si la lleva"}, {"t": "Consumo del motor en marcha", "m": "num", "u": "A"}, {"h": "Propio de peatonal automática"}, {"t": "Sensores de apertura: cobertura y ajuste", "n": "UNE-EN 16005"}, {"t": "Sensores de presencia: detectan persona parada en la línea de cierre", "n": "UNE-EN 16005"}, {"t": "Fuerza dinámica en la hoja", "m": "num", "u": "N", "n": "UNE-EN 16005"}, {"t": "Tiempo de mantenimiento en abierto", "m": "num", "u": "s"}, {"t": "Zonas de atrapamiento entre hoja y jamba protegidas", "n": "UNE-EN 16005"}, {"t": "Señalización de los vidrios y estado del acristalamiento", "n": "UNE-EN 16005"}, {"t": "Apertura manual ante fallo de tensión con la fuerza admisible", "n": "UNE 85121:2018"}, {"t": "Fuerza de accionamiento manual de la hoja", "m": "num", "u": "N", "n": "UNE-EN 16005+A1:2024"}, {"t": "Si está en recorrido de evacuación: apertura garantizada y pulsador de emergencia", "n": "UNE 85121:2018"}, {"t": "Fuerza para activar el antipánico", "m": "num", "u": "N", "n": "UNE-EN 16005+A1:2024"}, {"t": "Tiempo de apertura en sentido de evacuación", "m": "num", "u": "s", "n": "UNE-EN 16005+A1:2024"}, {"t": "Tiempo de apertura con la corriente cortada", "m": "num", "u": "s", "n": "UNE-EN 16005+A1:2024"}, {"t": "Pictograma antipánico colocado y visible", "n": "UNE-EN 16005+A1:2024"}, {"t": "Selector de modo identificado y el cerrado seguro con llave o código", "n": "UNE-EN 16005+A1:2024"}, {"t": "Ranuras de guía en el suelo y altura del umbral", "m": "num", "u": "mm", "n": "UNE-EN 16005+A1:2024"}, {"t": "Selector de modos y llave"}, {"t": "Electroimán o bloqueo y su liberación"}, {"t": "Modo de baja energía, si está configurado", "n": "UNE-EN 16005"}, {"t": "Baja energía: fuerza con la puerta en reposo", "m": "num", "u": "N", "n": "UNE-EN 16005+A1:2024"}, {"t": "Baja energía: fuerza de apertura manual con el motor parado", "m": "num", "u": "N", "n": "UNE-EN 16005+A1:2024"}, {"h": "Seguridad (bloque crítico)"}, {"t": "Fuerza dinámica máxima medida", "m": "num", "u": "N", "n": "UNE-EN 16005+A1:2024"}, {"t": "Duración de la fuerza dinámica", "m": "num", "u": "s", "n": "UNE-EN 16005+A1:2024"}, {"t": "Fuerza estática residual (bajar de 80 N en 5 s)", "m": "num", "u": "N", "n": "UNE-EN 16005+A1:2024"}, {"t": "La puerta para e invierte ante un obstáculo en todo el recorrido", "n": "UNE-EN 16005+A1:2024"}, {"t": "Fotocélulas alineadas, limpias y con corte efectivo", "n": "UNE-EN 12978"}, {"t": "Banda de seguridad responde y su autocontrol funciona", "n": "UNE-EN 12978"}, {"t": "Zonas de aplastamiento, cizallamiento y arrastre protegidas", "n": "UNE-EN 16005+A1:2024"}, {"t": "Desbloqueo manual accesible, señalizado y operativo", "n": "UNE-EN 16005+A1:2024"}, {"t": "Parada de emergencia, si la lleva"}, {"t": "Señalización de puerta automática, semáforo o baliza"}, {"h": "Instalación eléctrica"}, {"t": "Cuadro cerrado, con tapas y grado de protección adecuado", "n": "REBT"}, {"t": "Puesta a tierra y continuidad comprobadas", "n": "REBT"}, {"t": "Protección diferencial y magnetotérmica correctas", "n": "REBT"}, {"t": "Cableado, prensaestopas y canalizaciones en buen estado"}, {"t": "Tensión de alimentación medida", "m": "num", "u": "V"}, {"h": "Prueba de funcionamiento"}, {"t": "Ciclo completo de apertura y cierre sin incidencias"}, {"t": "Tiempo de apertura", "m": "num", "u": "s"}, {"t": "Tiempo de cierre", "m": "num", "u": "s"}, {"t": "Mandos, teclados, lectores y pulsadores responden"}, {"t": "Maniobra de hombre presente, si aplica"}], "Barrera": [{"h": "Documentación e identificación"}, {"t": "Placa de características y marcado CE legibles", "n": "UNE-EN 13241"}, {"t": "Instrucciones de uso y de desbloqueo visibles para el usuario", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Registro de mantenimiento disponible en la instalación", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Etiqueta de identificación colocada, visible y legible"}, {"h": "Estructura y mecánica"}, {"t": "Anclajes y fijaciones apretados, sin holguras"}, {"t": "Guías, carriles y rodamientos limpios y sin desgaste"}, {"t": "Hoja sin deformaciones, roturas ni corrosión"}, {"t": "Engrase de los puntos previstos por el fabricante"}, {"t": "Cables, cadenas o correas y sus fijaciones en buen estado"}, {"h": "Accionamiento y maniobra"}, {"t": "Motorreductor sin ruidos, vibraciones, sobrecalentamiento ni fugas"}, {"t": "Fijación del operador y de la transmisión"}, {"t": "Finales de carrera bien ajustados"}, {"t": "Cuadro de maniobra limpio, seco y con las bornas apretadas"}, {"t": "Batería de respaldo, si la lleva"}, {"t": "Consumo del motor en marcha", "m": "num", "u": "A"}, {"h": "Propio de barrera"}, {"t": "Mástil: estado, equilibrado y ajuste del muelle o contrapeso"}, {"t": "Eje de giro y bisagra sin holguras"}, {"t": "Fotocélula bajo el mástil"}, {"t": "Bucle magnético de seguridad y de presencia"}, {"t": "Banda de seguridad o faldón del mástil"}, {"t": "Horquilla o apoyo de descanso"}, {"t": "Desbloqueo manual y comportamiento ante fallo de tensión"}, {"t": "Señalización reflectante del mástil"}, {"t": "Lector, mando o sistema de control de accesos"}, {"h": "Seguridad (bloque crítico)"}, {"t": "Fuerza dinámica máxima medida", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "Duración de la fuerza dinámica", "m": "num", "u": "s", "n": "UNE-EN 12453"}, {"t": "Fuerza estática residual", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "La puerta para e invierte ante un obstáculo en todo el recorrido", "n": "UNE-EN 12453"}, {"t": "Fotocélulas alineadas, limpias y con corte efectivo", "n": "UNE-EN 12978"}, {"t": "Banda de seguridad responde y su autocontrol funciona", "n": "UNE-EN 12978"}, {"t": "Zonas de aplastamiento, cizallamiento y arrastre protegidas", "n": "UNE-EN 12604"}, {"t": "Desbloqueo manual accesible, señalizado y operativo", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Parada de emergencia, si la lleva"}, {"t": "Señalización de puerta automática, semáforo o baliza"}, {"h": "Instalación eléctrica"}, {"t": "Cuadro cerrado, con tapas y grado de protección adecuado", "n": "REBT"}, {"t": "Puesta a tierra y continuidad comprobadas", "n": "REBT"}, {"t": "Protección diferencial y magnetotérmica correctas", "n": "REBT"}, {"t": "Cableado, prensaestopas y canalizaciones en buen estado"}, {"t": "Tensión de alimentación medida", "m": "num", "u": "V"}, {"h": "Prueba de funcionamiento"}, {"t": "Ciclo completo de apertura y cierre sin incidencias"}, {"t": "Tiempo de apertura", "m": "num", "u": "s"}, {"t": "Tiempo de cierre", "m": "num", "u": "s"}, {"t": "Mandos, teclados, lectores y pulsadores responden"}, {"t": "Maniobra de hombre presente, si aplica"}], "Otro": [{"h": "Documentación e identificación"}, {"t": "Placa de características y marcado CE legibles", "n": "UNE-EN 13241"}, {"t": "Instrucciones de uso y de desbloqueo visibles para el usuario", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Registro de mantenimiento disponible en la instalación", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Etiqueta de identificación colocada, visible y legible"}, {"h": "Estructura y mecánica"}, {"t": "Anclajes y fijaciones apretados, sin holguras"}, {"t": "Guías, carriles y rodamientos limpios y sin desgaste"}, {"t": "Hoja sin deformaciones, roturas ni corrosión"}, {"t": "Engrase de los puntos previstos por el fabricante"}, {"t": "Cables, cadenas o correas y sus fijaciones en buen estado"}, {"h": "Accionamiento y maniobra"}, {"t": "Motorreductor sin ruidos, vibraciones, sobrecalentamiento ni fugas"}, {"t": "Fijación del operador y de la transmisión"}, {"t": "Finales de carrera bien ajustados"}, {"t": "Cuadro de maniobra limpio, seco y con las bornas apretadas"}, {"t": "Batería de respaldo, si la lleva"}, {"t": "Consumo del motor en marcha", "m": "num", "u": "A"}, {"h": "Propio de esta puerta"}, {"t": "Comprobaciones específicas según el manual del fabricante"}, {"h": "Seguridad (bloque crítico)"}, {"t": "Fuerza dinámica máxima medida", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "Duración de la fuerza dinámica", "m": "num", "u": "s", "n": "UNE-EN 12453"}, {"t": "Fuerza estática residual", "m": "num", "u": "N", "n": "UNE-EN 12453"}, {"t": "La puerta para e invierte ante un obstáculo en todo el recorrido", "n": "UNE-EN 12453"}, {"t": "Fotocélulas alineadas, limpias y con corte efectivo", "n": "UNE-EN 12978"}, {"t": "Banda de seguridad responde y su autocontrol funciona", "n": "UNE-EN 12978"}, {"t": "Zonas de aplastamiento, cizallamiento y arrastre protegidas", "n": "UNE-EN 12604"}, {"t": "Desbloqueo manual accesible, señalizado y operativo", "n": "UNE-EN 12453:2018+A1:2022"}, {"t": "Parada de emergencia, si la lleva"}, {"t": "Señalización de puerta automática, semáforo o baliza"}, {"h": "Instalación eléctrica"}, {"t": "Cuadro cerrado, con tapas y grado de protección adecuado", "n": "REBT"}, {"t": "Puesta a tierra y continuidad comprobadas", "n": "REBT"}, {"t": "Protección diferencial y magnetotérmica correctas", "n": "REBT"}, {"t": "Cableado, prensaestopas y canalizaciones en buen estado"}, {"t": "Tensión de alimentación medida", "m": "num", "u": "V"}, {"h": "Prueba de funcionamiento"}, {"t": "Ciclo completo de apertura y cierre sin incidencias"}, {"t": "Tiempo de apertura", "m": "num", "u": "s"}, {"t": "Tiempo de cierre", "m": "num", "u": "s"}, {"t": "Mandos, teclados, lectores y pulsadores responden"}, {"t": "Maniobra de hombre presente, si aplica"}]};  /* GUIONES-AQUI */
 
 /* ================= Utilidades ================= */
 const $ = s => document.querySelector(s);
@@ -1589,7 +1621,7 @@ async function vistaContratoPublico(token){
              : (data.periodicidad_meses === 1 ? 'Una revisión al mes'
              : 'Una revisión cada ' + data.periodicidad_meses + ' meses')));
   let h = '<div class="tarjeta">'+
-    '<span class="marca" style="font-size:20px"><i></i>ARIZA <b>puertas automáticas</b></span>'+
+    marcaPantalla()+
     '<h1>Contrato de mantenimiento</h1>'+
     '<div class="estado-grande"><span class="bola" style="background:'+
       (data.estado==='activo' ? '#2E7D46' : '#9A6206')+'"></span>'+
@@ -1648,14 +1680,19 @@ async function vistaPresupuestoPublico(tok){
     const texto = motivo === 'no_enviado'
       ? 'Este presupuesto todavía no se ha mandado.'
       : 'Este enlace no corresponde a ningún presupuesto.';
+    /* El teléfono lo manda el servidor también cuando el enlace no vale, que es
+       justo cuando el cliente necesita llamar. Si no llega, la frase se queda
+       sin número en vez de dar el de otra empresa. (13-12-2026) */
+    const tel = ((data && data.empresa) || {}).telefono || '';
     cont.innerHTML = '<div class="tarjeta"><h1>No encontrado</h1><p>'+texto+'</p>'+
-      '<p class="mini">Si crees que es un error, llámanos al 661 352 795.</p></div>';
+      '<p class="mini">Si crees que es un error, ponte en contacto con nosotros'+
+      (tel ? ' en el '+esc(tel) : '')+'.</p></div>';
     return;
   }
   const d = data;
   const num = n => eur(Number(n || 0));
   let h = '<div class="tarjeta">'+
-    '<span class="marca" style="font-size:20px"><i></i>ARIZA <b>puertas automáticas</b></span>'+
+    marcaPantalla()+
     '<h1>Presupuesto '+esc(d.referencia || '')+'</h1>'+
     '<p style="margin:0 0 4px"><b>'+esc(d.titulo || '')+'</b></p>'+
     '<p class="mini" style="margin:0">'+esc(d.cliente || '')+
@@ -1864,12 +1901,12 @@ async function vistaPublica(ref){
   cont.innerHTML = '<p class="pie">Consultando…</p>';
   const { data, error } = await sb.rpc('ficha_publica', { p_codigo: ref.codigo, p_token: ref.token });
   if (error || !data){
-    cont.innerHTML = '<div class="tarjeta"><h1>Etiqueta no encontrada</h1><p>Esta etiqueta todavía no está asignada a ninguna puerta, o el código no es correcto.</p><p class="mini">Si eres técnico de Ariza, entra en la aplicación para darla de alta.</p><a class="btn sec" href="./" style="text-align:center;text-decoration:none;display:block">Ir a Safe2door</a></div>';
+    cont.innerHTML = '<div class="tarjeta"><h1>Etiqueta no encontrada</h1><p>Esta etiqueta todavía no está asignada a ninguna puerta, o el código no es correcto.</p><p class="mini">Si eres técnico, entra en la aplicación para darla de alta.</p><a class="btn sec" href="./" style="text-align:center;text-decoration:none;display:block">Ir a Safe2door</a></div>';
     return;
   }
   const est = ESTADOS[data.estado] || ESTADOS.operativa;
   let h = '<div class="tarjeta">';
-  h += '<span class="marca" style="font-size:20px"><i></i>ARIZA <b>puertas automáticas</b></span>';
+  h += marcaPantalla();
   h += '<h1>Puerta '+esc(data.codigo)+'</h1>';
   h += '<div class="estado-grande"><span class="bola" style="background:'+est.b+'"></span>'+est.t+'</div>';
   if (data.aviso){
@@ -1907,7 +1944,7 @@ async function vistaPublica(ref){
        '<div class="campo"><label for="p-mail">Tu correo (opcional)</label><input id="p-mail" type="email" maxlength="120" autocomplete="email"></div>'+
        '<p class="err" id="p-err"></p><button class="btn" id="p-enviar">Enviar el aviso</button>'+
        '<p class="mini" style="margin:10px 0 0;color:#A49E99">Usamos tus datos solo para atender esta solicitud.</p></div>';
-  h += '<p class="pie">Ariza Puertas y Automatismos · Instalación, mantenimiento y reparación</p>';
+  h += pieCliente(data.empresa);
   cont.innerHTML = h;
 
   // El texto de ayuda cambia según lo que elija el cliente
@@ -1945,11 +1982,13 @@ async function vistaPublica(ref){
     }
     cont.innerHTML = '<div class="tarjeta"><h1>'+(tipo==='comercial'?'Petición enviada':'Aviso enviado')+'</h1>'+
       '<p style="margin:0">Gracias, '+esc(nombre.split(' ')[0])+'. '+
-      (tipo==='comercial' ? 'Un comercial de Ariza te llamará al '+esc(tel)+' para darte presupuesto.'
+      /* Sin el nombre de nadie escrito a mano: «un comercial te llamará» vale
+         para cualquier empresa y dice lo mismo. (13-12-2026) */
+      (tipo==='comercial' ? 'Un comercial te llamará al '+esc(tel)+' para darte presupuesto.'
                           : 'Hemos registrado el aviso y te llamaremos al '+esc(tel)+'.')+'</p>'+
       '<p class="mini" style="color:#A49E99">Puerta '+esc(ref.codigo)+'</p>'+
       '<a class="btn sec" href="'+esc(location.pathname + location.hash)+'" onclick="location.reload();return false" style="text-align:center;text-decoration:none;display:block">Volver a la ficha</a></div>'+
-      '<p class="pie">Ariza Puertas y Automatismos · Instalación, mantenimiento y reparación</p>';
+      pieCliente(data.empresa);
     window.scrollTo({top:0});
   });
 }
@@ -2460,7 +2499,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.13-1';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.13-2';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -2547,7 +2586,8 @@ async function entrar(sesion){
   let { data: per } = await sb.from('perfiles').select('*').eq('id', S.user.id).maybeSingle();
   if (!per){
     const nombre = (S.user.email||'').split('@')[0];
-    const ins = await sb.from('perfiles').insert({ id:S.user.id, nombre, rol: (S.user.email===ADMIN?'admin':'tecnico') }).select().maybeSingle();
+    /* El rol va de relleno: el servidor lo impone y devuelve el que toca. */
+    const ins = await sb.from('perfiles').insert({ id:S.user.id, nombre, rol:'tecnico' }).select().maybeSingle();
     /* ---- Si el alta de la ficha falla, HAY QUE DECIRLO (19-11-2026) ----
        Antes esto seguía con una ficha inventada aquí mismo, sin avisar. El
        resultado: esa persona entra, lo ve todo normal, y para la base de datos
@@ -2558,7 +2598,10 @@ async function entrar(sesion){
        La ficha de memoria se mantiene, para que se pueda seguir mirando y no
        quedarse con la pantalla en blanco, pero ahora el aviso sale y se queda
        hasta que alguien lo lea. */
-    per = ins.data || { id:S.user.id, nombre, rol:(S.user.email===ADMIN?'admin':'tecnico'), activo:true };
+    /* Si el alta no entró, la ficha de memoria se queda con el rol más corto:
+       antes aquí se daba 'admin' al correo de Ariza, y una ficha inventada en el
+       navegador no es sitio para repartir permisos. */
+    per = ins.data || { id:S.user.id, nombre, rol:'tecnico', activo:true };
     if (!ins.data){
       S.altaFichaFallida = true;
       S.altaFichaMotivo = (ins.error && (ins.error.message || ins.error.hint)) || 'no se ha podido guardar';
@@ -9580,7 +9623,10 @@ function dlgEnlacePresu(id, op){
     '.\nImporte total: '+eur(p.total)+' (IVA incluido).\n'+
     (p.valido_hasta ? 'Válido hasta el '+fechaCorta(p.valido_hasta)+'.\n' : '')+
     '\nPuede verlo y aceptarlo desde aquí:\n'+url+
-    '\n\nQuedamos a su disposición para cualquier duda.\n\nAriza Puertas y Automatismos\n661 352 795';
+    /* Firmado con los datos de Equipo: este texto lo copia la oficina y lo pega
+       en su correo, así que en otra empresa iba firmado por Ariza. (13-12-2026) */
+    '\n\nQuedamos a su disposición para cualquier duda.\n\n'+
+    [datosEmpresa().razon_social || '', datosEmpresa().telefono || ''].filter(Boolean).join('\n');
   abrirDlg('<h3>Mandárselo al cliente</h3>'+
     '<p class="mini" style="margin:0 0 10px">'+esc(p.referencia||'')+' · '+esc(p.titulo)+' · '+eur(p.total)+'</p>'+
     '<div style="display:grid;place-items:center;gap:8px;background:#fff;padding:14px;border-radius:8px">'+
@@ -10995,7 +11041,12 @@ const IMPORTA = {
     ejemplo: ['Comunidad de Propietarios Las Flores', 'AR-0001', 'Avenida de la Bajamar 14',
               'Rampa del garaje', 'Corredera autoportante', 'Comunidad', 'Erreka', 'Rino 4',
               'Erreka Rino 4', 'Erreka Roma 24', 'Erreka Rino 4, nº 2019-0481',
-              '2019', '3500', '2200', '180', 'Ariza Puertas y Automatismos',
+              /* El instalador del ejemplo lo pone quien descarga la plantilla, no
+                 esta lista: aquí va una marca que se cambia al generarla. Si se
+                 llamara a datosEmpresa() en esta línea, se ejecutaría al cargar
+                 la página, antes de que esa función exista, y la aplicación no
+                 arrancaría. Pasó al escribirlo así el 13-12-2026. */
+              '2019', '3500', '2200', '180', '{{empresa}}',
               '2026-03-14', '2027-03-14', ''],
   },
   /* El almacén. «Existencias» no es un campo del material: es un movimiento de
@@ -11029,7 +11080,10 @@ const IMPORTA = {
 function plantillaXlsx(tipo){
   const def = IMPORTA[tipo];
   const cab = def.campos.map(c => c[1]);
-  const filas = [cab, def.ejemplo.slice(0, cab.length)];
+  /* La marca {{empresa}} del ejemplo se cambia aquí, cuando ya hay datos: el
+     instalador que trae la fila de muestra es la propia empresa. (13-12-2026) */
+  const filas = [cab, def.ejemplo.slice(0, cab.length)
+    .map(v => v === '{{empresa}}' ? (datosEmpresa().razon_social || '') : v)];
   const esc2 = s => String(s == null ? '' : s)
     .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const letra = i => { let s = '', n = i + 1;
@@ -11641,7 +11695,7 @@ async function copiaSeguridad(conFicheros){
       { nombre:'LEEME.txt', datos: leeme });
 
     const zip = crearZip(entradas);
-    const nombre = 'ariza-sat-copia-'+resumen.fecha.slice(0,10)+
+    const nombre = 'safe2door-copia-'+resumen.fecha.slice(0,10)+
       (conFicheros ? '-completa' : '-datos')+'.zip';
     const url = URL.createObjectURL(zip);
     const a = document.createElement('a');
@@ -11772,7 +11826,7 @@ function panelGuiones(){
               L.map(([et, t]) => '<p><b>'+esc(et)+':</b> '+esc(t)+'</p>').join('')+
               '<p class="g-ayuda-pie">'+(x.a
                 ? 'Guía escrita por la oficina para este punto.'
-                : 'Guía de trabajo de ARIZA. No reproduce el texto de la norma.')+'</p>'+
+                : 'Guía de trabajo de '+esc(marcaPartida().uno)+'. No reproduce el texto de la norma.')+'</p>'+
              '</details>' : '')+
         '</div>';
     });
@@ -12832,7 +12886,7 @@ const REGLAS_FECHA = {
     fecha: '2028-10-06',
     estado: 'publicada',
     que_cambia: 'Obligación de factura electrónica para el resto de empresas y profesionales, '+
-      'entre los que está Ariza.',
+      'entre los que está la tuya.',
     fuente: 'Real Decreto 238/2026 y Orden HAC/1028/2026. Fecha calculada a partir de sus '+
             'plazos de entrada en vigor.',
     verificado: '2026-10-08',
@@ -16910,6 +16964,36 @@ const datosEmpresa = () => Object.assign({}, EMPRESA_DE_SERIE, S.ajustes.empresa
    sin enlaces que caduquen ni permisos que pedir. */
 const MAX_SELLOS = 4;
 const marcaEmpresa = () => Object.assign({ logo:'', sellos:[] }, S.ajustes.marca || {});
+
+/* ---- El logotipo en texto (13-12-2026) ----
+   Cuando no hay logo cargado, los documentos y las pantallas pintan el nombre
+   con el estilo del logotipo: la primera palabra destacada y el resto en fino.
+   Estaba escrito a mano, «ARIZA puertas automáticas», en 24 sitios: documentos,
+   etiquetas de las puertas, pantallas del cliente y guías de trabajo. En otra
+   empresa, todos esos papeles salían con el nombre de Ariza.
+
+   Se parte por el primer espacio porque así está hecho el de Ariza y así
+   funciona con cualquier nombre: «Puertas Levante S.L.U.» da «Puertas» +
+   «Levante S.L.U.». Sale del nombre comercial, que es el de rotular, y si no
+   hay, de la razón social. */
+const marcaPartida = () => {
+  const em = datosEmpresa();
+  const n = String(em.nombre_comercial || em.razon_social || '').trim();
+  const i = n.indexOf(' ');
+  return i < 0 ? { uno:n, dos:'' } : { uno:n.slice(0, i), dos:n.slice(i + 1) };
+};
+/* Las tres formas en que aparece, para no repetir el HTML en 24 sitios. */
+const marcaPantalla = () => { const m = marcaPartida();
+  return '<span class="marca" style="font-size:20px"><i></i>'+esc(m.uno)+
+         (m.dos ? ' <b>'+esc(m.dos)+'</b>' : '')+'</span>'; };
+const marcaDoc = () => { const m = marcaPartida();
+  return '<div class="marca">'+esc(m.uno)+(m.dos ? ' <span>'+esc(m.dos)+'</span>' : '')+'</div>'; };
+const marcaCab = () => { const m = marcaPartida();
+  return '<b>'+esc(m.uno)+'</b>'+(m.dos ? '<span>'+esc(m.dos)+'</span>' : ''); };
+const marcaLogo = (color) => { const m = marcaPartida();
+  return esc(m.uno)+(m.dos ? ' <span style="color:'+color+'">'+esc(m.dos)+'</span>' : ''); };
+const marcaLinea = () => { const m = marcaPartida();
+  return '<b>'+esc(m.uno)+'</b>'+(m.dos ? ' '+esc(m.dos) : ''); };
 const hayLogo = () => !!(marcaEmpresa().logo || '').trim();
 
 /* La imagen reducida y en PNG, que conserva el fondo transparente de un sello */
@@ -16957,7 +17041,7 @@ function cabeceraDocumento(em, titulo, subtitulo, marca){
   return '<div class="cab">'+
     '<div class="cab-marca">'+
       (m.logo ? '<img src="'+m.logo+'" alt="'+esc(em.nombre_comercial || em.razon_social || '')+'">'
-              : '<div class="marca">ARIZA <span>puertas automáticas</span></div>')+
+              : marcaDoc())+
     '</div>'+
     '<div class="cab-datos">'+esc(em.razon_social || '')+'<br>'+
       esc(em.email || '')+(em.domicilio ? ', '+esc(em.domicilio) : '')+'<br>'+
@@ -19993,7 +20077,7 @@ function expSecEntrega(e){
     expTxt('entrega.tecnico', 'Técnico que ha ejecutado la intervención',
       'Quien ha hecho el trabajo y las pruebas. Puede no ser quien firma')+
     expTxt('entrega.firmante', 'Firma por la empresa',
-      'Quien firma las declaraciones en nombre de Ariza. No es la persona del cliente que recibe')+
+      'Quien firma las declaraciones en nombre de la empresa. No es la persona del cliente que recibe')+
     expTxt('entrega.cargo', 'Cargo')+
     expArea('entrega.observaciones', 'Observaciones', '', 2)+
     '</div>';
@@ -20466,7 +20550,7 @@ function expBloqueDTE(e, pr){
     'queda coja.</p>'+
     '<p class="nota-oficina" style="margin:0 0 14px">'+
     (via === 'micro'
-      ? 'El artículo 37 es solo para microempresas. Antes de firmar, confirma con tu asesoría que Ariza lo es '+
+      ? 'El artículo 37 es solo para microempresas. Antes de firmar, confirma con tu asesoría que tu empresa lo es '+
         'teniendo en cuenta las empresas vinculadas o asociadas, si las hay.'
       : 'El artículo 38 es solo para producto fabricado por unidad o a medida, no en serie. '+
         'Confirma con tu asesoría que tus puertas encajan.')+
@@ -20587,7 +20671,7 @@ async function documentoDTE(expId){
 
     '<div class="cab"><div><h1>Documentación Técnica Específica</h1>'+
       '<div style="color:#6B6560">Nº '+esc(codigoDTE(e))+' · Documento interno del fabricante</div></div>'+
-      '<div style="text-align:right"><div class="marca">ARIZA <span>puertas automáticas</span></div>'+
+      '<div style="text-align:right">'+marcaDoc()+
       '<div class="min">'+esc([em.telefono, em.web].filter(Boolean).join(' · '))+'</div></div></div>'+
 
     '<h2>Objeto y base legal</h2>'+
@@ -20752,7 +20836,7 @@ function documentoCPF(){
     '</style></head><body>'+
     '<div class="cab"><div><h1>Control de producción en fábrica</h1>'+
       '<div style="color:#6B6560">Procedimiento interno · '+esc(em.razon_social)+'</div></div>'+
-      '<div style="text-align:right"><div class="marca">ARIZA <span>puertas automáticas</span></div>'+
+      '<div style="text-align:right">'+marcaDoc()+
       '<div class="min">'+esc([em.telefono, em.web].filter(Boolean).join(' · '))+'</div></div></div>'+
 
     '<h2>1. Objeto</h2>'+
@@ -21100,7 +21184,7 @@ function hojaDeCampo(expId){
     '<div class="barra"><button onclick="window.print()">Imprimir hoja de campo</button>'+
     '<span style="font-size:11px;color:#CFCAC6">Para anotar a mano en obra. No es un documento de entrega.</span></div>'+
 
-    '<div class="cab"><div><div class="marca">ARIZA <span>puertas automáticas</span></div>'+
+    '<div class="cab"><div>'+marcaDoc()+
       '<h1>Hoja de campo</h1></div>'+
       '<div style="text-align:right;font-size:10px;color:#6B6560">'+esc(e.referencia||'')+'<br>'+
       esc(EXP_FAMILIA[e.familia]||'')+'</div></div>'+
@@ -21209,7 +21293,7 @@ function hojaDeCampo(expId){
                  '<td>'+(lim ? esc(lim) : '—')+'</td></tr>';
         }).join('')+
         '</tbody></table>'+
-        '<p style="font-size:9px;color:#6B6560;margin:0 0 8px">Guía de trabajo de ARIZA para hacer la '+
+        '<p style="font-size:9px;color:#6B6560;margin:0 0 8px">Guía de trabajo de '+esc(marcaPartida().uno)+' para hacer la '+
         'comprobación. No reproduce el texto de ninguna norma. Los límites son los cargados por la empresa; '+
         'donde pone que no están cargados, hay que medir y anotar igualmente.</p>';
     })()+
@@ -21279,7 +21363,7 @@ function libroMantenimiento(expId, conHistorial){
     '</style></head><body>'+
     '<div class="cab"><div><h1>Libro de mantenimiento</h1>'+
       '<div style="color:#6B6560">Conservar junto a la puerta · '+esc(e.referencia||'')+'</div></div>'+
-      '<div style="text-align:right"><div class="marca">ARIZA <span>puertas automáticas</span></div>'+
+      '<div style="text-align:right">'+marcaDoc()+
       '<div style="color:#6B6560;font-size:10px">'+esc([em.telefono, em.web].filter(Boolean).join(' · '))+'</div></div></div>'+
 
     '<div class="dos"><div>'+
@@ -21390,7 +21474,7 @@ async function libroExpediente(id){
 
   /* ---------- PORTADA ---------- */
   H += '<section class="portada">'+
-    '<div class="marca">ARIZA <span>puertas automáticas</span></div>'+
+    marcaDoc()+
     '<div class="tit">'+
       '<h1>Documentación técnica</h1>'+
       '<h2>'+esc(EXP_FAMILIA[e.familia]||'')+'</h2>'+
@@ -22396,7 +22480,7 @@ async function libroExpediente(id){
 
   /* ---------- CONTRAPORTADA ---------- */
   H += '<section class="contra">'+
-    '<div class="marca">ARIZA <span>puertas automáticas</span></div>'+
+    marcaDoc()+
     '<p class="lema">Instalación, mantenimiento, reparación y adecuación a normativa de puertas automáticas</p>'+
     '<table class="port-datos">'+
       campo('Expediente', e.referencia)+
@@ -22517,7 +22601,7 @@ async function informeSituacion(id){
 
   /* ---------- 1. PORTADA ---------- */
   H += '<section class="portada">'+
-    '<div class="marca">ARIZA <span>puertas automáticas</span></div>'+
+    marcaDoc()+
     '<div class="tit">'+
       '<h1>Informe técnico de situación y deficiencias</h1>'+
       '<h2>'+esc(EXP_FAMILIA[e.familia]||'')+'</h2>'+
@@ -23290,7 +23374,7 @@ async function vidaPuerta(puertaId, modo){
     return '<section><h3 class="sec">'+secciones.length+'. '+esc(titulo)+'</h3>'; };
 
   let H = '<section class="portada">'+
-    '<div class="marca">ARIZA <span>puertas automáticas</span></div>'+
+    marcaDoc()+
     '<div class="tit"><h1>Expediente de vida de la puerta</h1>'+
     '<h2>'+esc(p.codigo || '')+(p.tipo ? ' · '+esc(p.tipo) : '')+'</h2>'+
     '<p class="sit">'+esc(dir || 'Emplazamiento sin indicar')+'</p></div>'+
@@ -23646,7 +23730,7 @@ function actaEntrega(id, n){
   const campo = (k, v, clase) => '<tr><th>'+esc(k)+'</th><td>'+esc(oHueco(v, clase))+'</td></tr>';
 
   let H = '<section class="portada">'+
-    '<div class="marca">ARIZA <span>puertas automáticas</span></div>'+
+    marcaDoc()+
     '<div class="tit"><h1>Acta de entrega y recepción de documentación</h1>'+
     '<h2>'+esc(EXP_FAMILIA[e.familia]||'')+'</h2>'+
     '<p class="sit">'+esc(dir || 'Emplazamiento sin indicar')+'</p></div>'+
@@ -23814,7 +23898,7 @@ async function propuestaActuaciones(id){
   const hoy = new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);  // en hora local
 
   let H = '<section class="portada">'+
-    '<div class="marca">ARIZA <span>puertas automáticas</span></div>'+
+    marcaDoc()+
     '<div class="tit"><h1>Propuesta de actuaciones de adecuación</h1>'+
     '<h2>'+esc(EXP_FAMILIA[e.familia]||'')+'</h2>'+
     '<p class="sit">'+esc(dir || 'Emplazamiento sin indicar')+'</p></div>'+
@@ -31480,7 +31564,7 @@ function hojaEtiquetasMaterial(){
   const etiquetas = con.map(a => {
     const corto = String(a.descripcion || '').slice(0, 42);
     return '<div class="etq">'+
-      '<div class="logo">ARIZA <span style="color:#C98F08">almacén</span></div>'+
+      '<div class="logo">'+esc(marcaPartida().uno)+' <span style="color:#C98F08">almacén</span></div>'+
       svgQR(enlaceMaterial(a), '22mm')+
       '<div class="cod">'+esc(a.codigo)+'</div>'+
       '<div class="desc">'+esc(corto)+'</div></div>';
@@ -34615,7 +34699,7 @@ function bloqueGuion(a, p, n){
       (x.n ? '<span class="g-norma">'+esc(x.n)+'</span>' : '')+
       (ay ? '<details class="g-ayuda"><summary>Cómo se comprueba</summary>'+
         ay.map(([et, t]) => '<p><b>'+esc(et)+':</b> '+esc(t)+'</p>').join('')+
-        '<p class="g-ayuda-pie">Guía de trabajo de ARIZA. No reproduce el texto de la norma.</p>'+
+        '<p class="g-ayuda-pie">Guía de trabajo de '+esc(marcaPartida().uno)+'. No reproduce el texto de la norma.</p>'+
         '</details>' : '')+
       '<div class="g-resp">'+
         ['ok','mal','na'].map(r => '<button type="button" data-act="g-r" data-i="'+i+'" data-r="'+r+'" aria-pressed="false">'+RESP[r]+'</button>').join('')+
@@ -36108,7 +36192,7 @@ async function hojaParte(avisoId){
       'display:flex;align-items:center;justify-content:center;font:700 18px sans-serif;border:1px solid #ddd}'+
     '@media print{body{padding:0}}</style></head><body>'+
     '<div class="cab"><div><h1>Parte de asistencia</h1><div>'+esc(tipoAsis(a))+' · '+fechaHora(a.creado)+'</div></div>'+
-    '<div style="text-align:right"><b>ARIZA</b> puertas automáticas<br><span style="color:#6B6560">'+esc(DOMINIO_APP)+'</span></div></div>'+
+    '<div style="text-align:right">'+marcaLinea()+'<br><span style="color:#6B6560">'+esc(DOMINIO_APP)+'</span></div></div>'+
     (nomTec ? ('<div class="quien">'+
       (caraUrl ? '<img src="'+caraUrl+'" alt="'+esc(nomTec)+'">'
                : '<div class="ini">'+esc(inicialesTec(nomTec))+'</div>')+
@@ -36174,7 +36258,8 @@ async function hojaParte(avisoId){
     '<h2>Conformidad del cliente</h2>'+
     (firma ? ('<div>'+esc(a.firma_nombre||'')+'</div><img class="firma" src="'+firma+'">')
            : ('<div>Sin firma. '+esc(a.firma_sin||'')+'</div>'))+
-    '<p style="margin-top:26px;color:#8A837D;font-size:11px">Ariza Puertas y Automatismos · Instalación, mantenimiento y reparación de puertas automáticas</p>'+
+    /* De Equipo, no escrito aquí: este papel se lo lleva el cliente. (13-12-2026) */
+    '<p style="margin-top:26px;color:#8A837D;font-size:11px">'+esc(datosEmpresa().razon_social || '')+' · Instalación, mantenimiento y reparación de puertas automáticas</p>'+
     '</body></html>');
   w.document.close();
   setTimeout(() => w.print(), 400);
@@ -36208,11 +36293,13 @@ async function hojaContrato(id){
   const cuerpo =
     '<div class="cab"><div><h1>Contrato de mantenimiento</h1>'+
       '<div class="ref">'+esc(k.referencia||'')+'</div></div>'+
-      '<div class="marca"><b>ARIZA</b> puertas automáticas<br><span>'+esc(DOMINIO_APP)+
+      '<div class="marca">'+marcaLinea()+'<br><span>'+esc(DOMINIO_APP)+
         (S.ajustes.telefono_avisos ? ' · '+esc(S.ajustes.telefono_avisos) : '')+'</span></div></div>'+
 
     '<h2>Las partes</h2><table>'+
-      '<tr><th>Prestador del servicio</th><td>Ariza Puertas y Automatismos S.L.U.</td></tr>'+
+      /* Quién presta el servicio sale de Equipo: es el contrato que firma el
+         cliente, y escrito aquí decía Ariza en cualquier empresa. (13-12-2026) */
+      '<tr><th>Prestador del servicio</th><td>'+esc(datosEmpresa().razon_social || '')+'</td></tr>'+
       '<tr><th>Titular</th><td><b>'+esc(cli.nombre||'')+'</b>'+
         (cli.nif ? '<br>NIF/CIF: '+esc(cli.nif) : '')+
         ([cli.direccion, cli.poblacion].filter(Boolean).length ? '<br>'+esc([cli.direccion, cli.poblacion].filter(Boolean).join(', ')) : '')+
@@ -36248,7 +36335,7 @@ async function hojaContrato(id){
       '<div class="qr">'+svgQR(url, '28mm')+'<div class="qr-t">Consulta tu contrato y tus puertas</div>'+
         '<div class="qr-u">'+esc(url.replace('https://',''))+'</div></div>'+
       '<div class="firmas">'+
-        '<div class="fb"><div class="fl">Por Ariza Puertas y Automatismos S.L.U.</div><div class="hueco"></div></div>'+
+        '<div class="fb"><div class="fl">Por '+esc(datosEmpresa().razon_social || '')+'</div><div class="hueco"></div></div>'+
         '<div class="fb"><div class="fl">El titular'+(k.firmante_nombre ? ': '+esc(k.firmante_nombre) : '')+'</div>'+
           (firma ? '<img class="firma" src="'+firma+'">' : '<div class="hueco"></div>')+
           (k.firmado_el ? '<div class="fecha">Firmado el '+fechaCorta(k.firmado_el)+'</div>' : '')+
@@ -36447,7 +36534,7 @@ function etiquetaTermica(codigo){
     '<div class="barra"><button onclick="window.print()">Imprimir etiqueta</button>'+
     '<span>Elige la Brother QL-500, papel 62 mm x 100 mm y escala 100 %. No uses «ajustar al papel».</span></div>'+
     '<div class="eti">'+
-      '<div class="cab"><b>ARIZA</b><span>puertas automáticas</span></div>'+
+      '<div class="cab">'+marcaCab()+'</div>'+
       '<div class="lema">'+LEMA_QR[0]+'<em>'+LEMA_QR[1]+'</em></div>'+
       '<div class="qr">'+svgQR(url, '40mm')+'</div>'+
       '<div class="cod">'+esc(codigo)+'</div>'+
@@ -36471,7 +36558,7 @@ function hojaImprimible(){
     /* El mismo texto que la etiqueta térmica, a esta escala: las dos pegatinas
        acaban pegadas en puertas de clientes y no pueden decir cosas distintas.
        (10-11-2026) */
-    return '<div class="etq"><div class="logo">ARIZA <span style="color:#C98F08">puertas automáticas</span></div>'+
+    return '<div class="etq"><div class="logo">'+marcaLogo('#C98F08')+'</div>'+
            '<div class="lema">'+LEMA_QR[0]+'</div>'+
            svgQR(url, '30mm')+'<div class="cod">'+e.codigo+'</div><div class="url">'+esc(DOMINIO_APP)+'</div></div>';
   }).join('');
@@ -38615,7 +38702,7 @@ dlgForm.addEventListener('click', async e => {
   if (a === 'articulo-editar'){ cerrarDlg(); dlgArticulo(b.dataset.id); return; }
   if (a === 'imp-plantilla'){
     const tipo = b.dataset.tipo;
-    bajarFichero(plantillaXlsx(tipo), 'plantilla-'+tipo+'-ariza.xlsx');
+    bajarFichero(plantillaXlsx(tipo), 'plantilla-'+tipo+'-safe2door.xlsx');
     toast('Plantilla descargada. Borra la fila de ejemplo antes de rellenarla.');
     return;
   }
