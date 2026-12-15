@@ -1531,6 +1531,59 @@ const dondeAsistencia = a => {
   if (dc) return dc;
   return a.direccion_libre || '';
 };
+/* ---- Todo lo que se puede recordar de una asistencia (15-12-2026) ----
+   DAVID: «en el buscador de asistencias busco una asistencia por la dirección
+   del cliente, por el nombre y por el teléfono y no me sale nada. Sin embargo
+   busco el cliente con el buscador y sí me sale.»
+
+   Y tenía razón. Los dos buscadores, el de Avisos y el de Realizadas, miraban
+   el contacto escrito EN EL AVISO y la dirección de la PUERTA, pero no la ficha
+   del cliente. O sea que el teléfono que la oficina tiene guardado del cliente
+   no servía para encontrar sus asistencias: solo servía si alguien lo había
+   vuelto a escribir a mano en el aviso.
+
+   Con la dirección pasaba algo más fino: dondeAsistencia() devuelve UNA sola
+   dirección en cascada (la de la puerta, si no la del centro, si no la del
+   cliente). Para enseñarla en pantalla está bien, porque solo cabe una. Para
+   buscar está mal: si la puerta tiene su dirección, la del cliente no se mira
+   nunca, y es la que uno recuerda cuando llama alguien.
+
+   Aquí se juntan TODAS, sin cascada, porque buscar es lo contrario de enseñar:
+   al enseñar se elige una, al buscar valen todas. */
+const textoBuscableAsis = (a) => {
+  const c = a.cliente_id ? clienteDe(a.cliente_id) : null;
+  const p = a.puerta_id ? puertaDe(a.puerta_id) : null;
+  const ce = centroDePuerta(p) || (a.centro_id ? centroDe(a.centro_id) : null);
+  return [
+    /* El cliente, con su ficha entera: es por donde se busca cuando suena el
+       teléfono y en la pantalla sale un número que no se reconoce. */
+    nombreCliente(a),
+    c && c.nombre, c && c.direccion, c && c.poblacion, c && c.provincia,
+    c && c.telefono, c && c.email, c && c.nif,
+    /* El centro: «la nave de Jerez» no está en la ficha del cliente. */
+    ce && ce.nombre, ce && ce.direccion, ce && ce.poblacion,
+    /* La puerta, que es lo que el técnico tiene delante. */
+    p && p.codigo, p && p.direccion, p && p.ubicacion,
+    p && p.marca, p && p.modelo, p && p.cliente,
+    /* Lo escrito en el propio aviso. */
+    a.direccion_libre, a.contacto, a.contacto_nombre,
+    a.contacto_telefono, a.contacto_email,
+    a.descripcion, a.diagnostico, a.trabajo, a.notas_oficina, a.anulada_motivo,
+    /* Y quién lo lleva. */
+    tipoAsis(a), textoAsignados(a), a.tecnico, nombreTec(a.tecnico_id),
+  ].filter(Boolean).join(' ').toLowerCase();
+};
+/* Los teléfonos se comparan sin espacios ni guiones: en la ficha puede estar
+   «661 352 795» y uno teclea «661352795», o al revés. */
+const soloDigitos = (t) => String(t || '').replace(/[^0-9]/g, '');
+const encajaAsis = (a, q) => {
+  if (!q) return true;
+  const texto = textoBuscableAsis(a);
+  if (texto.includes(q)) return true;
+  const d = soloDigitos(q);
+  return d.length >= 6 && soloDigitos(texto).includes(d);
+};
+
 /* ---- El tipo de una asistencia, con su subtipo (04-11-2026) ----
    Se le puede pasar el tipo suelto (una cadena) o la asistencia entera. Con la
    asistencia entera añade el subtipo, que es lo que se quiere ver en pantalla:
@@ -2499,7 +2552,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.13-2';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.15-1';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -4499,14 +4552,9 @@ function vistaAvisos(){
      veces lo que se recuerda es «el de la puerta que no cierra», no el nombre
      del cliente. */
   const q = (S.buscaAsis || '').trim().toLowerCase();
-  const encaja = a => {
-    if (!q) return true;
-    const p = a.puerta_id ? (puertaDe(a.puerta_id) || {}) : {};
-    return [nombreCliente(a), a.direccion_libre, a.contacto, a.contacto_nombre,
-            a.contacto_telefono, a.contacto_email, a.descripcion, a.notas_oficina,
-            p.codigo, p.direccion, p.ubicacion, p.cliente, tipoAsis(a), textoAsignados(a)]
-      .filter(Boolean).join(' ').toLowerCase().includes(q);
-  };
+  /* Mira la ficha del cliente entera, no solo lo escrito en el aviso: ver
+     textoBuscableAsis(), que es la misma que usa Realizadas. (15-12-2026) */
+  const encaja = a => encajaAsis(a, q);
   const vistos = abiertos.filter(pasa).filter(encaja);
   const mios = vistos.filter(a => estaAsignado(a, yoId)).sort(porFecha);
   const comerciales = vistos.filter(a => a.tipo === 'comercial' && !estaAsignado(a, yoId)).sort(porFecha);
@@ -4518,10 +4566,20 @@ function vistaAvisos(){
        '<button class="btn pri" data-act="asistencia-nueva">Nueva asistencia</button></div>';
   if (q){
     const n = vistos.length;
+    /* Cuando no hay nada abierto, se MIRA si hay cerradas que sí encajan y se
+       dice cuántas. Antes decía «si ya está cerrada, búscala en Realizadas», que
+       deja a uno sin saber si hay algo que buscar o está perdiendo el tiempo.
+       (15-12-2026, a raíz de que David no encontrara una asistencia) */
+    const cerradasQueEncajan = n ? 0
+      : S.avisos.filter(a => a.cerrado && !a.anulada && encajaAsis(a, q)).length;
     h += '<p class="mini" style="margin:0">'+
          (n ? n+' asistencia'+(n===1?'':'s')+' con «'+esc(S.buscaAsis.trim())+'»'
-            : 'Ninguna asistencia abierta dice «'+esc(S.buscaAsis.trim())+'». '+
-              'Si ya está cerrada, búscala en Realizadas.')+
+            : 'Ninguna asistencia ABIERTA dice «'+esc(S.buscaAsis.trim())+'».'+
+              (cerradasQueEncajan
+                 ? ' Pero hay '+cerradasQueEncajan+' ya cerrada'+(cerradasQueEncajan===1?'':'s')+
+                   ' que sí: <button class="btn sm pri" data-act="busca-asis-cerradas">'+
+                   'Verla'+(cerradasQueEncajan===1?'':'s')+' en Realizadas</button>'
+                 : ' Tampoco hay ninguna cerrada que lo diga.'))+
          ' <button class="btn sm plana" data-act="busca-asis-quitar">Quitar la búsqueda</button></p>';
   }
 
@@ -4574,13 +4632,11 @@ function vistaRealizadas(){
                                            : (!a.anulada && a.tipo === S.histTipo));
   if (S.histDesde) filas = filas.filter(a => diaCierre(a) >= S.histDesde);
   if (S.histHasta) filas = filas.filter(a => diaCierre(a) <= S.histHasta);
-  if (q) filas = filas.filter(a => {
-    const p = a.puerta_id ? (puertaDe(a.puerta_id) || {}) : {};
-    return [nombreCliente(a), p.codigo, p.marca, p.modelo, dondeAsistencia(a),
-            a.descripcion, a.diagnostico, a.trabajo, a.contacto_nombre,
-            a.tecnico, nombreTec(a.tecnico_id), a.anulada_motivo]
-           .filter(Boolean).join(' ').toLowerCase().includes(q);
-  });
+  /* La misma búsqueda que en Avisos, para que lo que se encuentra abierto se
+     encuentre también cerrado. Antes esta miraba dondeAsistencia(), que da UNA
+     dirección en cascada, así que la del cliente no se miraba si la puerta
+     tenía la suya. (15-12-2026) */
+  if (q) filas = filas.filter(a => encajaAsis(a, q));
   filas.sort((x, y) => (x.cerrado || '') < (y.cerrado || '') ? 1 : -1);
 
   const hechas  = filas.filter(a => !a.anulada).length;
@@ -36754,6 +36810,14 @@ raiz.addEventListener('click', async e => {
   }
   else if (a === 'filtra-tec'){ S.filtroTec = b.dataset.v || ''; pintar(); }
   else if (a === 'busca-asis-quitar'){ S.buscaAsis = ''; pintar(); }
+  /* Lleva la misma búsqueda a Realizadas, que es donde están las cerradas: así
+     no hay que volver a teclearla. Se limpian los demás filtros del histórico
+     para que ninguno la esconda (un técnico elegido, un mes concreto). */
+  else if (a === 'busca-asis-cerradas'){
+    S.histBusca = S.buscaAsis; S.buscaAsis = '';
+    S.histTec = ''; S.histTipo = ''; S.histDesde = ''; S.histHasta = '';
+    S.tab = 'realizadas'; S.tabElegida = true; pintar();
+  }
   else if (a === 'cli-archivados'){ S.cliArchivados = !S.cliArchivados; S.buscaCli = ''; pintar(); }
   else if (a === 'hist-archivadas'){ S.histArchivadas = !S.histArchivadas; pintar(); }
   else if (a === 'hist-limpiar'){
