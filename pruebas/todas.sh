@@ -10,10 +10,37 @@ if ! curl -fsS -o /dev/null "http://127.0.0.1:8899/index.html"; then
   exit 1
 fi
 
-SUITES="${*:-humo version basico componentes centros tipos ayudas fuerzas obra ficha importar almacen presupuestos parado factura rutas campo avisos subtipos urgencia preventiva comercial remate alta reloj partes tipos-puerta perifericos plegado puerta-oficina urgencia2 falso corregir revisar obra-presu tarifa-cliente fotos codigos barras cajas almacenes instalacion ficha-material conformidad etiquetas-qr conversacion normas cte dominio cliente kits revision instalador borrar-equipo movil alta-ficha tecnicos posicion multipuerta bloques elementos fotos-elementos regresion fase6 fase7 fase8 copias manuales}"
+SUITES="${*:-humo version basico componentes centros tipos ayudas fuerzas obra ficha importar almacen presupuestos parado factura rutas campo avisos subtipos urgencia preventiva comercial remate alta reloj partes tipos-puerta perifericos plegado puerta-oficina urgencia2 falso corregir revisar obra-presu tarifa-cliente fotos codigos barras cajas almacenes instalacion ficha-material conformidad etiquetas-qr conversacion normas cte dominio cliente kits revision instalador borrar-equipo movil alta-ficha tecnicos posicion multipuerta bloques elementos fotos-elementos regresion fase6 fase7 fase8 copias manuales marca buscador presu-editor}"
 RESUMEN="$AQUI/resultado.txt"
 : > "$RESUMEN"
 TOTAL=0; FALLOS=0
+
+# ---- Que no se quede ninguna prueba sin lanzar (16-12-2026) ----
+# El 16-12-2026 se vio que marca.mjs y buscador.mjs, escritas los dias
+# anteriores, NO entraban en esta lista: se habian ejecutado a mano al hacerlas
+# y nunca mas. Una prueba que no se lanza es peor que no tenerla, porque uno
+# cree que esta vigilando algo.
+# Los dos de abajo no son pruebas: generan documentos de muestra para mirarlos
+# a ojo, no comprueban nada y no tienen que estar en la lista.
+# Solo cuando se lanza la tanda entera: con «./todas.sh humo» la lista es una
+# sola prueba a proposito, y avisar ahi de las otras sesenta seria ruido.
+NO_SON_PRUEBAS="cartas muestras"
+SIN_LANZAR=""
+if [ "$#" -eq 0 ]; then
+for f in "$AQUI"/*.mjs; do
+  n="$(basename "$f" .mjs)"
+  case " $NO_SON_PRUEBAS " in *" $n "*) continue;; esac
+  case " $SUITES " in *" $n "*) continue;; esac
+  SIN_LANZAR="$SIN_LANZAR $n"
+done
+fi
+if [ -n "$SIN_LANZAR" ]; then
+  echo ""
+  echo "  AVISO: estas pruebas existen y NO se lanzan:$SIN_LANZAR"
+  echo "  Metelas en SUITES, arriba, o ponlas en NO_SON_PRUEBAS si no comprueban nada."
+  echo ""
+  FALLOS=$((FALLOS+1))
+fi
 
 for s in $SUITES; do
   [ -f "$s.mjs" ] || { echo "No existe $s.mjs"; continue; }
