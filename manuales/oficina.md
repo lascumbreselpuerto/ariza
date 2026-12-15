@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.15-1
+Versión 2026.12.16-1
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -1301,6 +1301,32 @@ usuario ahí ni lo va a tener. Ya no sale. Los correos internos no cambian.
 **Descargar el presupuesto**: se abre el documento y su navegador lo guarda en
 PDF o lo imprime. Lleva la razón social, el NIF y el domicilio de la empresa, el
 detalle, los totales, las condiciones y la validez. No lleva coste ni margen.
+
+**Tres cosas del editor de presupuestos (16 de diciembre de 2026).** Las tres las
+encontró David trabajando con él.
+
+**Guardar y cerrar.** Antes, guardar un presupuesto a medias te dejaba dentro de
+la pantalla y la única salida era pasar por «Ver». Ahora hay dos botones y cada
+uno dice lo que hace: **Guardar** guarda y te deja escribiendo, y **Guardar y
+cerrar** guarda y te devuelve a la lista. Si falta algo para poder guardar (el
+cliente, el título), no se cierra y te dice qué falta: cerrar una pantalla sin
+guardar sería perder el trabajo sin avisar.
+
+**Los importes cambian mientras escribes.** Antes, al cambiar unidades, precio o
+descuento, el importe de la línea y los totales no se movían hasta que la
+pantalla se redibujaba por otra cosa. Montando una oferta delante del cliente eso
+es peor que un número que falta: es un número que parece bueno. Ahora cambian a
+la vez que tecleas, y el cursor se queda donde está.
+
+**Borrar uno equivocado o duplicado.** Antes solo se podían borrar los
+borradores, así que un presupuesto duplicado sin querer y ya emitido se quedaba
+para siempre en la lista. Ahora se puede borrar en cualquier estado, y antes de
+hacerlo sale un aviso con lo que se pierde: si el cliente ya lo abrió, cuántas
+veces, si lo aceptó, si hay trabajos colgando de él y que su número dejará un
+hueco en la serie. Hay que confirmarlo dos veces.
+
+Si lo que quieres es que deje de estorbar sin perder el rastro, usa **Lo ha
+rechazado**: queda guardado y sale de los presupuestos en juego.
 
 **El buscador de asistencias encuentra por la ficha del cliente (15 de diciembre
 de 2026).** Lo encontró David: buscaba una asistencia por la dirección del
