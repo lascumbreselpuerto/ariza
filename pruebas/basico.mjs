@@ -491,8 +491,14 @@ if (unAviso && unAviso.cliente.length > 3){
   await pag.fill('#busca-asis', 'zzzqqqxxx'); await esperar(500);
   const ninguna = await T(() => document.querySelectorAll('.avisos .aviso').length);
   paso('y buscando algo que no existe, no sale ninguna', ninguna === 0, ninguna);
+  /* El 15-12-2026 el mensaje pasó de «Ninguna asistencia abierta dice…» a
+     «Ninguna asistencia ABIERTA dice…», y ahora además cuenta cuántas cerradas
+     encajan: David buscó una asistencia y no encontró nada sin saber si estaba
+     cerrada o es que no existía. Lo de abajo comprueba las dos mitades. */
   paso('y lo dice, en vez de dejar la pantalla muda',
-    await T(() => /Ninguna asistencia abierta dice/.test(document.querySelector('#vista').textContent)));
+    await T(() => /Ninguna asistencia ABIERTA dice/.test(document.querySelector('#vista').textContent)));
+  paso('y dice también que no hay ninguna cerrada que lo diga',
+    await T(() => /Tampoco hay ninguna cerrada/.test(document.querySelector('#vista').textContent)));
 
   await pag.locator('[data-act="busca-asis-quitar"]').first().click(); await esperar(500);
   const tras = await T(() => document.querySelectorAll('.avisos .aviso').length);
