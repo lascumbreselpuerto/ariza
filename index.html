@@ -2552,7 +2552,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.16-1';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.16-2';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -7965,11 +7965,70 @@ function vistaPresupuestos(){
           esc(fechaHora(p.aceptado_el))+'</div>' : '')+
         (p.rechazado_el ? '<div class="mini">Rechazado el '+esc(fechaCorta(p.rechazado_el))+
           (p.rechazado_motivo ? ': '+esc(p.rechazado_motivo) : '')+'</div>' : '')+
+        /* Si se ha abierto y cuántas veces, en la propia lista (16-12-2026):
+           antes había que entrar en cada uno para verlo, y esto es justo lo que
+           se mira para decidir a quién llamar hoy. */
+        aperturasEnLinea(p)+
         '</div></div>';
     });
     h += '</div>';
   }
   return h + '</div>';
+}
+
+/* ---- Quién ha abierto la oferta y cuántas veces (16-12-2026) ----
+   DAVID: «me gustaría también que me saliera en la vista previa o lista de
+   presupuestos si se ha abierto, cuántas veces y quién si son varios los
+   receptores, cosa que tampoco hace.»
+
+   Lo que se cuenta es por QUÉ ENLACE se ha entrado, que no es exactamente quién
+   miraba la pantalla: desde el 16-12-2026 cada destinatario recibe su propio
+   enlace, pero si reenvía el correo, las aperturas de quien lo reciba después se
+   le siguen apuntando a él. Por eso la pantalla dice «desde el enlace de X» y no
+   «lo abrió X»: decir lo segundo sería afirmar algo que la aplicación no sabe. */
+const aperturasDe = (id) => {
+  const envios = (S.presuEnvios || []).filter(e => e.presupuesto_id === id);
+  const visitas = (S.presuVisitas || []).filter(v => v.presupuesto_id === id);
+  const porEnvio = envios.map(e => ({
+    envio: e,
+    nombre: e.nombre || e.destino || 'sin destino',
+    veces: visitas.filter(v => v.envio_id === e.id).length,
+    ultima: visitas.filter(v => v.envio_id === e.id)
+      .map(v => v.cuando).sort().slice(-1)[0] || null,
+  })).sort((a, b) => b.veces - a.veces);
+  /* Las que no vienen de ningún enlace de envío: el QR, el WhatsApp, un correo
+     de antes de que esto existiera, o el propio enlace copiado a mano. */
+  const sueltas = visitas.filter(v => !v.envio_id);
+  return { porEnvio, sueltas, total: visitas.length,
+           ultima: visitas.map(v => v.cuando).sort().slice(-1)[0] || null };
+};
+
+function aperturasEnLinea(p){
+  if (S.sinSeguimiento || !presuSalido(p)) return '';
+  const a = aperturasDe(p.id);
+  if (!a.total){
+    /* Que NO se haya abierto también es información, y de la que mueve a actuar:
+       un presupuesto mandado hace una semana y sin abrir casi siempre es que no
+       le ha llegado. Solo se dice si de verdad se mandó. */
+    const mandado = (S.presuEnvios || []).some(e => e.presupuesto_id === p.id) || p.enviado_el;
+    if (!mandado) return '';
+    const dias = p.enviado_el ? Math.floor((Date.now() - new Date(p.enviado_el)) / 86400000) : 0;
+    return '<div class="mini"'+(dias >= 3 ? ' style="color:var(--mal)"' : '')+'>'+
+      'Sin abrir'+(dias >= 1 ? ' desde hace '+dias+(dias === 1 ? ' día' : ' días') : '')+
+      (dias >= 3 ? ' · conviene llamar' : '')+'</div>';
+  }
+  const conAperturas = a.porEnvio.filter(x => x.veces > 0);
+  let txt = 'Abierto '+a.total+(a.total === 1 ? ' vez' : ' veces');
+  if (a.ultima) txt += ', la última '+fechaCorta(a.ultima);
+  /* Con un solo destinatario no hace falta decir su nombre: ya se sabe. Con
+     varios es justo lo que se quiere ver de un vistazo. */
+  if (a.porEnvio.length > 1 && conAperturas.length)
+    txt += ' · '+conAperturas.map(x => esc(x.nombre)+' ('+x.veces+')').join(', ');
+  if (a.porEnvio.length > 1){
+    const mudos = a.porEnvio.filter(x => !x.veces);
+    if (mudos.length) txt += ' · sin abrir: '+mudos.map(x => esc(x.nombre)).join(', ');
+  }
+  return '<div class="mini" style="color:var(--ok)">'+txt+'</div>';
 }
 
 /* ---- El editor del presupuesto ----
@@ -8181,6 +8240,28 @@ function pintarFichaPresu(){
         (visitas.length === 1 ? ' vez' : ' veces')+'.</b> La última, '+esc(fechaHora(ult.cuando))+'.'+
         (visitas.length >= 3 ? ' Lo está mirando y no contesta: ese es el momento de llamar.' : '')+
         '</div>';
+      /* Desglose por destinatario cuando va a varios (16-12-2026): con tres
+         personas en copia, el total no dice a quién hay que llamar. */
+      const ap = aperturasDe(p.id);
+      if (ap.porEnvio.length > 1){
+        h += '<table class="tabla" style="margin-top:10px"><thead><tr>'+
+          '<th>Desde el enlace de</th><th class="num">Veces</th><th>Última</th>'+
+          '</tr></thead><tbody>'+
+          ap.porEnvio.map(x => '<tr><td>'+esc(x.nombre)+
+            (x.envio.destino && x.envio.nombre ? '<span class="sub" style="display:block">'+
+              esc(x.envio.destino)+'</span>' : '')+'</td>'+
+            '<td class="num">'+(x.veces || '—')+'</td>'+
+            '<td>'+(x.ultima ? esc(fechaCorta(x.ultima)) : 'sin abrir')+'</td></tr>').join('')+
+          (ap.sueltas.length ? '<tr><td>Por el enlace general (QR, WhatsApp, '+
+            'o un correo de antes)<span class="sub" style="display:block">no se sabe de quién</span></td>'+
+            '<td class="num">'+ap.sueltas.length+'</td><td>'+
+            esc(fechaCorta(ap.sueltas.map(v => v.cuando).sort().slice(-1)[0]))+'</td></tr>' : '')+
+          '</tbody></table>'+
+          '<p class="mini" style="margin:6px 0 0">Esto cuenta por QUÉ ENLACE se ha entrado. '+
+          'Si uno reenvía su correo a otro, las aperturas del segundo se le apuntan al primero: '+
+          'no hay forma de saberlo sin pedirle al cliente que se identifique, y eso no se le pide '+
+          'para leer un presupuesto.</p>';
+      }
       if (visitas.length > 1)
         h += '<details style="margin-top:8px"><summary class="mini" style="cursor:pointer">Ver todas las aperturas</summary>'+
           '<ul class="mini" style="margin:6px 0 0;padding-left:18px">'+
@@ -9850,23 +9931,38 @@ function dlgEnlacePresu(id, op){
     /* A quién va. En una obra hay varias personas y la oferta no siempre va a
        la misma: se elige de la lista, o se escribe la dirección a mano. */
     '<div class="campos" style="margin-top:10px">'+
-      (cli ? '<div class="campo full"><label for="pe-cont">A quién se lo mandas</label>'+
-        '<select id="pe-cont">'+
-        contactosDe(cli.id).map(c => '<option value="'+c.id+'"'+
-          ((pre && pre.id === c.id) || (!pre && c.principal) ? ' selected' : '')+'>'+
-          esc(rotuloContacto(c))+'</option>').join('')+
-        '<option value=""'+(pre ? '' : ' selected')+'>Escribir la dirección a mano</option>'+
-        '</select>'+
+      /* ---- A quién se lo mandas, que pueden ser varios (16-12-2026) ----
+         DAVID: «el poder enviar a varios correos a la vez». En una obra la
+         oferta va al jefe de obra, al aparejador y al que paga, y antes había
+         que mandarla tres veces, una detrás de otra.
+
+         Cada uno marcado recibe SU PROPIO correo con SU PROPIO enlace, así que
+         luego se puede ver quién lo ha abierto y cuántas veces. */
+      (cli ? '<div class="campo full"><label>A quién se lo mandas</label>'+
         (contactosDe(cli.id).length
-          ? '<span class="pista">Los contactos se dan de alta en la ficha del cliente.</span>'
-          : '<span class="pista">Este cliente no tiene contactos dados de alta. Se pueden añadir en su ficha, '+
-            'y así no hay que teclear el correo cada vez.</span>')+
+          ? '<div class="pz-dest" style="display:grid;gap:4px;margin:4px 0">'+
+            contactosDe(cli.id).filter(c => c.email).map(c =>
+              '<label style="display:flex;gap:8px;align-items:center;font-weight:400">'+
+              '<input type="checkbox" class="pe-dest" value="'+esc(c.id)+'" '+
+              'data-mail="'+esc(c.email)+'"'+
+              (((pre && pre.id === c.id) || (!pre && c.principal)) ? ' checked' : '')+'>'+
+              '<span>'+esc(rotuloContacto(c))+'</span></label>').join('')+
+            (contactosDe(cli.id).filter(c => !c.email).length
+              ? '<span class="pista">'+contactosDe(cli.id).filter(c => !c.email).length+
+                ' contacto(s) sin correo en su ficha: a esos no se les puede mandar.</span>'
+              : '')+
+            '</div>'+
+            '<span class="pista">Marca a todos los que tengan que recibirla. Cada uno recibe su '+
+            'propio correo con su propio enlace, así que luego se ve quién la ha abierto.</span>'
+          : '<span class="pista">Este cliente no tiene contactos con correo dados de alta. '+
+            'Se pueden añadir en su ficha, y así no hay que teclear el correo cada vez.</span>')+
       '</div>' : '')+
       '<div class="campo full">'+
-      '<label for="pe-a">Correo, teléfono o cómo se entrega</label>'+
-      '<input id="pe-a" type="text" maxlength="160" value="'+esc(destino)+'" '+
-      'placeholder="Un correo, un teléfono, o «entregado en mano»">'+
-      '<span class="pista">Queda apuntado en el presupuesto, para cuando haya que recordar por dónde fue.</span>'+
+      '<label for="pe-a">Y además, a estos correos</label>'+
+      '<input id="pe-a" type="text" maxlength="400" value="'+esc(contactosDe(cli ? cli.id : '').length ? '' : destino)+'" '+
+      'placeholder="correo@ejemplo.es, otro@ejemplo.es">'+
+      '<span class="pista">Para quien no esté en la ficha. Varios, separados por comas. '+
+      'Si lo que vas a hacer es apuntar que lo entregaste en mano, escribe aquí cómo fue.</span>'+
     '</div></div>'+
     /* ---- Mandarlo de verdad, desde aquí (09-12-2026) ----
        Hasta hoy este diálogo solo sabía APUNTAR que se había mandado: el envío
@@ -9928,22 +10024,63 @@ const PRESU_NO_SALE = {
               'administrador en Supabase; mientras tanto, mándalo por tu correo y '+
               'apúntalo con el otro botón.',
 };
+/* Los destinatarios marcados más los escritos a mano, sin repetidos: si alguien
+   está en la ficha Y escrito abajo, se le manda una vez. (16-12-2026) */
+function destinatariosPresu(){
+  const out = [];
+  const vistos = {};
+  dlgForm.querySelectorAll('.pe-dest:checked').forEach(c => {
+    const mail = String(c.dataset.mail || '').trim().toLowerCase();
+    if (!mail || vistos[mail]) return;
+    vistos[mail] = 1;
+    out.push({ contacto_id: c.value, destino: c.dataset.mail });
+  });
+  String(val('pe-a') || '').split(/[,;]+/).forEach(x => {
+    const mail = x.trim();
+    if (!mail || !mail.includes('@')) return;
+    if (vistos[mail.toLowerCase()]) return;
+    vistos[mail.toLowerCase()] = 1;
+    out.push({ contacto_id: null, destino: mail });
+  });
+  return out;
+}
+
 async function enviarPresupuesto(id, boton){
   const p = presuDe(id);
   if (!p) return;
   const a = val('pe-a') || null;
-  const cid = val('pe-cont') || null;
+  /* Puede ir a varios: cada uno recibe su correo con su propio enlace, que es lo
+     que permite saber después quién lo ha abierto. Si no hay ninguno marcado ni
+     escrito, se manda igual con el destino de siempre y que el servidor decida
+     a dónde, como hacía antes. (16-12-2026) */
+  const dest = destinatariosPresu();
+  const lista = dest.length ? dest : [{ contacto_id:null, destino:a }];
   const texto = boton ? (boton.dataset.orig || boton.textContent) : '';
   if (boton){ boton.dataset.orig = texto; boton.disabled = true; boton.textContent = 'Mandando…'; }
+  const bien = [], mal = [];
   try {
-    const { data, error } = await sb.rpc('enviar_presupuesto',
-      { p_presupuesto: id, p_destino: a, p_contacto: cid || null });
-    if (error) throw error;
-    const r = data || {};
-    if (!r.ok) throw new Error(PRESU_NO_SALE[r.motivo] ||
-      'No se ha podido mandar'+(r.motivo ? ' ('+r.motivo+')' : '')+'.');
+    /* Uno detrás de otro y no todos a la vez: si falla el tercero, se sabe cuál
+       salió y cuál no, y eso es lo que hay que poder decirle al cliente. */
+    for (const d of lista){
+      try {
+        const { data, error } = await sb.rpc('enviar_presupuesto',
+          { p_presupuesto: id, p_destino: d.destino || null, p_contacto: d.contacto_id || null });
+        if (error) throw error;
+        const r = data || {};
+        if (!r.ok) throw new Error(PRESU_NO_SALE[r.motivo] ||
+          'no se ha podido mandar'+(r.motivo ? ' ('+r.motivo+')' : ''));
+        bien.push(r.correo || d.destino || 'el cliente');
+      } catch(err){
+        mal.push((d.destino || 'sin destino')+': '+(err.message || err));
+      }
+    }
+    if (!bien.length) throw new Error(mal.join(' · ') || 'No se ha podido mandar.');
     cerrarDlg(); await cargar(); pintar();
-    toast('Presupuesto mandado a '+(r.correo || 'el cliente')+'.');
+    if (mal.length)
+      toast('Mandado a '+bien.length+' de '+lista.length+'. No ha salido a: '+mal.join(' · '));
+    else
+      toast(bien.length === 1 ? 'Presupuesto mandado a '+bien[0]+'.'
+                              : 'Presupuesto mandado a '+bien.length+' destinatarios.');
   } catch(e){
     fallo(e);
     if (boton){ boton.disabled = false; boton.textContent = texto || 'Mandarlo por correo'; }
@@ -9957,9 +10094,17 @@ async function enviarPresupuesto(id, boton){
 async function marcarPresuEnviado(id){
   const p = presuDe(id);
   if (!p) return;
-  const a = val('pe-a') || null;
-  const cid = val('pe-cont') || null;
+  /* El selector de un solo contacto se cambió el 16-12-2026 por casillas de
+     varios: aquí se coge el primero marcado, que es a quien se apunta esta
+     salida. Mandar a varios por correo es otra cosa y va en enviarPresupuesto. */
+  const prim = dlgForm.querySelector('.pe-dest:checked');
+  const cid = (prim && prim.value) || null;
   const c = cid ? contactoDe(cid) : null;
+  /* El destino: lo escrito abajo y, si no hay nada, el correo de quien esté
+     marcado. Antes esto leía solo el campo de abajo, que ahora sale vacío
+     cuando el cliente tiene contactos: el envío quedaba apuntado sin destino y
+     el historial no servía para lo que sirve, que es saber por dónde salió. */
+  const a = val('pe-a') || (prim && prim.dataset.mail) || (c && c.email) || null;
   try {
     const { error } = await sb.from('presupuestos').update({
       estado: p.estado === 'emitido' ? 'enviado' : p.estado,
@@ -9989,7 +10134,11 @@ async function presuPorWhatsApp(id){
   const p = presuDe(id);
   if (!p) return;
   const cli = p.cliente_id ? clienteDe(p.cliente_id) : null;
-  const cid = val('pe-cont') || null;
+  /* El selector de un solo contacto se cambió el 16-12-2026 por casillas de
+     varios: aquí se coge el primero marcado, que es a quien se apunta esta
+     salida. Mandar a varios por correo es otra cosa y va en enviarPresupuesto. */
+  const prim = dlgForm.querySelector('.pe-dest:checked');
+  const cid = (prim && prim.value) || null;
   const c = cid ? contactoDe(cid) : (cli ? contactoPrincipal(cli.id) : null);
   const tel = (c && c.telefono) || (cli ? (cli.telefono || '') : '');
   const texto = val('pe-txt') || '';
