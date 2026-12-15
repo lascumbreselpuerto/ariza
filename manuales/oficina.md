@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.16-1
+Versión 2026.12.16-2
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -1301,6 +1301,35 @@ usuario ahí ni lo va a tener. Ya no sale. Los correos internos no cambian.
 **Descargar el presupuesto**: se abre el documento y su navegador lo guarda en
 PDF o lo imprime. Lleva la razón social, el NIF y el domicilio de la empresa, el
 detalle, los totales, las condiciones y la validez. No lleva coste ni margen.
+
+**Mandar la oferta a varios y ver quién la abre (16 de diciembre de 2026).**
+
+En el diálogo de mandárselo al cliente, los contactos con correo salen ahora como
+casillas: marcas a todos los que tengan que recibirla y se manda a todos de una
+vez. Debajo hay un campo para correos que no estén en la ficha, varios separados
+por comas. A nadie se le manda dos veces por estar en los dos sitios.
+
+**Cada uno recibe su propio enlace.** Eso es lo que permite lo siguiente: en la
+lista de presupuestos sale si se ha abierto, cuántas veces y de quién son las
+aperturas. Con varios destinatarios verás algo así:
+
+> Abierto 6 veces, la última 16/12/2026 · Eduardo Ruiz (4), Marta Gil (1) · sin
+> abrir: Paco Ríos
+
+Y en la ficha del presupuesto, una tabla con cada destinatario, sus veces y la
+última. Un presupuesto mandado y que nadie abre sale marcado con los días que
+lleva, que es cuando conviene llamar.
+
+**Una cosa importante y honesta:** lo que se cuenta es **por qué enlace se ha
+entrado**, no quién estaba delante de la pantalla. Si el jefe de obra reenvía su
+correo al aparejador, las aperturas del aparejador se le apuntan al jefe de obra.
+No hay forma de distinguirlo sin pedirle al cliente que se identifique, y eso no
+se le pide para leer un presupuesto. Por eso la pantalla dice «desde el enlace
+de» y no «lo abrió».
+
+El enlace de siempre (el del QR, el de WhatsApp y el de los correos mandados
+antes de hoy) sigue funcionando. Las aperturas por ahí salen como «por el enlace
+general», sin destinatario, que es lo que de verdad se sabe de ellas.
 
 **Tres cosas del editor de presupuestos (16 de diciembre de 2026).** Las tres las
 encontró David trabajando con él.
