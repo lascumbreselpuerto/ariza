@@ -560,7 +560,43 @@ Deno.serve(async (req) => {
          salía bien y el enlace llevaba a una página de aparcamiento. Ahora sale
          de APP, que es el único sitio donde se dice cuál es el dominio de la
          aplicación. Si algún día cambia, se cambia arriba y ya. */
-      const url = APP.replace(/\/+$/, '') + '/#P-' + pz.token;
+      /* ---- Un enlace propio para este destinatario (16-12-2026) ----
+         DAVID: quiere saber «si se ha abierto, cuántas veces y quién si son
+         varios los receptores». Para eso cada envío necesita su propio enlace:
+         con uno solo para todos no hay forma de saber cuál de los tres lo abrió.
+
+         El envío se apunta AQUÍ, antes de mandar el correo, porque el enlace
+         sale de su token y el token lo pone la base al insertarlo. Si luego el
+         correo no sale, la fila se borra unas líneas más abajo: un envío
+         apuntado de un correo que nunca salió sería peor que no apuntarlo.
+
+         Si por lo que sea no se puede apuntar (la columna todavía no está,
+         porque falta ejecutar presupuesto-varios.sql), se usa el enlace de
+         siempre, el del presupuesto. El correo sale igual. */
+      /* El nombre de a quién va, para que el historial diga «Mariano el
+         conserje» y no solo su correo. */
+      let nombreDestino = '';
+      if (contacto_id) {
+        try {
+          const { data: ct } = await admin.from('contactos')
+            .select('nombre').eq('id', contacto_id).maybeSingle();
+          nombreDestino = (ct && ct.nombre) || '';
+        } catch (_) { /* sin nombre, con el correo basta */ }
+      }
+      let envioId: string | null = null;
+      let tokenEnlace = pz.token;
+      try {
+        const { data: env } = await admin.from('presupuesto_envios').insert({
+          presupuesto_id: pz.id, contacto_id: contacto_id || null,
+          destino: mail, nombre: nombreDestino || null,
+          nota: 'Mandado por correo desde la aplicación',
+          por: String(por || ''),
+        }).select('id, token').maybeSingle();
+        if (env && env.token){ envioId = env.id; tokenEnlace = env.token; }
+        else if (env){ envioId = env.id; }
+      } catch (_) { /* sin enlace propio: se manda con el de siempre */ }
+
+      const url = APP.replace(/\/+$/, '') + '/#P-' + tokenEnlace;
       const eur = (n: unknown) => (Number(n) || 0).toLocaleString('es-ES',
         { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
       const dia = (d: unknown) => {
@@ -606,18 +642,17 @@ Deno.serve(async (req) => {
           enviado_el: ahora, actualizado: ahora,
           ...(contacto_id ? { contacto_id } : {}),
         }).eq('id', pz.id);
-        /* Cada salida se apunta aparte: mandarlo otra vez, o a otra persona, no
-           borra la vez anterior. Si la tabla no existiera, el correo ya salió y
-           no se para por eso. */
-        try {
-          await admin.from('presupuesto_envios').insert({
-            presupuesto_id: pz.id, contacto_id: contacto_id || null,
-            destino: mail, nota: 'Mandado por correo desde la aplicación',
-            por: String(por || ''),
-          });
-        } catch (_) { /* sin historial, pero mandado */ }
+        /* El envío ya quedó apuntado arriba, antes de componer el enlace: es
+           de donde sale su token. Aquí no hay nada que apuntar. */
+      } else if (envioId) {
+        /* El correo NO ha salido: se quita el envío que se había apuntado para
+           sacarle el token. Si no, el historial diría que se mandó algo que
+           nunca salió, y es justo el historial al que se mira cuando el cliente
+           dice que no le ha llegado. (16-12-2026) */
+        try { await admin.from('presupuesto_envios').delete().eq('id', envioId); }
+        catch (_) { /* queda la fila: peor eso que perder el error de envío */ }
       }
-      return ok({ ok: r.enviado, ...r });
+      return ok({ ok: r.enviado, ...r, envio_id: envioId });
     }
 
     // ---- Avisos ----

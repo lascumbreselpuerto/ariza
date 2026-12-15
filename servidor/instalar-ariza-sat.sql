@@ -1200,6 +1200,8 @@ CREATE OR REPLACE FUNCTION public.presupuesto_publico(p_token text)
 AS $function$
 declare
   p public.presupuestos%rowtype;
+  /* El envío por cuyo enlace se ha entrado, si se ha entrado por uno. (16-12-2026) */
+  v_envio public.presupuesto_envios%rowtype;
   v_lineas jsonb;
   v_adj    jsonb;
   v_cliente text;
@@ -1220,8 +1222,17 @@ begin
   if p_token is null or length(p_token) < 8 then
     return jsonb_build_object('ok', false, 'motivo', 'sin_token');
   end if;
+  -- El enlace de siempre, el del presupuesto: el del QR, el de WhatsApp y el de
+  -- todos los correos mandados antes del 16-12-2026.
   select * into p from public.presupuestos where token = p_token;
   if not found then
+    -- Y si no es ese, el enlace propio de un destinatario. (16-12-2026)
+    select * into v_envio from public.presupuesto_envios where token = p_token;
+    if found then
+      select * into p from public.presupuestos where id = v_envio.presupuesto_id;
+    end if;
+  end if;
+  if p.id is null then
     -- Con el teléfono de la empresa aunque el enlace no valga: es justo cuando
     -- el cliente necesita llamar. Antes la pantalla lo llevaba escrito a mano y
     -- en otra empresa habría dado el número de Ariza. (13-12-2026)
@@ -1240,7 +1251,10 @@ begin
   end if;
 
   begin
-    insert into public.presupuesto_visitas (presupuesto_id) values (p.id);
+    /* Con el envío por el que se entró, para saber de quién es la apertura.
+       Vacío si se entró por el enlace general. (16-12-2026) */
+    insert into public.presupuesto_visitas (presupuesto_id, envio_id)
+      values (p.id, v_envio.id);
   exception when others then
     null;  -- que no se pueda apuntar la visita no impide ver la oferta
   end;
@@ -2680,7 +2694,8 @@ create table if not exists public.presupuesto_envios (
   nombre text,
   nota text,
   cuando timestamp with time zone not null default now(),
-  por text default ''::text
+  por text default ''::text,
+  token text
 );
 
 create table if not exists public.presupuesto_lineas (
@@ -2709,7 +2724,8 @@ create table if not exists public.presupuesto_lineas (
 create table if not exists public.presupuesto_visitas (
   id uuid not null default gen_random_uuid(),
   presupuesto_id uuid not null,
-  cuando timestamp with time zone not null default now()
+  cuando timestamp with time zone not null default now(),
+  envio_id uuid
 );
 
 create table if not exists public.presupuestos (
@@ -7461,6 +7477,55 @@ union all select 'comentarios',   count(*) from pg_description d join pg_class c
 order by 1;
 
 
+
+
+-- ============================================================================
+-- UN ENLACE POR DESTINATARIO (16-12-2026)
+-- ============================================================================
+-- Cada envío de una oferta lleva su propio enlace, y cada apertura queda
+-- apuntada contra el enlace por el que se entró. Ver servidor/presupuesto-varios.sql.
+create or replace function public.token_envio()
+returns text
+language sql
+volatile
+as $$
+  select upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12));
+$$;
+
+create or replace function public.envio_pone_token()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+begin
+  if new.token is null or btrim(new.token) = '' then
+    new.token := public.token_envio();
+  end if;
+  return new;
+end $function$;
+
+drop trigger if exists tr_envio_pone_token on public.presupuesto_envios;
+create trigger tr_envio_pone_token
+  before insert on public.presupuesto_envios
+  for each row execute function public.envio_pone_token();
+
+create or replace view public.presupuesto_aperturas as
+  select e.presupuesto_id,
+         e.id            as envio_id,
+         e.nombre        as destinatario,
+         e.destino       as correo,
+         e.cuando        as mandado_el,
+         count(v.id)     as veces,
+         max(v.cuando)   as ultima
+    from public.presupuesto_envios e
+    left join public.presupuesto_visitas v on v.envio_id = e.id
+   group by e.presupuesto_id, e.id, e.nombre, e.destino, e.cuando;
+
+comment on view public.presupuesto_aperturas is
+  'Cuántas veces se ha abierto la oferta desde el enlace de cada destinatario. '
+  'No dice quién miraba la pantalla: un correo reenviado apunta las aperturas a '
+  'quien lo recibió primero. 16-12-2026.';
 
 -- ============================================================================
 -- QUIÉN ES EL ADMINISTRADOR (13-12-2026)
