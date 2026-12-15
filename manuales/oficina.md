@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.13-2
+Versión 2026.12.15-1
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -1301,6 +1301,32 @@ usuario ahí ni lo va a tener. Ya no sale. Los correos internos no cambian.
 **Descargar el presupuesto**: se abre el documento y su navegador lo guarda en
 PDF o lo imprime. Lleva la razón social, el NIF y el domicilio de la empresa, el
 detalle, los totales, las condiciones y la validez. No lleva coste ni margen.
+
+**El buscador de asistencias encuentra por la ficha del cliente (15 de diciembre
+de 2026).** Lo encontró David: buscaba una asistencia por la dirección del
+cliente, por su nombre y por su teléfono, y no salía nada; buscaba el cliente en
+su buscador y sí salía.
+
+Eran dos cosas:
+
+- Los dos buscadores, el de Asistencias y el de Realizadas, miraban el contacto
+  escrito **en el aviso** y la dirección **de la puerta**, pero no la ficha del
+  cliente. El teléfono que tienes guardado del cliente no servía para encontrar
+  sus asistencias: solo servía si alguien lo había vuelto a escribir en el aviso.
+- Con la dirección era más fino: se buscaba en «dónde es la asistencia», que da
+  una sola dirección en cascada (la de la puerta; si no tiene, la del centro; si
+  no, la del cliente). Para verla en pantalla está bien, porque solo cabe una.
+  Para buscar no: si la puerta tenía su dirección, la del cliente no se miraba.
+
+Ahora los dos buscan en todo: nombre, dirección, población, teléfono, correo y
+NIF del cliente; el nombre y la dirección del centro; el código, la dirección, la
+ubicación, la marca y el modelo de la puerta; y lo escrito en el propio aviso. El
+teléfono se encuentra se teclee con espacios o sin ellos, desde seis cifras.
+
+**Y si lo que buscas ya está cerrado, te lo dice.** Antes, buscar en Asistencias
+algo ya cerrado decía «búscala en Realizadas» sin decirte si había algo que
+buscar. Ahora cuenta cuántas cerradas encajan y te lleva allí con la búsqueda ya
+puesta, de un botón.
 
 **Safe2door ya sirve a cualquier empresa (13 de diciembre de 2026).** El nombre
 y el teléfono de Ariza estaban escritos dentro del programa en treinta sitios: el
