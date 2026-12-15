@@ -899,15 +899,16 @@ const seguimiento = await T(async () => {
   g.cerrarDlg();
   g.dlgEnlacePresu(id);
   await new Promise(r => setTimeout(r, 250));
-  const sel = document.getElementById('pe-cont');
-  const propuesto = (document.getElementById('pe-a') || {}).value;
-  const opciones = sel ? [...sel.options].map(o => o.text) : [];
-  /* Se cambia a la otra persona: su correo tiene que bajar solo */
-  const otra = [...sel.options].find(o => /Marta/.test(o.text));
-  sel.value = otra.value;
-  sel.dispatchEvent(new Event('change'));
-  await new Promise(r => setTimeout(r, 120));
-  const traskCambio = document.getElementById('pe-a').value;
+  /* El 16-12-2026 el selector de UNA persona pasó a ser casillas de varias:
+     David pidió «poder enviar a varios correos a la vez», y con un desplegable
+     eso no se puede. Así que aquí ya no se elige, se marca. */
+  const casillas = [...document.querySelectorAll('.pe-dest')];
+  const opciones = casillas.map(c => c.closest('label').innerText.trim());
+  const marcadoDeSalida = casillas.filter(c => c.checked)
+    .map(c => c.closest('label').innerText.trim());
+  /* Se desmarca al principal y se marca a la otra: es el caso de mandárselo a
+     quien no es el contacto principal. */
+  casillas.forEach(c => { c.checked = /Marta/.test(c.closest('label').innerText); });
   document.querySelector('[data-act="pz-marcar-enviado"]').click();
   await new Promise(r => setTimeout(r, 800));
   const envios = g.enviosDe(id);
@@ -922,22 +923,21 @@ const seguimiento = await T(async () => {
   await new Promise(r => setTimeout(r, 250));
   const txt = document.getElementById('dlg-form').innerText;
   g.cerrarDlg();
-  return { lista, pri, opciones, propuesto, traskCambio,
+  return { lista, pri, opciones, marcadoDeSalida,
     envios: envios.map(e => ({ a:e.destino, n:e.nombre })),
     estado: p.estado, visitas, txt };
 });
 paso('el contacto principal sale el primero de la lista',
   seguimiento.lista[0] === 'Eduardo Ruiz' && seguimiento.pri === 'Eduardo Ruiz',
   JSON.stringify(seguimiento.lista));
-paso('al mandar, se propone el correo del principal',
-  seguimiento.propuesto === 'jefeobra@ejemplo.es', seguimiento.propuesto);
-paso('se puede elegir a otra persona del cliente',
+paso('al mandar, sale marcado el contacto principal',
+  seguimiento.marcadoDeSalida.some(o => /Eduardo Ruiz/.test(o)),
+  JSON.stringify(seguimiento.marcadoDeSalida));
+paso('y SE PUEDEN MARCAR VARIAS PERSONAS del cliente',
+  seguimiento.opciones.length >= 2 &&
   seguimiento.opciones.some(o => /Marta Gil/.test(o)) &&
-  seguimiento.opciones.some(o => /Jefe de obra/.test(o)));
-paso('y escribir una dirección a mano si no es ninguna de ellas',
-  seguimiento.opciones.some(o => /a mano/i.test(o)));
-paso('al cambiar de persona, su correo baja solo al campo',
-  seguimiento.traskCambio === 'admin@ejemplo.es', seguimiento.traskCambio);
+  seguimiento.opciones.some(o => /Jefe de obra/.test(o)),
+  JSON.stringify(seguimiento.opciones));
 paso('cada envío queda apuntado, con nombre y destino',
   seguimiento.envios.length === 1 && seguimiento.envios[0].n === 'Marta Gil' &&
   seguimiento.envios[0].a === 'admin@ejemplo.es', JSON.stringify(seguimiento.envios));

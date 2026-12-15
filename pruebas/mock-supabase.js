@@ -133,7 +133,7 @@ function semilla(){
     presupuesto_lineas: [],
     textos_presu: [],
     contactos: [],
-    presupuesto_envios: [],
+    presupuesto_envios: [],   /* al insertar se les pone token, como en el servidor */
     presupuesto_visitas: [],
     presupuesto_adjuntos: [],
     /* Lo que lleva cada kit (servidor/kits.sql, 11-12-2026) */
@@ -399,6 +399,13 @@ class Consulta {
       else if (this.op === 'insert'){
         const arr = Array.isArray(this.payload) ? this.payload : [this.payload];
         const nuevas = arr.map(o => Object.assign({ id: id(), creado: ahora() }, clonar(o)));
+        /* Lo mismo que hace el disparador del servidor desde el 16-12-2026: a
+           cada envío se le pone su token si no trae uno. Es de donde sale el
+           enlace propio de cada destinatario, así que sin esto el simulador no
+           se parecería a la realidad y las pruebas del enlace propio no
+           probarían nada. */
+        if (this.t === 'presupuesto_envios')
+          nuevas.forEach(x => { if (!x.token) x.token = 'ENV' + id().slice(0, 9).toUpperCase(); });
         nuevas.forEach(x => t.push(x));
         data = clonar(nuevas);
       }
@@ -747,6 +754,38 @@ const RPC = {
     return { ok:true };
   },
   enviar_contrato(){ return { ok:true }; },
+  /* ---- Mandar la oferta por correo (16-12-2026) ----
+     No estaba simulado: la llamada devolvía «procedimiento no simulado» y las
+     pruebas no podían ver nada de lo que pasa al mandar un presupuesto. Imita a
+     la vez lo que hacen la función del servidor (comprobar que se puede mandar y
+     a qué correo) y el servidor de correo (apuntar el envío con su propio
+     enlace y pasar el presupuesto a enviado). */
+  enviar_presupuesto({ p_presupuesto, p_destino, p_contacto }){
+    const p = DB.presupuestos.find(x => x.id === p_presupuesto);
+    if (!p) return { ok:false, motivo:'no_existe' };
+    if ((p.estado || 'borrador') === 'borrador') return { ok:false, motivo:'borrador' };
+    if (!p.token) return { ok:false, motivo:'sin_enlace' };
+    /* El correo: el que llega, el del contacto elegido o el de la ficha del
+       cliente, en ese orden, igual que correo_del_presupuesto en el servidor. */
+    const ct = p_contacto ? DB.contactos.find(c => c.id === p_contacto) : null;
+    const cli = DB.clientes.find(c => c.id === p.cliente_id);
+    const mail = String(p_destino || '').trim() || (ct && ct.email) || (cli && cli.email) || '';
+    if (!mail || !mail.includes('@')) return { ok:false, motivo:'sin_correo' };
+    /* El envío, con su token: es de donde sale el enlace propio. Lo pone el
+       insert, como el disparador del servidor. */
+    const envio = { id:'env-'+(DB.presupuesto_envios.length+1),
+      presupuesto_id:p.id, contacto_id: p_contacto || null,
+      destino: mail, nombre: ct ? ct.nombre : null,
+      nota:'Mandado por correo desde la aplicación', por:'prueba',
+      token:'ENV'+String(DB.presupuesto_envios.length+1).padStart(9,'0'),
+      cuando: ahora() };
+    DB.presupuesto_envios.push(envio);
+    if (p.estado === 'emitido') p.estado = 'enviado';
+    p.enviado_el = ahora();
+    p.enviado_a = mail;
+    if (p_contacto) p.contacto_id = p_contacto;
+    return { ok:true, correo: mail, envio_id: envio.id };
+  },
   /* El contrato que ve el cliente por su enlace. Devolvía siempre «sin_token»,
      así que esta pantalla tampoco se podía probar. (13-12-2026) */
   contrato_publico({ p_token }){
@@ -776,7 +815,15 @@ const RPC = {
      servidor: devuelven el documento SIN costes y solo dejan responder a lo que
      está enviado, en plazo y sin respuesta previa. */
   presupuesto_publico({ p_token }){
-    const p = DB.presupuestos.find(x => x.token === p_token);
+    let p = DB.presupuestos.find(x => x.token === p_token);
+    /* El enlace propio de cada destinatario, como el servidor desde el
+       16-12-2026: si el token no es el del presupuesto, se busca entre los
+       envíos. Así se sabe por el enlace de quién se ha entrado. */
+    let envio = null;
+    if (!p){
+      envio = (DB.presupuesto_envios || []).find(e => e.token === p_token) || null;
+      if (envio) p = DB.presupuestos.find(x => x.id === envio.presupuesto_id);
+    }
     /* Con el teléfono, como el servidor desde el 13-12-2026: es cuando el
        cliente necesita llamar y la pantalla lo llevaba escrito a mano. */
     if (!p) return { ok:false, motivo:'no_existe', empresa: soloMarca() };
@@ -786,7 +833,7 @@ const RPC = {
     const hoyISO = new Date().toISOString().slice(0,10);
     /* Igual que en el servidor: cada apertura del enlace queda apuntada */
     DB.presupuesto_visitas.push({ id:'vis-'+DB.presupuesto_visitas.length,
-      presupuesto_id:p.id, cuando: ahora() });
+      presupuesto_id:p.id, envio_id: envio ? envio.id : null, cuando: ahora() });
     return {
       ok:true, referencia:p.referencia, titulo:p.titulo,
       descripcion:p.descripcion,
