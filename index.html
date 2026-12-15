@@ -2552,7 +2552,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.15-1';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.16-1';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -8069,7 +8069,20 @@ function pintarFichaPresu(){
     (p.token ? '<button type="button" class="btn sm plana" data-act="pz-enlace" data-id="'+p.id+'">Enlace y QR</button>' : '')+
     (puedeResponder ? '<button type="button" class="btn sm plana" data-act="pz-acepta-mano" data-id="'+p.id+'">Aceptado por teléfono</button>' : '')+
     (puedeResponder ? '<button type="button" class="btn sm plana" data-act="pz-rechazado" data-id="'+p.id+'">Lo ha rechazado</button>' : '')+
-    (esBorrador ? '<button type="button" class="btn sm plana" data-act="pz-borrar" data-id="'+p.id+'">Borrar</button>' : '')+
+    /* ---- Borrar uno equivocado o duplicado (16-12-2026) ----
+       DAVID: «si hago un presupuesto y me he equivocado o lo he duplicado sin
+       querer, este no lo puedo eliminar completamente.»
+
+       Antes el botón salía solo en los borradores, con la idea de que lo que ha
+       salido de la oficina no se borra. Pero duplicar sin querer y darle a
+       emitir pasa, y entonces no había forma de quitarlo de en medio: quedaba
+       ahí para siempre, con su número, confundiendo a quien mirase la lista.
+
+       Ahora se puede borrar en cualquier estado, y lo que antes era el candado
+       es ahora un aviso: el diálogo dice lo que se va a perder (que el cliente
+       ya lo abrió, que ya lo aceptó, que hay un trabajo colgando de él) y hay
+       que confirmarlo dos veces. */
+    '<button type="button" class="btn sm plana" data-act="pz-borrar" data-id="'+p.id+'">Borrar</button>'+
     '</div></details>';
 
   /* De quién y de qué */
@@ -8333,7 +8346,10 @@ function pintarEditorPresu(){
         '<td>'+(editable && l.tipo !== 'texto'
           ? '<input type="number" step="any" min="0" max="100" class="pz-l-dto" data-i="'+i+'" value="'+esc(l.dto||0)+'" style="width:100%">'
           : (l.tipo === 'texto' || !Number(l.dto) ? '' : esc(l.dto)+' %'))+'</td>'+
-        '<td>'+(l.tipo === 'texto' ? '' : '<b>'+eur(l.importe)+'</b>')+'</td>'+
+        /* La celda lleva marca para poder reescribir SOLO el número al teclear,
+           sin repintar la tabla entera: repintarla perdería el cursor a media
+           cifra. (16-12-2026) */
+        '<td class="pz-l-imp" data-i="'+i+'">'+(l.tipo === 'texto' ? '' : '<b>'+eur(l.importe)+'</b>')+'</td>'+
         (editable ? '<td>'+botonesLinea(i, d.lineas.length)+'</td>' : '')+
         '</tr>';
     });
@@ -8363,22 +8379,25 @@ function pintarEditorPresu(){
     '<div class="campo"><label for="pz-validez">Validez (días)</label>'+
       '<input id="pz-validez" type="number" step="1" min="1" value="'+esc(d.validez_dias)+'"'+(editable?'':' disabled')+'></div>'+
     '</div>'+
+    /* Cada importe con su marca, por lo mismo que las líneas: al cambiar una
+       cantidad se reescriben estos números y nada más. La fila del descuento
+       está siempre, aunque sea cero, porque si apareciera y desapareciera al
+       teclear la lista daría saltos delante de los ojos. (16-12-2026) */
     '<dl class="datos" style="margin-top:10px">'+
-      '<div><dt>Materiales</dt><dd>'+eur(tot.materiales)+'</dd></div>'+
-      '<div><dt>Mano de obra</dt><dd>'+eur(tot.mano_obra)+'</dd></div>'+
-      '<div><dt>Desplazamiento</dt><dd>'+eur(tot.desplazamiento)+'</dd></div>'+
-      (tot.descuento ? '<div><dt>Descuento</dt><dd>-'+eur(tot.descuento)+'</dd></div>' : '')+
-      '<div><dt>Base</dt><dd><b>'+eur(tot.base)+'</b></dd></div>'+
-      '<div><dt>IVA ('+esc(tot.tipo_iva)+'%)</dt><dd>'+eur(tot.iva)+'</dd></div>'+
-      '<div><dt>Total</dt><dd><b>'+eur(tot.total)+'</b></dd></div>'+
+      '<div><dt>Materiales</dt><dd id="pz-t-mat">'+eur(tot.materiales)+'</dd></div>'+
+      '<div><dt>Mano de obra</dt><dd id="pz-t-mo">'+eur(tot.mano_obra)+'</dd></div>'+
+      '<div><dt>Desplazamiento</dt><dd id="pz-t-desp">'+eur(tot.desplazamiento)+'</dd></div>'+
+      '<div id="pz-t-dto-fila"'+(tot.descuento ? '' : ' hidden')+'><dt>Descuento</dt>'+
+        '<dd id="pz-t-dto">-'+eur(tot.descuento)+'</dd></div>'+
+      '<div><dt>Base</dt><dd><b id="pz-t-base">'+eur(tot.base)+'</b></dd></div>'+
+      '<div><dt>IVA (<span id="pz-t-ivapct">'+esc(tot.tipo_iva)+'</span>%)</dt>'+
+        '<dd id="pz-t-iva">'+eur(tot.iva)+'</dd></div>'+
+      '<div><dt>Total</dt><dd><b id="pz-t-total">'+eur(tot.total)+'</b></dd></div>'+
     '</dl>'+
     /* El margen es lo que no sale en el papel del cliente y lo único que dice si
        la oferta se sostiene. Va aquí, al lado del total, y no escondido. */
-    '<div class="'+(tot.margen < 0 ? 'sin-ficha' : 'nota-oficina')+'" style="margin-top:10px">'+
-      '<b>Para ti:</b> cuesta '+eur(tot.coste)+' y deja '+eur(tot.margen)+
-      (tot.base > 0 ? ' ('+Math.round(tot.margen / tot.base * 100)+'% de la venta)' : '')+
-      (tot.coste === 0 && tot.materiales > 0
-        ? '. Ojo: hay material sin coste cargado, así que ese margen no es real.' : '')+
+    '<div id="pz-t-margen" class="'+(tot.margen < 0 ? 'sin-ficha' : 'nota-oficina')+'" style="margin-top:10px">'+
+      textoMargenPresu(tot)+
       '</div>'+
     '</div>';
 
@@ -8406,18 +8425,85 @@ function pintarEditorPresu(){
     (d.id ? '<button type="button" class="btn sm" data-act="pz-duplicar-editor" '+
       'title="Sacar otra oferta igual que esta para cambiarle lo que haga falta">Duplicar</button>' : '');
   if (editable){
+    /* ---- Guardar y cerrar (16-12-2026) ----
+       DAVID: «si estoy haciendo un presupuesto, no puedo salir simplemente de él
+       para seguir luego, le doy a guardar, se guarda para seguir luego pero no
+       sale de la pantalla, tengo que ver documento para poder salir y es un
+       engorro.»
+
+       Y era verdad: guardar dejaba dentro, a propósito, para poder seguir
+       escribiendo. Lo que faltaba era la otra mitad, la de terminar por hoy.
+       Ahora están las dos y cada botón dice cuál es cuál. */
     h += '<button type="button" class="btn" data-act="pz-guardar" '+
-      'title="Dejarlo guardado para revisarlo, completarlo o mandarlo otro día">'+
+      'title="Guardar y seguir escribiendo aquí mismo">'+
       (d.id ? 'Guardar' : 'Crear')+'</button>'+
+      '<button type="button" class="btn" data-act="pz-guardar-cerrar" '+
+      'title="Guardar y volver a la lista, para seguir otro día">Guardar y cerrar</button>'+
       '<button type="button" class="btn pri" data-act="pz-enviar-ya" '+
       'title="Cerrarlo y mandárselo al cliente">Enviar</button>';
   }
   h += '</div>'+
     (editable ? '<p class="mini" style="margin:8px 0 0"><b>Ver</b> enseña el papel sin mandar nada. '+
-      '<b>'+(d.id ? 'Guardar' : 'Crear')+'</b> lo deja apuntado para seguir otro día. '+
+      '<b>'+(d.id ? 'Guardar' : 'Crear')+'</b> guarda y te deja aquí escribiendo. '+
+      '<b>Guardar y cerrar</b> guarda y vuelve a la lista. '+
       '<b>Enviar</b> lo cierra, le pone número y pregunta a quién. '+
       (d.id ? '<b>Duplicar</b> saca otra oferta a partir de esta.' : '')+'</p>' : '');
 
+  abrirDlg(h, null);
+}
+
+/* ---- Antes de borrar un presupuesto, decir lo que se pierde (16-12-2026) ----
+   Un presupuesto duplicado sin querer hay que poder quitarlo de en medio. Uno
+   que el cliente ya aceptó, también, pero sabiendo lo que se lleva por delante.
+   Este diálogo no decide: informa y pregunta. Lo que decide es quien lo lee. */
+function dlgBorrarPresu(id){
+  const p = presuDe(id); if (!p) return;
+  const cli = p.cliente_id ? clienteDe(p.cliente_id) : null;
+  const vistas = visitasDe(id);
+  const envios = (S.presuEnvios || []).filter(e => e.presupuesto_id === id);
+  /* Trabajos que vienen de este presupuesto: si los hay, borrarlo deja al
+     trabajo sin la oferta que lo justifica, y eso se dice. */
+  const trabajos = (S.avisos || []).filter(a => a.presupuesto_id === id);
+
+  const avisos = [];
+  if (p.aceptado_el)
+    avisos.push('<b>El cliente lo ACEPTÓ</b> el '+esc(fechaCorta(p.aceptado_el))+
+      (p.aceptado_por ? ', firmando como '+esc(p.aceptado_por) : '')+
+      '. Lo que se borra es la prueba de lo que aceptó.');
+  if (vistas.length)
+    avisos.push('Lo han abierto <b>'+vistas.length+(vistas.length===1?' vez':' veces')+'</b>. '+
+      'Su enlace dejará de funcionar: si vuelve a entrar, verá «no encontrado».');
+  if (envios.length)
+    avisos.push('Se mandó <b>'+envios.length+(envios.length===1?' vez':' veces')+'</b>. '+
+      'El correo que recibió el cliente seguirá en su bandeja, con un enlace que ya no abre nada.');
+  if (trabajos.length)
+    avisos.push('Hay <b>'+trabajos.length+' trabajo'+(trabajos.length===1?'':'s')+'</b> que '+
+      'vienen de este presupuesto. No se borran, pero se quedan sin la oferta que los justifica, '+
+      'y la valoración de la obra ya no podrá compararse con lo pactado.');
+  if (p.referencia)
+    avisos.push('Su número, <b>'+esc(p.referencia)+'</b>, no se reutiliza: quedará un hueco en la '+
+      'serie. Eso es normal y no pasa nada, pero conviene saberlo si alguien repasa la numeración.');
+
+  let h = '<h3>Borrar el presupuesto'+(p.referencia ? ' '+esc(p.referencia) : '')+'</h3>'+
+    '<p class="mini" style="margin:0 0 10px">'+esc(p.titulo || '')+
+    (cli ? ' · '+esc(cli.nombre) : '')+' · '+eur(p.total)+'</p>';
+
+  if (!avisos.length){
+    h += '<div class="nota-oficina" style="margin:0 0 10px">Este presupuesto no ha salido de la '+
+      'oficina: nadie lo ha recibido ni lo ha abierto. Se puede borrar sin más.</div>';
+  } else {
+    h += '<div class="sin-ficha" style="margin:0 0 10px"><b>Antes de borrarlo, lee esto:</b>'+
+      '<ul style="margin:8px 0 0;padding-left:18px">'+
+      avisos.map(x => '<li style="margin-bottom:6px">'+x+'</li>').join('')+'</ul></div>'+
+      '<p class="mini" style="margin:0 0 10px">Si lo que quieres es que deje de estar en medio '+
+      'pero sin perder el rastro, cierra esto y usa <b>Lo ha rechazado</b>: queda guardado y sale '+
+      'de los presupuestos en juego.</p>';
+  }
+  h += '<p class="mini" style="margin:0 0 10px">Se borra también el detalle de las líneas, los '+
+    'anexos y el historial de envíos y aperturas. Esto no se puede deshacer.</p>';
+  h += '<div class="pie"><button type="button" class="btn plana" data-cerrar>Dejarlo</button>'+
+    '<span class="sp"></span>'+
+    '<button type="button" class="btn" data-act="pz-borrar-ya" data-id="'+id+'">Borrar</button></div>';
   abrirDlg(h, null);
 }
 
@@ -8574,6 +8660,54 @@ function leerEditorPresu(){
     d.lineas[+e.dataset.i].dto = Math.min(100, Math.max(0, parseFloat(e.value) || 0));
   });
   d.lineas.forEach(l => { l.importe = importeLinea(l); });
+}
+
+/* ---- Los importes, al teclear (16-12-2026) ----
+   DAVID: «si modifico una cantidad en unidades, precio o descuento, hasta que no
+   se actualiza la pantalla no me cambia los importes.»
+
+   Era así: los importes se recalculaban al guardar, al añadir una línea o al
+   repintar, no al escribir. Así que ponías 6 unidades, mirabas el total y seguía
+   diciendo lo de antes. Para una oferta que se monta delante del cliente, eso es
+   peor que un número mal: es un número que parece bueno.
+
+   Lo que NO se puede hacer es repintar la pantalla en cada tecla: el formulario
+   se vuelve a montar, el cursor salta al principio y escribir «125» acaba en
+   «521». Por eso aquí se reescriben SOLO los números, dejando los campos como
+   están. */
+const textoMargenPresu = (tot) =>
+  '<b>Para ti:</b> cuesta '+eur(tot.coste)+' y deja '+eur(tot.margen)+
+  (tot.base > 0 ? ' ('+Math.round(tot.margen / tot.base * 100)+'% de la venta)' : '')+
+  (tot.coste === 0 && tot.materiales > 0
+    ? '. Ojo: hay material sin coste cargado, así que ese margen no es real.' : '');
+
+function refrescarImportesPresu(){
+  const d = S.presu; if (!d) return;
+  leerEditorPresu();                       /* recalcula d.lineas[].importe */
+  const tot = totalesPresu(d.lineas, d.descuento, d.tipo_iva);
+  /* El importe de cada línea, en su celda. */
+  document.querySelectorAll('.pz-l-imp').forEach(td => {
+    const l = d.lineas[+td.dataset.i];
+    if (!l) return;
+    td.innerHTML = l.tipo === 'texto' ? '' : '<b>'+eur(l.importe)+'</b>';
+  });
+  /* Y los totales, uno por uno. */
+  const pon = (id, txt) => { const e = document.getElementById(id); if (e) e.textContent = txt; };
+  pon('pz-t-mat',  eur(tot.materiales));
+  pon('pz-t-mo',   eur(tot.mano_obra));
+  pon('pz-t-desp', eur(tot.desplazamiento));
+  pon('pz-t-dto',  '-'+eur(tot.descuento));
+  pon('pz-t-base', eur(tot.base));
+  pon('pz-t-iva',  eur(tot.iva));
+  pon('pz-t-ivapct', String(tot.tipo_iva));
+  pon('pz-t-total', eur(tot.total));
+  const fila = document.getElementById('pz-t-dto-fila');
+  if (fila) fila.hidden = !tot.descuento;
+  const m = document.getElementById('pz-t-margen');
+  if (m){
+    m.innerHTML = textoMargenPresu(tot);
+    m.className = tot.margen < 0 ? 'sin-ficha' : 'nota-oficina';
+  }
 }
 
 /* Lo que suma una línea: cantidad por precio, menos su descuento. Un capítulo
@@ -9481,13 +9615,17 @@ async function cargarCambiosPresu(id){
 }
 const cambiosDePresu = id => (S.cambiosPresu || {})[id] || [];
 
-async function guardarPresupuesto(emitiendo){
+/* Devuelve true si de verdad ha quedado guardado, y false si no: «Guardar y
+   cerrar» necesita saberlo, porque cerrar una pantalla que no ha guardado es
+   perder el trabajo sin avisar. (16-12-2026) */
+async function guardarPresupuesto(emitiendo, op){
   leerEditorPresu();
   const d = S.presu;
-  if (!d.cliente_id) return setErr('Elige el cliente: un presupuesto es para alguien.');
-  if (!d.titulo.trim()) return setErr('Ponle un título, que es lo que lo identifica.');
-  if (emitiendo && !d.lineas.filter(l => l.tipo !== 'texto').length)
-    return setErr('No se puede mandar un presupuesto sin ninguna línea con importe.');
+  if (!d.cliente_id){ setErr('Elige el cliente: un presupuesto es para alguien.'); return false; }
+  if (!d.titulo.trim()){ setErr('Ponle un título, que es lo que lo identifica.'); return false; }
+  if (emitiendo && !d.lineas.filter(l => l.tipo !== 'texto').length){
+    setErr('No se puede mandar un presupuesto sin ninguna línea con importe.'); return false;
+  }
 
   const tot = totalesPresu(d.lineas, d.descuento, d.tipo_iva);
   const o = {
@@ -9580,8 +9718,13 @@ async function guardarPresupuesto(emitiendo){
       S.presu.ver = true;
       pintarPresupuesto();
       toast('Emitido. Míralo antes de mandarlo.');
+    } else if (op && op.sinRepintar){
+      /* «Guardar y cerrar» va a cerrar el diálogo acto seguido: repintar el
+         editor para taparlo medio segundo después es un parpadeo que no aporta
+         nada. (16-12-2026) */
     } else { pintarEditorPresu(); toast('Borrador guardado.'); }
-  } catch(e){ setErr(e.message || 'No se ha podido guardar.'); }
+    return true;
+  } catch(e){ setErr(e.message || 'No se ha podido guardar.'); return false; }
 }
 
 /* ---- Opciones del documento ----
@@ -26858,6 +27001,16 @@ dlgForm.addEventListener('submit', async e => {
 /* Contrato: el total se recalcula solo y la duración fija el vencimiento */
 dlgForm.addEventListener('input', e => {
   if (e.target.classList && e.target.classList.contains('k-c')) sumarCuotas();
+  /* ---- Los importes del presupuesto, mientras se teclean (16-12-2026) ----
+     Cantidad, precio y descuento de cada línea, y el descuento y el IVA del
+     total. Va en «input» y no en «change» a propósito: «change» no salta hasta
+     salir del campo, y una oferta se monta mirando el total mientras se escribe.
+     Solo reescribe los números, nunca el formulario, para no mover el cursor. */
+  const cl = e.target.classList;
+  if ((cl && (cl.contains('pz-l-cant') || cl.contains('pz-l-prec') || cl.contains('pz-l-dto')))
+      || e.target.id === 'pz-descuento' || e.target.id === 'pz-iva'){
+    refrescarImportesPresu(); return;
+  }
   /* ---- Los dos números que se miran mientras se escriben (27-11-2026) ----
      El margen que deja un precio puesto a mano, y lo que falta por cobrar de
      una factura. Los dos van aquí y no en el oyente de «change»: se escriben
@@ -38583,6 +38736,17 @@ dlgForm.addEventListener('click', async e => {
     return;
   }
   if (a === 'pz-guardar'){ await guardarPresupuesto(false); return; }
+  /* Guardar y volver a la lista: lo mismo que guardar, pero sin quedarse
+     dentro. Si el guardado falla, NO se cierra, porque cerrar una pantalla que
+     no ha guardado es perder el trabajo sin avisar. (16-12-2026) */
+  if (a === 'pz-guardar-cerrar'){
+    const bien = await guardarPresupuesto(false, { sinRepintar:true });
+    if (bien){ cerrarDlg(); S.presu = null; pintar(); toast('Guardado. Lo tienes en la lista.'); }
+    /* Si no se guardó no se repinta: con sinRepintar el editor sigue como
+       estaba, y repintarlo borraría el aviso que acaba de escribir el guardado
+       diciendo qué falta. Pasó al escribirlo así. (16-12-2026) */
+    return;
+  }
   if (a === 'pz-emitir' || a === 'pz-emitir-ficha'){
     if (!armar(b, 'Confirmar: ya no se podrá cambiar')) return;
     await guardarPresupuesto(true); return;
@@ -38682,11 +38846,17 @@ dlgForm.addEventListener('click', async e => {
       lineas: lineasDe(p.id).map(l => ({ ...l, id:undefined, presupuesto_id:undefined })) });
     return;
   }
-  if (a === 'pz-borrar'){
-    if (!armar(b, 'Confirmar el borrado')) return;
+  /* El borrado pasa primero por un diálogo que dice lo que se pierde: borrar sin
+     mirar un presupuesto que el cliente ya aceptó sería peor que no poder
+     borrarlo. (16-12-2026) */
+  if (a === 'pz-borrar'){ dlgBorrarPresu(b.dataset.id); return; }
+  if (a === 'pz-borrar-ya'){
+    if (!armar(b, 'Sí, borrarlo')) return;
     try {
-      await sb.from('presupuestos').delete().eq('id', b.dataset.id);
-      cerrarDlg(); await cargar(); pintar(); toast('Presupuesto borrado.');
+      const { error } = await sb.from('presupuestos').delete().eq('id', b.dataset.id);
+      if (error) throw error;
+      cerrarDlg(); S.presu = null; await cargar(); pintar();
+      toast('Presupuesto borrado.');
     } catch(e){ fallo(e); }
     return;
   }
