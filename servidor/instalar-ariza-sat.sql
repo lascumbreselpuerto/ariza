@@ -1939,30 +1939,61 @@ end $function$
 -- la suma de ellas y se mantiene solo. Y no se puede meter un kit dentro de otro,
 -- a propósito: el porqué entero está en servidor/kits.sql.
 
-create or replace function public.articulo_kit_sin_anidar()
+create or replace function public.articulo_kit_sin_bucles()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 declare
   v_es_kit boolean;
   v_desc   text;
+  v_kit    text;
+  v_camino text;
 begin
-  -- El que hace de kit tiene que estar marcado como kit.
-  select es_kit, descripcion into v_es_kit, v_desc
+  -- a) El que hace de kit tiene que estar marcado como kit.
+  select es_kit, descripcion into v_es_kit, v_kit
     from public.articulos where id = new.kit_id;
   if not coalesce(v_es_kit, false) then
     raise exception 'El artículo «%» no está marcado como kit, así que no puede '
-      'llevar piezas dentro. Márcalo como kit primero.', coalesce(v_desc, '?');
+      'llevar piezas dentro. Márcalo como kit primero.', coalesce(v_kit, '?');
   end if;
-  -- Y la pieza NO puede ser a su vez un kit.
+
+  -- b) Nada dentro de sí mismo.
+  if new.articulo_id = new.kit_id then
+    raise exception 'Un kit no puede llevarse a sí mismo dentro.';
+  end if;
+
   select es_kit, descripcion into v_es_kit, v_desc
     from public.articulos where id = new.articulo_id;
+
+  -- c) Si lo que se mete es otro kit, no puede contener al que lo recibe. Se
+  --    recorre hacia abajo todo lo que lleva la pieza, por todos los niveles,
+  --    buscando el kit de destino. El «cycle» de Postgres corta si ya hubiera
+  --    un bucle guardado de antes: sin él, esta consulta no terminaría.
   if coalesce(v_es_kit, false) then
-    raise exception 'No se puede meter el kit «%» dentro de otro kit. Un kit dentro '
-      'de otro kit hace que el precio y el descuento de almacén dependan de dos '
-      'reglas a la vez, y es donde se cuela el error. Mete sus piezas una a una.',
-      coalesce(v_desc, '?');
+    with recursive dentro (id, camino) as (
+      select new.articulo_id, array[new.articulo_id]
+      union all
+      select k.articulo_id, d.camino || k.articulo_id
+        from public.articulo_kit k
+        join dentro d on d.id = k.kit_id
+       where not k.articulo_id = any (d.camino)
+    )
+    select string_agg(a.descripcion, ' → ')
+      into v_camino
+      from dentro d
+      join public.articulos a on a.id = d.id
+     where d.id = new.kit_id;
+
+    if v_camino is not null then
+      raise exception 'No se puede meter «%» dentro de «%»: «%» ya lleva «%» dentro, '
+        'y entonces cada uno estaría dentro del otro. Eso no se puede montar en el '
+        'taller ni calcular aquí.',
+        coalesce(v_desc, '?'), coalesce(v_kit, '?'),
+        coalesce(v_desc, '?'), coalesce(v_kit, '?');
+    end if;
   end if;
+
   return new;
 end;
 $$;
@@ -1970,18 +2001,21 @@ $$;
 create or replace function public.articulos_kit_coherente()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 declare n integer;
 begin
-  if new.es_kit and not coalesce(old.es_kit, false) then
-    select count(*) into n from public.articulo_kit where articulo_id = new.id;
-    if n > 0 then
-      raise exception 'Este artículo es pieza de % kit(s), así que no puede convertirse '
-        'en kit: sería un kit dentro de otro. Sácalo de esos kits primero.', n;
-    end if;
-  end if;
-  -- Dejar de ser kit no borra sus piezas a escondidas: se avisa.
-  if coalesce(old.es_kit, false) and not new.es_kit then
+  -- LO QUE SE QUITA (17-12-2026): antes, un artículo que era pieza de un kit no
+  -- podía convertirse en kit, para que no se colara el anidamiento por la
+  -- puerta de atrás. Ahora el anidamiento está permitido, así que esa
+  -- comprobación sobra. Lo único que sigue vigilándose son los bucles, y de eso
+  -- se encarga articulo_kit_sin_bucles.
+
+  -- LO QUE SE MANTIENE: dejar de ser kit llevando piezas dentro no las borra a
+  -- escondidas. Se avisa y se para, que es lo que ya hacía: borrar en silencio
+  -- el contenido de un kit por marcar una casilla es de las cosas que uno
+  -- descubre tres semanas después.
+  if coalesce(old.es_kit, false) and not coalesce(new.es_kit, false) then
     select count(*) into n from public.articulo_kit where kit_id = new.id;
     if n > 0 then
       raise exception 'Este kit todavía lleva % pieza(s). Quítalas antes de dejar de '
@@ -2039,6 +2073,47 @@ as $$
    order by k.orden, a.descripcion;
 $$;
 
+create or replace function public.piezas_finales_del_kit(p_kit uuid)
+returns table (
+  articulo_id uuid,
+  descripcion text,
+  codigo      text,
+  unidad      text,
+  cantidad    numeric,
+  coste       numeric,
+  coste_linea numeric
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  with recursive baja (articulo_id, cantidad, camino) as (
+    select k.articulo_id, k.cantidad, array[p_kit, k.articulo_id]
+      from public.articulo_kit k
+     where k.kit_id = p_kit
+    union all
+    select k.articulo_id, b.cantidad * k.cantidad, b.camino || k.articulo_id
+      from baja b
+      join public.articulo_kit k on k.kit_id = b.articulo_id
+     -- El camino evita dar vueltas si alguna vez quedara un bucle guardado.
+     where not k.articulo_id = any (b.camino)
+  )
+  select a.id, a.descripcion, a.codigo, coalesce(a.unidad, 'ud'),
+         sum(b.cantidad),
+         a.coste,
+         round(coalesce(a.coste, 0) * sum(b.cantidad), 2)
+    from baja b
+    join public.articulos a on a.id = b.articulo_id
+   -- Solo lo que de verdad está en la estantería: los kits intermedios no
+   -- tienen existencias propias, las tienen sus piezas.
+   where not coalesce(a.es_kit, false)
+   group by a.id, a.descripcion, a.codigo, a.unidad, a.coste
+   order by a.descripcion;
+$$;
+
+grant execute on function public.piezas_finales_del_kit(uuid) to authenticated, service_role;
+
 create or replace function public.coste_del_kit(p_kit uuid)
 returns numeric
 language plpgsql
@@ -2068,10 +2143,24 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  v_sube uuid;
+  v_nuevo numeric;
+  v_antes numeric;
 begin
-  update public.articulos
-     set coste = public.coste_del_kit(p_kit)
-   where id = p_kit and es_kit;
+  select coste into v_antes from public.articulos where id = p_kit;
+  v_nuevo := public.coste_del_kit(p_kit);
+  update public.articulos set coste = v_nuevo where id = p_kit and es_kit;
+
+  -- Y hacia arriba: los kits que llevan este. Solo si el coste ha cambiado de
+  -- verdad, que es lo que corta la cascada y evita dar vueltas.
+  if v_nuevo is distinct from v_antes then
+    for v_sube in
+      select distinct k.kit_id from public.articulo_kit k where k.articulo_id = p_kit
+    loop
+      perform public.recalcular_coste_kit(v_sube);
+    end loop;
+  end if;
 end;
 $$;
 
@@ -4519,7 +4608,9 @@ create or replace view public.visitas_sin_puerta as
 
 -- ---- Los productos en kit (kits.sql, 11-12-2026) ----
 drop trigger if exists articulo_kit_sin_anidar on public.articulo_kit;
-CREATE TRIGGER articulo_kit_sin_anidar BEFORE INSERT OR UPDATE ON public.articulo_kit FOR EACH ROW EXECUTE FUNCTION articulo_kit_sin_anidar();
+drop trigger if exists articulo_kit_sin_bucles on public.articulo_kit;
+CREATE TRIGGER articulo_kit_sin_bucles BEFORE INSERT OR UPDATE ON public.articulo_kit FOR EACH ROW EXECUTE FUNCTION articulo_kit_sin_bucles();
+drop function if exists public.articulo_kit_sin_anidar();
 
 drop trigger if exists articulo_kit_tras_cambio on public.articulo_kit;
 CREATE TRIGGER articulo_kit_tras_cambio AFTER INSERT OR UPDATE OR DELETE ON public.articulo_kit FOR EACH ROW EXECUTE FUNCTION articulo_kit_tras_cambio();
