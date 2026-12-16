@@ -145,34 +145,59 @@ begin
     values (v_motor, 5, v_nave, 'compra');
   raise notice 'y las piezas se compran y se mueven como siempre';
 
-  -- ---- Un kit dentro de otro kit, no ----
+  -- ---- Un kit dentro de otro kit: AHORA SÍ (17-12-2026) ----
+  -- Esto antes estaba prohibido, y esta misma prueba exigía que lo estuviera.
+  -- DAVID, 17-12-2026: «una puerta corredera se puede ofertar tal cual como
+  -- puerta manual o le podemos incorporar el automatismo, y ese automatismo lo
+  -- debemos de poder incorporar como kit de automatismos; de tal manera
+  -- tendríamos un kit dentro de un kit.»
+  -- El motivo que se había escrito para prohibirlo describía una dificultad de
+  -- programación, no el oficio. Se levanta la prohibición y lo que se vigila
+  -- ahora son los BUCLES, que es lo que de verdad no existe.
   insert into public.articulos (descripcion, unidad, activo, es_kit)
     values ('Kit completo de instalación', 'ud', true, true) returning id into v_kit2;
+  insert into public.articulo_kit (kit_id, articulo_id, cantidad)
+    values (v_kit2, v_kit, 1);
+  raise notice 'un kit SÍ puede llevar otro kit dentro: la puerta con su automatismo';
+
+  -- Pero cada uno dentro del otro, no: eso no se monta en ningún taller y aquí
+  -- haría que el cálculo del coste no terminara nunca.
   begin
     insert into public.articulo_kit (kit_id, articulo_id, cantidad)
-      values (v_kit2, v_kit, 1);
-    raise exception 'SE HA METIDO UN KIT DENTRO DE OTRO';
+      values (v_kit, v_kit2, 1);
+    raise exception 'SE HA FORMADO UN BUCLE ENTRE DOS KITS';
   exception when others then
     v_msg := sqlerrm;
-    if v_msg like '%SE HA METIDO%' then raise; end if;
-    if v_msg not like '%dentro de otro kit%' then
+    if v_msg like '%SE HA FORMADO%' then raise; end if;
+    if v_msg not like '%dentro del otro%' then
       raise exception 'se ha rechazado por otro motivo: %', v_msg;
     end if;
   end;
-  raise notice 'NO se puede meter un kit dentro de otro, y el mensaje explica por qué';
+  raise notice 'y NO se puede dejar cada uno dentro del otro, que sería un bucle';
 
-  -- Y por el otro lado: una pieza que ya está en un kit no se convierte en kit.
+  -- Ni un kit dentro de sí mismo.
   begin
-    update public.articulos set es_kit = true where id = v_motor;
-    raise exception 'UNA PIEZA DE UN KIT SE HA CONVERTIDO EN KIT';
+    insert into public.articulo_kit (kit_id, articulo_id, cantidad)
+      values (v_kit, v_kit, 1);
+    raise exception 'UN KIT SE HA METIDO DENTRO DE SÍ MISMO';
   exception when others then
     v_msg := sqlerrm;
-    if v_msg like '%SE HA CONVERTIDO%' then raise; end if;
-    if v_msg not like '%es pieza de%' then
+    if v_msg like '%DENTRO DE SÍ MISMO%' then raise; end if;
+    if v_msg not like '%a sí mismo%' then
       raise exception 'se ha rechazado por otro motivo: %', v_msg;
     end if;
   end;
-  raise notice 'ni convertir en kit una pieza que ya está dentro de uno';
+  raise notice 'ni un kit dentro de sí mismo';
+
+  -- Y una pieza que ya está en un kit SÍ puede convertirse en kit: es
+  -- exactamente el caso del automatismo, que es pieza de la puerta y a la vez
+  -- lleva sus propias piezas dentro.
+  update public.articulos set es_kit = true where id = v_motor;
+  if not (select es_kit from public.articulos where id = v_motor) then
+    raise exception 'una pieza de un kit no ha podido convertirse en kit';
+  end if;
+  update public.articulos set es_kit = false where id = v_motor;
+  raise notice 'y una pieza de un kit SÍ puede ser kit a su vez: ese es el caso de David';
 
   -- ---- Un kit con piezas no deja de ser kit a la ligera ----
   begin
