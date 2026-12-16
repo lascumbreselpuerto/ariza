@@ -173,7 +173,8 @@ const ficha = await T(async () => {
     lista: !!document.getElementById('x-piezas'),
     nPiezas: document.querySelectorAll('[data-act="x-pieza-quitar"]').length,
     puedeAnadir: !!document.getElementById('x-pieza-nueva'),
-    /* En el desplegable de añadir no puede salir otro kit ni él mismo. */
+    /* En el desplegable de añadir puede salir otro kit (desde el 17-12-2026),
+       pero nunca él mismo ni uno que ya lo lleve dentro. */
     opciones: [...document.querySelectorAll('#x-pieza-nueva option')].map(o => o.value),
     botonPrecio: !!document.querySelector('[data-act="x-kit-precio"]'),
   };
@@ -185,8 +186,16 @@ paso('enseña el coste sumando piezas y lo que saldrían sueltas',
   /520,00/.test(ficha.txt) && /728,00/.test(ficha.txt));
 paso('y el precio del kit, para poder comparar', /650,00/.test(ficha.txt));
 paso('se puede añadir otra pieza', ficha.puedeAnadir);
-paso('EN EL DESPLEGABLE NO SALE OTRO KIT: un kit no lleva kits dentro',
-  ficha.opciones.indexOf('k-vacio') < 0, ficha.opciones.join(','));
+/* ---- Cambio deliberado del 17-12-2026 ----
+   Esta comprobación decía lo contrario: que en el desplegable NO podía salir
+   otro kit. DAVID, 17-12-2026: «una puerta corredera se puede ofertar tal cual
+   como puerta manual o le podemos incorporar el automatismo, y ese automatismo
+   lo debemos de poder incorporar como kit de automatismos; de tal manera
+   tendríamos un kit dentro de un kit.» La prohibición se había puesto por
+   comodidad de programación, no por el oficio, así que se levanta. Lo que
+   sigue prohibido, y se comprueba abajo, son los bucles. */
+paso('EN EL DESPLEGABLE SÍ SALE OTRO KIT: una puerta lleva su automatismo dentro',
+  ficha.opciones.indexOf('k-vacio') >= 0, ficha.opciones.join(','));
 paso('ni él mismo', ficha.opciones.indexOf('k-kit') < 0);
 paso('ni las piezas que ya lleva', ficha.opciones.indexOf('k-motor') < 0);
 paso('sí sale lo que no lleva todavía', ficha.opciones.indexOf('k-sincoste') >= 0);

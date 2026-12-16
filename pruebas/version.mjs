@@ -254,6 +254,11 @@ const esperado = ['Técnicos con acceso', 'Dar de alta a alguien del equipo',
   'Límites de obra', 'Fechas que deciden', 'Copia de seguridad',
   'Control de producción en fábrica', 'Elementos de seguridad',
   'Tipos de documento', 'Tipos de puerta',
+  /* Y el 17-12-2026, detrás de los tipos de puerta, las familias de material.
+     David: «dentro de familia, una familia como puerta, otra como servicio».
+     Esa lista estaba escrita dentro del programa y no se podía tocar; va aquí
+     porque es una lista de la oficina más, como los tipos de puerta. */
+  'Familias de material',
   /* Y el 03-11-2026, delante de los guiones, las dos listas de frases hechas que
      el técnico tiene debajo del diagnóstico y del trabajo realizado en el parte.
      Van ahí porque son listas que mantiene la oficina, como los tipos de puerta
