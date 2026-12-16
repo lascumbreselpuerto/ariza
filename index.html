@@ -1260,7 +1260,6 @@ const S = { user:null, perfil:null, tab:'puertas', puertas:[], avisos:[], etique
             calVista:'mes', calAncla:null, calTec:'', buscaCon:'', conFiltro:'activos', borradorPuerta:null,
             expedientes:[], expFotos:[], expDocs:[], exp:null, expPaso:'obra', expSucio:false,
             fotosEquipo:{}, histBusca:'', histTec:'', histTipo:'', histDesde:'', histHasta:'', histArchivadas:false,
-            kitSel:[],   /* materiales marcados en el almacén para montar un kit (17-12-2026) */
             cliArchivados:false, centros:[], sinCentros:false, versionNueva:null, versionAvisada:null,
             manual:null, manuales:null, sinObra:false, sinModo:false, sinFicha3:false, sinBloques:false, sinCatalogo:false, sinFotoElemento:false,
             fotosEspera:null, fotosFicha:[],
@@ -2553,7 +2552,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.17-2';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.17-4';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -6745,27 +6744,20 @@ function vistaAlmacen(){
   else if (!lista2.length)
     h += '<div class="panel"><p class="muted" style="margin:0">Ningún material coincide con lo que buscas.</p></div>';
   else {
-    h += barraKitSeleccion();
+  /* ---- Quitada la barra de selección de kits (17-12-2026) ----
+     DAVID, el mismo día: «no me gusta nada la nueva manera de crear kits,
+     además el poner la casilla ha movido todos los textos de los productos y
+     es súper incómodo de trabajar. La manera que me gustaba mucho era la
+     anterior».
+     Tenía razón: la casilla metía 22 px delante de la foto en las 300 filas y
+     desplazaba el nombre, el código y la familia de todos los materiales para
+     una cosa que se usa de vez en cuando. Los kits vuelven a montarse desde la
+     ficha del artículo. */
   h += '<div class="lista">';
     lista2.slice(0, 300).forEach(a => {
       const e = existenciasDe(a.id);
       const falta = bajoMinimo(a);
       h += '<div class="item" data-act="mat-ficha" data-id="'+a.id+'" style="cursor:pointer">'+
-        /* ---- La casilla para montar un kit (17-12-2026) ----
-           DAVID: «la unión de productos ya se debe de considerar kit […] para no
-           tener que crear un producto como kit en particular». Se marcan las
-           piezas aquí, en la lista, y de ahí sale el kit ya hecho.
-
-           Un kit no puede llevar otro kit dentro (la base lo impide), así que
-           los que ya lo son no llevan casilla. Y solo la ve gestión: el técnico
-           no monta kits. El clic no abre la ficha, que es lo que haría la fila. */
-        (esGestion() && !S.sinKits && !esKit(a)
-          ? '<label style="display:flex;align-items:center;padding:0 10px 0 4px" '+
-            'onclick="event.stopPropagation()">'+
-            '<input type="checkbox" class="mat-kit-sel" value="'+esc(a.id)+'" '+
-            'data-act="mat-kit-sel"'+((S.kitSel||[]).includes(a.id)?' checked':'')+
-            ' style="width:18px;height:18px" aria-label="Elegir para un kit"></label>'
-          : '')+
         /* La foto delante del nombre. «loading=lazy» para que el móvil solo
            baje las que entran en pantalla: con 300 materiales en la lista, lo
            otro sería bajar 300 fotos de golpe. Si la foto se quedó sin
@@ -9038,10 +9030,36 @@ const piezasDeKit = kitId => (S.piezasKit || {})[kitId] || [];
 /* Las piezas con su artículo y sus importes resueltos, listas para pintar. Una
    pieza cuyo artículo ya no esté en el catálogo se devuelve igual, marcada: es
    mejor que desaparezca de la vista y nadie sepa que el kit está incompleto. */
+/* ---- El coste de una pieza que a su vez es un kit (17-12-2026) ----
+   El coste de un kit lo calcula y lo guarda la base cada vez que le cambian las
+   piezas, y en cascada hacia arriba. Pero entre que se monta un kit en esta
+   pantalla y vuelve el dato guardado hay un rato, y durante ese rato un kit
+   metido dentro de otro saldría «sin coste», y con él todo el kit de fuera.
+   Así que si falta el guardado, se suma el de sus piezas.
+   El «visto» es para no dar vueltas si alguna vez quedara un bucle guardado. */
+function costeDeArticuloODeSusPiezas(id, visto){
+  const art = articuloConCoste(id) || articuloDe(id) || null;
+  if (!art) return null;
+  if (art.coste != null) return Number(art.coste);
+  if (!esKit(art)) return null;
+  visto = visto || {};
+  if (visto[id]) return null;
+  visto[id] = 1;
+  const ps = piezasDeKit(id);
+  if (!ps.length) return null;
+  let t = 0;
+  for (const k of ps){
+    const c = costeDeArticuloODeSusPiezas(k.articulo_id, visto);
+    if (c == null) return null;
+    t += c * (Number(k.cantidad) || 0);
+  }
+  return Math.round(t * 100) / 100;
+}
+
 function piezasDeKitCompletas(kitId){
   return piezasDeKit(kitId).map(k => {
     const art = articuloConCoste(k.articulo_id) || articuloDe(k.articulo_id) || null;
-    const coste = art && art.coste != null ? Number(art.coste) : null;
+    const coste = art ? costeDeArticuloODeSusPiezas(k.articulo_id) : null;
     const pv = art ? precioVentaMaterial(k.articulo_id) : null;
     return { fila: k, art, cantidad: Number(k.cantidad) || 0,
              coste, costeLinea: coste == null ? null : Math.round(coste * k.cantidad * 100) / 100,
@@ -9081,59 +9099,48 @@ function costeSumandoPiezas(kitId){
 
    La barra solo sale cuando hay algo marcado: una fila fija con un botón que no
    se puede usar es ruido en una pantalla que se mira veinte veces al día. */
-function barraKitSeleccion(){
-  const sel = (S.kitSel || []).map(id => articuloConCoste(id) || articuloDe(id)).filter(Boolean);
-  if (!sel.length) return '';
-  /* El sumatorio, desde el primero. Si a alguna pieza le falta el coste, el kit
-     tampoco lo tiene: sumar lo que hay daría un número más bajo que el real, y
-     con ese número se fija un precio. */
-  const sinCoste = sel.filter(a => a.coste == null);
-  const coste = sinCoste.length ? null : sel.reduce((t, a) => t + Number(a.coste || 0), 0);
-  const venta = sel.reduce((t, a) => {
-    const v = precioVentaMaterial(a.id);
-    return v == null ? t : t + v;
-  }, 0);
-  return '<div class="nota-oficina" style="margin:0 0 10px">'+
-    '<div class="fila" style="gap:10px;flex-wrap:wrap;align-items:center">'+
-      '<b>'+sel.length+' material'+(sel.length===1?'':'es')+' marcado'+(sel.length===1?'':'s')+'</b>'+
-      '<span class="mini">'+esc(sel.slice(0,4).map(a => a.descripcion).join(', '))+
-        (sel.length > 4 ? ' y '+(sel.length-4)+' más' : '')+'</span>'+
-      '<span class="sp"></span>'+
-      '<span class="chip '+(coste == null ? 'aviso' : 'gris')+' sin">'+
-        (coste == null ? 'coste incompleto' : 'cuestan '+eur(coste))+'</span>'+
-      (venta ? '<span class="chip gris sin">sueltos: '+eur(venta)+'</span>' : '')+
-      '<button class="btn sm plana" data-act="mat-kit-ninguno">Quitar la selección</button>'+
-      '<button class="btn sm pri" data-act="mat-kit-crear">Hacer un kit con '+
-        (sel.length===1?'este':'estos '+sel.length)+'</button>'+
-    '</div>'+
-    (coste == null
-      ? '<p class="mini" style="margin:6px 0 0;color:var(--mal)">'+sinCoste.length+
-        ' sin coste puesto ('+esc(sinCoste.slice(0,3).map(a => a.descripcion).join(', '))+
-        '). El kit se puede montar igual, pero no tendrá coste hasta que lo tengan sus piezas, '+
-        'y sin coste no hay margen.</p>'
-      : '')+
-    '</div>';
-}
+/* ---- Hacer un kit a partir de un material (17-12-2026) ----
+   DAVID: «lo que yo quería es que desde el mismo producto en el que se comienza
+   a crear el kit sea también valorado y gestionado dentro del kit».
 
-/* El diálogo que monta el kit con lo marcado. Pide lo poco que no se puede
-   deducir (el nombre y cuántas unidades lleva de cada cosa) y enseña lo que
-   suman, que es lo que dice si el precio del kit tiene sentido. (17-12-2026) */
-function dlgKitDesdeSeleccion(){
-  const sel = (S.kitSel || []).map(id => articuloConCoste(id) || articuloDe(id)).filter(Boolean);
-  if (!sel.length) return toast('Marca antes los materiales que lleva el kit.');
+   Primero lo monté al revés, marcando materiales con casillas en la lista del
+   almacén, y no era eso: la casilla desplazaba los textos de las 300 filas y
+   obligaba a salir de la ficha para empezar. Se arranca desde la ficha del
+   material, como antes.
 
-  /* Un nombre de salida a partir de lo marcado: si todas las piezas son de la
-     misma marca y familia, se propone «Kit <familia> <marca>». Si no, se deja
-     vacío y lo pone quien sabe lo que está montando. */
+   Qué hace el botón: crea un artículo NUEVO, el kit, que nace con este material
+   ya dentro como primera pieza y con su coste contado. El material sigue
+   existiendo suelto en el almacén, con su código y sus existencias, para
+   venderlo o repararlo aparte. Las demás piezas se le añaden luego en la ficha
+   del kit, con el buscador de siempre.
+
+   Pide lo poco que no se puede deducir (el nombre y las unidades) y enseña lo
+   que suman, que es lo que dice si el precio del kit tiene sentido. */
+function dlgKitDesdeArticulo(ids){
+  const sel = (Array.isArray(ids) ? ids : [ids])
+    .map(id => articuloConCoste(id) || articuloDe(id)).filter(Boolean);
+  if (!sel.length) return toast('No encuentro ese material.');
+
+  /* Un nombre de salida. Con un solo material, el suyo: «Kit motor corredera
+     800 kg» dice mucho más que «Kit automatismos Erreka». Con varios, si todos
+     son de la misma marca y familia, «Kit <familia> <marca>»; y si no, vacío,
+     que lo ponga quien sabe lo que está montando. */
   const marcas = [...new Set(sel.map(a => a.marca).filter(Boolean))];
   const fams   = [...new Set(sel.map(a => a.familia).filter(Boolean))];
-  const propuesto = (marcas.length === 1 && fams.length === 1)
-    ? 'Kit ' + fams[0].toLowerCase() + ' ' + marcas[0] : '';
+  const propuesto = sel.length === 1
+    ? 'Kit ' + sel[0].descripcion
+    : ((marcas.length === 1 && fams.length === 1)
+        ? 'Kit ' + fams[0].toLowerCase() + ' ' + marcas[0] : '');
 
-  let h = '<h3>Hacer un kit con '+sel.length+' material'+(sel.length===1?'':'es')+'</h3>'+
+  let h = '<h3>Hacer un kit a partir de '+
+      (sel.length === 1 ? esc(sel[0].descripcion) : sel.length+' materiales')+'</h3>'+
     '<p class="mini" style="margin:0 0 10px">El kit se crea como un material más del '+
-    'catálogo, con estas piezas dentro. Al meterlo en un presupuesto sale como una línea '+
-    'y, al cerrar el trabajo, del almacén salen las piezas.</p>'+
+    'catálogo, con '+(sel.length === 1 ? 'este material' : 'estas piezas')+' dentro y su '+
+    'coste contado. '+(sel.length === 1 ? 'El material sigue estando suelto en el almacén, '+
+    'con su código, para venderlo aparte. Las demás piezas se las añades luego, en la ficha '+
+    'del kit. ' : '')+
+    'Al meter el kit en un presupuesto sale como una línea y, al cerrar el trabajo, del '+
+    'almacén salen las piezas.</p>'+
     '<div class="campos">'+
     '<div class="campo full"><label for="nk-desc">Cómo se llama el kit</label>'+
       '<input id="nk-desc" type="text" maxlength="160" value="'+esc(propuesto)+'" '+
@@ -9185,6 +9192,8 @@ function dlgKitDesdeSeleccion(){
     });
     if (!piezas.length) return setErr('Ponle unidades a alguna pieza: un kit sin nada dentro '+
       'es un material corriente.');
+    /* Un kit nuevo no puede estar dentro de nada todavía, así que aquí no hay
+       bucles posibles: las piezas marcadas pueden ser kits sin más. */
     const o = { descripcion: desc.trim(), unidad: 'ud', activo: true,
                 familia: val('nk-fam') || null, marca: val('nk-marca') || null,
                 es_kit: true, kit_descuenta: 'piezas' };
@@ -9202,7 +9211,6 @@ function dlgKitDesdeSeleccion(){
         try { await sb.from('articulos').delete().eq('id', nuevo.id); } catch(_){ }
         throw ek;
       }
-      S.kitSel = [];
       cerrarDlg(); await cargar(); pintar();
       toast('Kit creado con sus '+piezas.length+' piezas.');
       dlgArticulo(nuevo.id);
@@ -9234,7 +9242,9 @@ function opcionesPiezaKit(libres, q){
   const encaja = (x) => !t || normTxt([x.descripcion, x.codigo, x.referencia,
     x.marca, x.familia, x.ean].filter(Boolean).join(' ')).includes(t);
   const vistos = libres.filter(encaja);
-  const rotulo = (x) => esc(x.descripcion) +
+  /* Los kits van marcados: meter un kit dentro de otro es una decisión distinta
+     de meter una pieza suelta, y conviene verlo antes de elegir. (17-12-2026) */
+  const rotulo = (x) => (esKit(x) ? 'KIT · ' : '') + esc(x.descripcion) +
     (x.codigo ? ' · '+esc(x.codigo) : '') +
     (x.marca ? ' · '+esc(x.marca) : '') +
     (x.coste != null ? ' · '+eur(x.coste) : ' · sin coste');
@@ -9329,8 +9339,9 @@ function bloquePiezasKit(a){
       'Añadir</button></div>'+
     '<p class="mini" id="x-pieza-cuenta" style="margin:6px 0 0">'+
       libres.length+' artículo'+(libres.length===1?'':'s')+' para elegir</p>'+
-    (libres.length ? '' : '<p class="mini" style="margin:6px 0 0">No queda material que añadir: '+
-      'o ya está todo dentro, o lo que falta son otros kits, y un kit no puede llevar otro kit.</p>')+
+    (libres.length ? '' : '<p class="mini" style="margin:6px 0 0">No queda nada que añadir: '+
+      'o ya está todo dentro, o lo que falta son kits que a su vez llevan este, y entonces '+
+      'cada uno estaría dentro del otro.</p>')+
     '</div></div>';
   return h;
 }
@@ -9362,9 +9373,25 @@ function filtrarPiezasKit(kitId){
    añadir. (17-12-2026) */
 function piezasLibresDe(kitId){
   return (S.articulos || [])
-    .filter(x => x.activo !== false && x.id !== kitId && !x.es_kit)
+    .filter(x => x.activo !== false && x.id !== kitId)
+    /* Un kit SÍ puede ir dentro de otro desde el 17-12-2026: la puerta corredera
+       con su automatismo. Lo que no puede es formar un bucle, así que se deja
+       fuera el que ya lleve dentro, por el camino que sea, a este kit. */
+    .filter(x => !esKit(x) || !kitContiene(x.id, kitId))
     .filter(x => !piezasDeKit(kitId).some(k => k.articulo_id === x.id))
     .sort((p, q) => (p.descripcion||'').localeCompare(q.descripcion||'', 'es'));
+}
+
+/* ¿El kit «dentro» está, por algún camino, dentro de «fuera»? Lo mismo que
+   comprueba el servidor antes de dejar guardar, pero aquí sirve para no
+   ofrecer siquiera lo que luego sería rechazado: es más claro no enseñar una
+   opción imposible que enseñarla y dar un error al pulsarla. (17-12-2026) */
+function kitContiene(fuera, dentro, visto){
+  visto = visto || {};
+  if (fuera === dentro) return true;
+  if (visto[fuera]) return false;
+  visto[fuera] = 1;
+  return piezasDeKit(fuera).some(k => kitContiene(k.articulo_id, dentro, visto));
 }
 
 /* Repinta SOLO la lista de piezas, sin rehacer la ficha: lo que el usuario
@@ -10840,6 +10867,13 @@ function vistaEquipo(){
   h += panelLista('tipos_doc', 'Tipos de documento', TIPOS_DOC,
         'Las opciones del desplegable al subir un PDF a una puerta.');
   h += panelLista('tipos', 'Tipos de puerta', TIPOS, 'Desplegable «Tipo» de la ficha.');
+  /* Las familias del almacén, editables desde aquí (17-12-2026). Antes estaban
+     escritas dentro del programa: faltaban «Puertas» y «Servicios» y no había
+     forma de añadirlas sin tocar el código. */
+  h += panelLista('familias_material', 'Familias de material', FAMILIAS_MATERIAL,
+    'Desplegable «Familia» de la ficha del material y filtro del almacén. '+
+    'Las que ya estén usadas en algún artículo siguen saliendo aunque se quiten de aquí: '+
+    'así quitar una familia no deja material sin clasificar.');
   /* Las frases del parte. Las mantiene la oficina, no el técnico: son el
      vocabulario de la casa. (03-11-2026) */
   h += panelLista('frases_diag', 'Frases de diagnóstico', FRASES_DIAG,
@@ -11482,9 +11516,20 @@ const bajoMinimo = a => {
 
 /* Las familias y los proveedores que se usan de verdad, más los que estén
    puestos en ajustes. Nadie tiene que mantener una lista: sale de los datos. */
-const FAMILIAS_MATERIAL = ['Seguridad','Automatismos','Cuadros y electrónica','Mandos y accesos',
-  'Herrajes y guías','Muelles y cables','Motores','Material eléctrico','Tornillería',
-  'Chapa y perfilería','Cerrajería','Consumibles','Otros'];
+/* ---- Las familias de material (17-12-2026) ----
+   DAVID: «otra cosa que he echado en falta es dentro de familia una familia
+   como puerta, otra como servicio».
+
+   Se añaden las dos, pero lo importante del cambio es otro: esta lista estaba
+   escrita aquí dentro y no se podía tocar desde la aplicación, así que cada
+   familia que faltara había que pedirla. Ahora se edita en Equipo, como los
+   tipos de puerta y las frases del parte, y estas trece son solo las de
+   salida. «Puertas» para ofertar la puerta entera y «Servicios» para lo que no
+   es material: una puesta en marcha, una revisión, un porte. */
+const FAMILIAS_MATERIAL = ['Puertas','Servicios','Seguridad','Automatismos',
+  'Cuadros y electrónica','Mandos y accesos','Herrajes y guías','Muelles y cables',
+  'Motores','Material eléctrico','Tornillería','Chapa y perfilería','Cerrajería',
+  'Consumibles','Otros'];
 const familiasMaterial = () => {
   const usadas = (S.catalogo || []).map(a => a.familia).filter(Boolean);
   return Array.from(new Set(lista('familias_material', FAMILIAS_MATERIAL).concat(usadas)))
@@ -31243,6 +31288,23 @@ function dlgArticulo(id, inicial){
           '<input type="checkbox" id="x-kit"'+(a.es_kit ? ' checked' : '')+
           ' data-act="x-kit-marcar" data-id="'+a.id+'" style="width:18px;height:18px">'+
           '<span>Este material es un kit</span></label>'+
+          /* ---- Hacer un kit a partir de ESTE material (17-12-2026) ----
+             DAVID: «desde el mismo producto en el que se comienza a crear el kit
+             sea también valorado y gestionado dentro del kit». Marcar la casilla
+             de arriba convierte este material en un kit vacío, y entonces hay
+             que volver a buscarle las piezas, la primera de ellas él mismo, que
+             no se puede meter dentro de sí mismo.
+             Este botón hace lo otro: crea el kit al lado, con este material ya
+             dentro y contado, y deja este material como está. */
+          (a.es_kit ? '' :
+            '<div class="nota-oficina" style="margin:0 0 10px">'+
+            '<div class="fila" style="gap:10px;flex-wrap:wrap;align-items:center">'+
+            '<span class="mini">¿O quieres que este material sea la primera pieza de un '+
+              'kit nuevo, y seguir teniéndolo suelto?</span>'+
+            '<span class="sp"></span>'+
+            '<button type="button" class="btn sm pri" data-act="x-kit-desde" '+
+              'data-id="'+a.id+'">Hacer un kit a partir de este</button>'+
+            '</div></div>')+
           (a.es_kit ? bloquePiezasKit(a) : ''))+
       '</div>')+
     /* Lo que convierte el almacén en un catálogo de ventas: la foto y el
@@ -36062,10 +36124,43 @@ function materialesEnPiezas(mats){
   return out;
 }
 
+/* ---- Bajar hasta las piezas de verdad (17-12-2026) ----
+   DAVID, 17-12-2026: un kit puede llevar otro kit dentro (la puerta corredera
+   con su automatismo). materialesEnPiezas abre UN nivel, así que con un kit
+   dentro de otro lo que salía del almacén era «un kit de automatismo», y en la
+   estantería no hay kits de automatismo: hay un motor, un cuadro, cuatro metros
+   de cremallera y unas fotocélulas.
+
+   Esto repite la apertura hasta que no quede ningún kit. El tope de vueltas no
+   es por los bucles (la base los impide), es por si alguna vez quedara uno
+   guardado de antes: mejor descontar de menos y decirlo que colgar la pantalla
+   al cerrar un parte. */
+function materialesHastaElFondo(mats){
+  let lista = materialesEnPiezas(mats);
+  for (let vuelta = 0; vuelta < 10; vuelta++){
+    const quedaKit = lista.some(m => {
+      const a = m.articulo_id ? articuloDe(m.articulo_id) : null;
+      return a && esKit(a) && (a.kit_descuenta || 'piezas') === 'piezas';
+    });
+    if (!quedaKit) return lista;
+    /* Al volver a abrir se conserva de qué kit venía cada cosa, que es lo que
+       luego se le enseña a quien cierra el parte. */
+    const antes = lista;
+    lista = materialesEnPiezas(lista).map((m, i) => m.deKit ? m
+      : Object.assign({}, m, { deKit: (antes[i] || {}).deKit }));
+  }
+  console.warn('Safe2door · un kit sigue teniendo kits dentro tras 10 vueltas: '+
+    'puede haber un bucle guardado en la base.');
+  return lista;
+}
+
 async function descontarMaterialDelParte(a, mats){
   if (S.sinAlmacen) return { bajas:0, aviso:'' };
   /* Los kits se abren en sus piezas antes de descontar: ver materialesEnPiezas. */
-  const enPiezas = materialesEnPiezas(mats);
+  /* Hasta el fondo, no un nivel: con un kit dentro de otro, abrir solo el
+     primero dejaría saliendo del almacén un kit, que no tiene existencias.
+     (17-12-2026) */
+  const enPiezas = materialesHastaElFondo(mats);
   const kitsVacios = enPiezas.filter(m => m.kitVacio)
     .map(m => (articuloDe(m.articulo_id) || {}).descripcion || 'un kit');
   const conArticulo = enPiezas.filter(m => m.articulo_id && m.cantidad > 0 && !m.kitVacio);
@@ -37747,8 +37842,6 @@ raiz.addEventListener('click', async e => {
      primero, que si no quedan dos diálogos uno encima del otro. */
   else if (a === 'ver-presu-origen'){ cerrarDlg(); dlgPresupuesto(b.dataset.id); }
   else if (a === 'mat-sin-precio'){ dlgMatSinPrecio(b.dataset.id); }
-  else if (a === 'mat-kit-ninguno'){ S.kitSel = []; pintar(); return; }
-  else if (a === 'mat-kit-crear'){ dlgKitDesdeSeleccion(); return; }
   else if (a === 'mat-nuevo'){ PETICION_EN_CURSO = null; dlgArticulo(null); }
   /* ---- Las peticiones de material de los técnicos (08-11-2026) ---- */
   else if (a === 'pet-foto'){
@@ -38528,17 +38621,6 @@ raiz.addEventListener('change', e => {
   if (e.target.dataset.act === 'mat-familia'){ S.matFamilia = e.target.value; pintar(); return; }
   if (e.target.dataset.act === 'mat-proveedor'){ S.matProveedor = e.target.value; pintar(); return; }
   if (e.target.dataset.act === 'mat-filtro'){ S.matFiltro = e.target.value; pintar(); return; }
-  /* Marcar y desmarcar materiales para montar un kit. Se repinta para que la
-     barra de arriba diga lo que suman: ese número es el que decide si el kit
-     tiene sentido al precio que se le vaya a poner. (17-12-2026) */
-  if (e.target.dataset.act === 'mat-kit-sel'){
-    const id = e.target.value;
-    S.kitSel = S.kitSel || [];
-    if (e.target.checked){ if (!S.kitSel.includes(id)) S.kitSel.push(id); }
-    else S.kitSel = S.kitSel.filter(x => x !== id);
-    pintar();
-    return;
-  }
   /* El mes del panel de bajas (08-11-2026) */
   if (e.target.dataset.act === 'bajas-mes'){ S.mesBajas = e.target.value; pintar(); return; }
   if (e.target.dataset.act === 'presu-filtro'){ S.presuFiltro = e.target.value; pintar(); return; }
@@ -39457,6 +39539,8 @@ dlgForm.addEventListener('click', async e => {
   }
   /* ---- Los productos en kit (11-12-2026) ---- */
   if (a === 'x-kit-marcar'){ await marcarArticuloKit(b.dataset.id, !!b.checked); return; }
+  /* Crear un kit nuevo con este material dentro, sin tocar el material. (17-12-2026) */
+  if (a === 'x-kit-desde'){ cerrarDlg(); dlgKitDesdeArticulo(b.dataset.id); return; }
   if (a === 'x-pieza-anadir'){ await anadirPiezaKit(b.dataset.id); return; }
   if (a === 'x-pieza-quitar'){ await quitarPiezaKit(b.dataset.fila); return; }
   if (a === 'x-pieza-cant'){ await cambiarCantidadPieza(b.dataset.fila, parseFloat(b.value)); return; }
