@@ -31,7 +31,7 @@ El buscador no busca solo en los títulos: busca también dentro del texto, y te
 enseña el trozo donde aparece la palabra para que sepas si te sirve antes de
 abrirlo. Escribe «furgoneta», «dintel» o «acta» y lo verás.
 
-> **Versión de la aplicación que describe este manual: 2026.12.17-2**
+> **Versión de la aplicación que describe este manual: 2026.12.17-4**
 > La tuya la tienes arriba del todo de esta misma pantalla. Si no coinciden, la
 > aplicación te lo dice ahí y hay que avisar a la oficina. Cuando salga la barra
 > amarilla diciendo que hay una versión nueva, dale a **Recargar ahora**.
@@ -1963,6 +1963,12 @@ Si al cerrar te sale un aviso de que un kit no tiene piezas dentro, no es cosa
 tuya: avisa a la oficina para que se las ponga. Mientras no las tenga, de ese
 kit no se descuenta nada.
 
+**Un kit puede llevar otro kit dentro (17 de diciembre de 2026).** Por ejemplo
+«puerta corredera automática» = «kit de puerta manual» + «kit de automatismo».
+Para ti no cambia nada: apuntas la puerta y, al cerrar, lo que se descuenta
+sigue siendo material de verdad del almacén (el motor, la guía, los metros de
+cremallera), por muchos kits que lleve por dentro.
+
 ---
 
 ## 9. Cinco cosas que se preguntan siempre
@@ -2029,4 +2035,4 @@ que mire ahí antes de nada. Puede ser eso.
 
 ---
 
-*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.17-2 de Safe2door*
+*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.17-4 de Safe2door*

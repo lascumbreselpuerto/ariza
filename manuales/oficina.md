@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.17-2
+Versión 2026.12.17-4
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -1302,30 +1302,86 @@ usuario ahí ni lo va a tener. Ya no sale. Los correos internos no cambian.
 PDF o lo imprime. Lleva la razón social, el NIF y el domicilio de la empresa, el
 detalle, los totales, las condiciones y la validez. No lleva coste ni margen.
 
-**Montar un kit marcando materiales (17 de diciembre de 2026).** Antes había que
-dar de alta un artículo vacío, marcarle la casilla «es un kit» y luego buscarle
-las piezas una a una. Ahora se hace al revés, que es como se piensa: en la lista
-del almacén cada material tiene una casilla, marcas las piezas y le das a **Hacer
-un kit con estos**.
+**Hacer un kit a partir de un material (17 de diciembre de 2026).** Lo pidió
+David así: «lo que yo quería es que desde el mismo producto en el que se comienza
+a crear el kit sea también valorado y gestionado dentro del kit».
 
-Según vas marcando, arriba aparece **lo que suman desde el primero**: lo que
-cuestan y a cuánto saldrían vendidas sueltas. Ese segundo número es el que dice
-si el precio que le vas a poner al kit tiene sentido.
+Primero se montó de otra manera, con casillas en la lista del almacén para marcar
+varios materiales. **Esa forma se ha quitado el mismo día**: la casilla
+desplazaba el nombre, el código y la familia de las trescientas filas de la lista
+para una cosa que se usa de vez en cuando, y además obligaba a salir de la ficha
+para empezar. La lista está otra vez como estaba.
 
-En el diálogo pones el nombre (se propone uno si todas las piezas son de la misma
-marca y familia), las unidades de cada cosa y el precio. El kit se crea con todo
-dentro.
+Cómo se hace ahora. En la ficha de cualquier material, debajo de la casilla «este
+material es un kit», hay un botón **Hacer un kit a partir de este**:
 
-Dos detalles pensados:
+1. Se abre un diálogo que **ya trae ese material dentro, con su coste contado**.
+   Si el motor cuesta 300 €, el kit empieza valorado en 300 €.
+2. Propone el nombre con el del material: «Kit motor corredera 800 kg».
+3. Pones las unidades y el precio del kit, y le das a crear.
+4. **El material sigue existiendo suelto en el almacén**, con su mismo código y
+   sus existencias, para venderlo o repararlo aparte. No se convierte en el kit.
+5. Las demás piezas se las añades después, en la ficha del kit, con el buscador
+   de siempre.
 
-- **Si alguna pieza no tiene coste puesto, no se inventa un total.** Dice «coste
-  incompleto» y cuál falta. Sumar solo lo que hay daría un número más bajo que el
-  real, y con ese número se fija un precio.
-- **Los que ya son kit no llevan casilla**, porque un kit no puede llevar otro
-  kit dentro.
+Las dos formas conviven, y hacen cosas distintas:
+
+| | Qué hace |
+|---|---|
+| Casilla **este material es un kit** | Este mismo artículo pasa a ser un kit, y le pones las piezas dentro. Es la de siempre. |
+| Botón **hacer un kit a partir de este** | Crea un kit **nuevo** al lado, con este material dentro como primera pieza. Este material no se toca. |
+
+**Si alguna pieza no tiene coste puesto, no se inventa un total.** Dice «coste
+incompleto» y cuál falta. Sumar solo lo que hay daría un número más bajo que el
+real, y con ese número se fija un precio.
 
 **Ver todos los kits juntos.** En el tercer desplegable del almacén, junto a
 «Solo lo que falta» y «Solo lo que está a cero», hay ahora **Solo los kits**.
+
+**Un kit dentro de otro kit (17 de diciembre de 2026).** Lo pidió David el 17-12:
+«una puerta corredera se puede ofertar tal cual como puerta manual o le podemos
+incorporar el automatismo, y ese automatismo lo debemos de poder incorporar como
+kit de automatismos». Hasta ese día estaba prohibido a propósito.
+
+Así queda su caso:
+
+| Kit | Lo que lleva | Coste |
+|---|---|---|
+| Kit puerta corredera manual | chapa, guía, rodamientos | 335 € |
+| Kit automatismo corredera | motor, cuadro, 4 m de cremallera, fotocélulas | 496 € |
+| **Kit puerta corredera automática** | **los dos kits de arriba** | **831 €** |
+
+Con eso ofertas la puerta manual o la automática sin montar dos veces la misma
+lista de materiales, y el día que suba el motor se arregla en un sitio: el coste
+sube solo en el kit del automatismo y en todos los que lo lleven dentro.
+
+Tres cosas que conviene saber:
+
+- **En el desplegable de piezas, los kits salen marcados «KIT ·»** delante del
+  nombre. Meter un kit no es lo mismo que meter un tornillo, y conviene verlo
+  antes de elegirlo.
+- **No se puede meter un kit dentro de sí mismo**, ni dando la vuelta larga (si
+  A lleva B y B lleva C, C ya no puede llevar A). Ni la pantalla lo ofrece ni la
+  base lo acepta. Eso es lo que sustituye a la antigua prohibición.
+- **Al cerrar un parte, del almacén salen los materiales de abajo del todo.** Si
+  gastas una puerta automática, no se descuenta «un kit de automatismo»: se
+  descuentan el motor, el cuadro, los cuatro metros de cremallera y las
+  fotocélulas, porque en la estantería es lo que hay. Y las cantidades se
+  multiplican nivel a nivel: dos puertas son ocho metros de cremallera.
+
+**Las familias de material, editables (17 de diciembre de 2026).** También lo
+echó en falta David: «dentro de familia, una familia como puerta, otra como
+servicio». La lista de familias estaba escrita dentro del programa y cada una que
+faltara había que pedirla.
+
+Ahora se edita en **Equipo → Familias de material**, igual que los tipos de
+puerta y las frases del parte: añades, quitas y ordenas las que necesites. De
+salida están **Puertas** (para ofertar la puerta entera, normalmente un kit) y
+**Servicios** (para lo que no es material: una puesta en marcha, una revisión, un
+porte), además de las trece de siempre.
+
+Una familia que ya esté usada en algún artículo sigue saliendo aunque la quites
+de la lista, para que quitarla no deje material sin clasificar.
 
 **Duplicar productos del almacén (17 de diciembre de 2026).** En la ficha de
 cualquier material hay ahora un botón **Duplicar**. Se abre un alta nueva con
