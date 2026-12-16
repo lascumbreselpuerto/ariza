@@ -737,15 +737,27 @@ const minis = await T(() => {
   /* Solo las filas de material: los paneles de arriba (peticiones, bajas,
      almacenes) también usan «item», y no son materiales. */
   const filas = [...caja.querySelectorAll('.item[data-act="mat-ficha"]')];
-  const dela = f => f.firstElementChild;
+  /* La miniatura va delante de los datos, pero desde el 17-12-2026 puede llevar
+     por delante la casilla de elegir material para montar un kit. Así que se
+     busca la foto, no se da por hecho que es el primer elemento de la fila: una
+     prueba que mira una posición fija se rompe con cualquier añadido y no por
+     eso está mal la pantalla. */
+  const dela = f => f.querySelector('.foto-mat');
   const fotoDe = id => filas.find(f => f.dataset.id === id);
   const conFoto = fotoDe('art-foto'), sinFoto = fotoDe('art-banda');
   const img = conFoto && dela(conFoto);
   const hueco = sinFoto && dela(sinFoto);
   return {
     nFilas: filas.length,
-    /* Todas las filas empiezan por la miniatura: ninguna se descuadra */
-    todasEmpiezanPorFoto: filas.every(f => dela(f) && /foto-mat/.test(dela(f).className)),
+    /* Todas las filas llevan su miniatura: ninguna se descuadra. Y va antes que
+       los datos del material, que es lo que hace que la lista se lea. */
+    todasEmpiezanPorFoto: filas.every(f => {
+      const foto = dela(f);
+      const datos = f.querySelector('.item-in');
+      if (!foto || !datos) return false;
+      /* compareDocumentPosition: 4 = la foto va antes que los datos */
+      return !!(foto.compareDocumentPosition(datos) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }),
     esImagen: img ? img.tagName : null,
     claseImg: img ? img.className : null,
     lazy: img ? img.getAttribute('loading') : null,
