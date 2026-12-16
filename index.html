@@ -1260,6 +1260,7 @@ const S = { user:null, perfil:null, tab:'puertas', puertas:[], avisos:[], etique
             calVista:'mes', calAncla:null, calTec:'', buscaCon:'', conFiltro:'activos', borradorPuerta:null,
             expedientes:[], expFotos:[], expDocs:[], exp:null, expPaso:'obra', expSucio:false,
             fotosEquipo:{}, histBusca:'', histTec:'', histTipo:'', histDesde:'', histHasta:'', histArchivadas:false,
+            kitSel:[],   /* materiales marcados en el almacén para montar un kit (17-12-2026) */
             cliArchivados:false, centros:[], sinCentros:false, versionNueva:null, versionAvisada:null,
             manual:null, manuales:null, sinObra:false, sinModo:false, sinFicha3:false, sinBloques:false, sinCatalogo:false, sinFotoElemento:false,
             fotosEspera:null, fotosFicha:[],
@@ -2552,7 +2553,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.17-1';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.17-2';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -6673,6 +6674,9 @@ function vistaAlmacen(){
     normTxt([a.descripcion, a.codigo, a.referencia, a.marca, a.familia, a.proveedor].join(' ')).includes(q));
   if (S.matFamilia) lista2 = lista2.filter(a => (a.familia || '') === S.matFamilia);
   if (S.matProveedor) lista2 = lista2.filter(a => (a.proveedor || '') === S.matProveedor);
+  /* Los kits no tienen existencias propias (las tienen sus piezas), así que
+     este filtro no mira el almacén: mira la marca del artículo. (17-12-2026) */
+  if (S.matFiltro === 'kits') lista2 = lista2.filter(esKit);
   if (S.matFiltro === 'minimo') lista2 = lista2.filter(bajoMinimo);
   if (S.matFiltro === 'mia') lista2 = lista2.filter(a => existenciasDe(a.id).enMiFurgoneta > 0);
   if (S.matFiltro === 'sin') lista2 = lista2.filter(a => existenciasDe(a.id).total <= 0);
@@ -6718,7 +6722,11 @@ function vistaAlmacen(){
         proveedoresMaterial().map(p => '<option'+(S.matProveedor===p?' selected':'')+'>'+esc(p)+'</option>').join('')+'</select>'
       : '')+
     '<select class="cal-sel" data-act="mat-filtro">'+
-      [['','Todo lo que hay'],['minimo','Solo lo que falta'],['mia','Solo lo que llevo yo'],['sin','Solo lo que está a cero']]
+      /* «Solo los kits» (17-12-2026): David pidió poder ver de un vistazo los
+         kits que hay montados, que estaban mezclados con el resto del material
+         y no había forma de listarlos. */
+      [['','Todo lo que hay'],['kits','Solo los kits'],['minimo','Solo lo que falta'],
+       ['mia','Solo lo que llevo yo'],['sin','Solo lo que está a cero']]
         .map(x => '<option value="'+x[0]+'"'+(S.matFiltro===x[0]?' selected':'')+'>'+x[1]+'</option>').join('')+
     '</select></div>';
 
@@ -6737,11 +6745,27 @@ function vistaAlmacen(){
   else if (!lista2.length)
     h += '<div class="panel"><p class="muted" style="margin:0">Ningún material coincide con lo que buscas.</p></div>';
   else {
-    h += '<div class="lista">';
+    h += barraKitSeleccion();
+  h += '<div class="lista">';
     lista2.slice(0, 300).forEach(a => {
       const e = existenciasDe(a.id);
       const falta = bajoMinimo(a);
       h += '<div class="item" data-act="mat-ficha" data-id="'+a.id+'" style="cursor:pointer">'+
+        /* ---- La casilla para montar un kit (17-12-2026) ----
+           DAVID: «la unión de productos ya se debe de considerar kit […] para no
+           tener que crear un producto como kit en particular». Se marcan las
+           piezas aquí, en la lista, y de ahí sale el kit ya hecho.
+
+           Un kit no puede llevar otro kit dentro (la base lo impide), así que
+           los que ya lo son no llevan casilla. Y solo la ve gestión: el técnico
+           no monta kits. El clic no abre la ficha, que es lo que haría la fila. */
+        (esGestion() && !S.sinKits && !esKit(a)
+          ? '<label style="display:flex;align-items:center;padding:0 10px 0 4px" '+
+            'onclick="event.stopPropagation()">'+
+            '<input type="checkbox" class="mat-kit-sel" value="'+esc(a.id)+'" '+
+            'data-act="mat-kit-sel"'+((S.kitSel||[]).includes(a.id)?' checked':'')+
+            ' style="width:18px;height:18px" aria-label="Elegir para un kit"></label>'
+          : '')+
         /* La foto delante del nombre. «loading=lazy» para que el móvil solo
            baje las que entran en pantalla: con 300 materiales en la lista, lo
            otro sería bajar 300 fotos de golpe. Si la foto se quedó sin
@@ -9046,6 +9070,165 @@ function costeSumandoPiezas(kitId){
    busca en todo lo que uno recuerda de un artículo, no solo en su nombre: el
    código de la etiqueta, la referencia del fabricante, la marca y la familia.
    (17-12-2026) */
+/* ---- Montar un kit desde la lista del almacén (17-12-2026) ----
+   DAVID: «la unión de productos ya se debe de considerar kit y el sumatorio
+   debe de ser desde el primer producto que seleccionamos como kit, para no
+   tener que crear un producto como kit en particular».
+
+   Antes había que dar de alta un artículo vacío, marcarlo como kit y luego
+   buscarle las piezas una a una. Ahora se marcan las piezas en la lista, se ve
+   lo que suman desde la primera, y el kit se crea con todo dentro.
+
+   La barra solo sale cuando hay algo marcado: una fila fija con un botón que no
+   se puede usar es ruido en una pantalla que se mira veinte veces al día. */
+function barraKitSeleccion(){
+  const sel = (S.kitSel || []).map(id => articuloConCoste(id) || articuloDe(id)).filter(Boolean);
+  if (!sel.length) return '';
+  /* El sumatorio, desde el primero. Si a alguna pieza le falta el coste, el kit
+     tampoco lo tiene: sumar lo que hay daría un número más bajo que el real, y
+     con ese número se fija un precio. */
+  const sinCoste = sel.filter(a => a.coste == null);
+  const coste = sinCoste.length ? null : sel.reduce((t, a) => t + Number(a.coste || 0), 0);
+  const venta = sel.reduce((t, a) => {
+    const v = precioVentaMaterial(a.id);
+    return v == null ? t : t + v;
+  }, 0);
+  return '<div class="nota-oficina" style="margin:0 0 10px">'+
+    '<div class="fila" style="gap:10px;flex-wrap:wrap;align-items:center">'+
+      '<b>'+sel.length+' material'+(sel.length===1?'':'es')+' marcado'+(sel.length===1?'':'s')+'</b>'+
+      '<span class="mini">'+esc(sel.slice(0,4).map(a => a.descripcion).join(', '))+
+        (sel.length > 4 ? ' y '+(sel.length-4)+' más' : '')+'</span>'+
+      '<span class="sp"></span>'+
+      '<span class="chip '+(coste == null ? 'aviso' : 'gris')+' sin">'+
+        (coste == null ? 'coste incompleto' : 'cuestan '+eur(coste))+'</span>'+
+      (venta ? '<span class="chip gris sin">sueltos: '+eur(venta)+'</span>' : '')+
+      '<button class="btn sm plana" data-act="mat-kit-ninguno">Quitar la selección</button>'+
+      '<button class="btn sm pri" data-act="mat-kit-crear">Hacer un kit con '+
+        (sel.length===1?'este':'estos '+sel.length)+'</button>'+
+    '</div>'+
+    (coste == null
+      ? '<p class="mini" style="margin:6px 0 0;color:var(--mal)">'+sinCoste.length+
+        ' sin coste puesto ('+esc(sinCoste.slice(0,3).map(a => a.descripcion).join(', '))+
+        '). El kit se puede montar igual, pero no tendrá coste hasta que lo tengan sus piezas, '+
+        'y sin coste no hay margen.</p>'
+      : '')+
+    '</div>';
+}
+
+/* El diálogo que monta el kit con lo marcado. Pide lo poco que no se puede
+   deducir (el nombre y cuántas unidades lleva de cada cosa) y enseña lo que
+   suman, que es lo que dice si el precio del kit tiene sentido. (17-12-2026) */
+function dlgKitDesdeSeleccion(){
+  const sel = (S.kitSel || []).map(id => articuloConCoste(id) || articuloDe(id)).filter(Boolean);
+  if (!sel.length) return toast('Marca antes los materiales que lleva el kit.');
+
+  /* Un nombre de salida a partir de lo marcado: si todas las piezas son de la
+     misma marca y familia, se propone «Kit <familia> <marca>». Si no, se deja
+     vacío y lo pone quien sabe lo que está montando. */
+  const marcas = [...new Set(sel.map(a => a.marca).filter(Boolean))];
+  const fams   = [...new Set(sel.map(a => a.familia).filter(Boolean))];
+  const propuesto = (marcas.length === 1 && fams.length === 1)
+    ? 'Kit ' + fams[0].toLowerCase() + ' ' + marcas[0] : '';
+
+  let h = '<h3>Hacer un kit con '+sel.length+' material'+(sel.length===1?'':'es')+'</h3>'+
+    '<p class="mini" style="margin:0 0 10px">El kit se crea como un material más del '+
+    'catálogo, con estas piezas dentro. Al meterlo en un presupuesto sale como una línea '+
+    'y, al cerrar el trabajo, del almacén salen las piezas.</p>'+
+    '<div class="campos">'+
+    '<div class="campo full"><label for="nk-desc">Cómo se llama el kit</label>'+
+      '<input id="nk-desc" type="text" maxlength="160" value="'+esc(propuesto)+'" '+
+      'placeholder="Kit corredera Erreka 800"></div>'+
+    '<div class="campo"><label for="nk-fam">Familia</label>'+
+      '<select id="nk-fam"><option value=""></option>'+
+      familiasMaterial().map(f => '<option'+((fams.length===1&&fams[0]===f)?' selected':'')+
+        '>'+esc(f)+'</option>').join('')+'</select></div>'+
+    '<div class="campo"><label for="nk-marca">Marca</label>'+
+      '<input id="nk-marca" type="text" maxlength="60" value="'+
+      esc(marcas.length === 1 ? marcas[0] : '')+'"></div>'+
+    '</div>'+
+    '<div class="grupo" style="margin-top:12px"><h3>Lo que lleva</h3>'+
+    '<table class="tabla"><thead><tr><th>Material</th><th style="width:96px">Unidades</th>'+
+    '<th class="num" style="width:110px">Coste</th></tr></thead><tbody>';
+  sel.forEach(a => {
+    h += '<tr><td><b>'+esc(a.descripcion)+'</b>'+
+      (a.codigo ? ' <span class="chip gris sin">'+esc(a.codigo)+'</span>' : '')+
+      '<span class="sub" style="display:block">'+
+        esc([a.marca, a.referencia].filter(Boolean).join(' · ') || 'sin más datos')+'</span></td>'+
+      '<td><input type="number" class="nk-uds" data-id="'+esc(a.id)+'" step="any" min="0.01" '+
+        'value="1" style="width:100%" aria-label="Unidades de '+esc(a.descripcion)+'"></td>'+
+      '<td class="num nk-coste" data-id="'+esc(a.id)+'">'+
+        (a.coste != null ? eur(a.coste) : '<span style="color:var(--mal)">sin coste</span>')+
+      '</td></tr>';
+  });
+  h += '</tbody></table>'+
+    '<div class="cifras" style="margin-top:10px">'+
+      '<div class="cifra"><b id="nk-t-coste">—</b><span>Coste, sumando piezas</span></div>'+
+      '<div class="cifra"><b id="nk-t-venta">—</b><span>Si se vendieran sueltas</span></div>'+
+    '</div>'+
+    '<div class="campos" style="margin-top:10px">'+
+    '<div class="campo"><label for="nk-pv">Precio del kit (€)</label>'+
+      '<input id="nk-pv" type="number" step="0.01" min="0" placeholder="Déjalo vacío y sale del recargo">'+
+      '<span class="pista" id="nk-pista">Un kit suele venderse por menos que sus piezas sueltas, '+
+      'y ese descuento lo decides tú.</span></div>'+
+    '</div></div>'+
+    '<p class="err"></p><div class="pie"><span class="sp"></span>'+
+    '<button type="button" class="btn plana" data-cerrar>Cancelar</button>'+
+    '<button type="submit" class="btn pri">Crear el kit</button></div>';
+
+  abrirDlg(h, async () => {
+    const desc = val('nk-desc');
+    if (!desc.trim()) return setErr('Ponle un nombre al kit: es como lo vas a buscar luego.');
+    const piezas = [];
+    dlgForm.querySelectorAll('.nk-uds').forEach(x => {
+      const uds = parseFloat(x.value);
+      if (uds > 0) piezas.push({ articulo_id: x.dataset.id, cantidad: uds });
+    });
+    if (!piezas.length) return setErr('Ponle unidades a alguna pieza: un kit sin nada dentro '+
+      'es un material corriente.');
+    const o = { descripcion: desc.trim(), unidad: 'ud', activo: true,
+                familia: val('nk-fam') || null, marca: val('nk-marca') || null,
+                es_kit: true, kit_descuenta: 'piezas' };
+    if (val('nk-pv') !== '') o.precio_venta = +val('nk-pv');
+    if (!S.sinAlmacen){ o.codigo = siguienteCodigoMaterial(); o.token = token(); }
+    try {
+      const { data: nuevo, error } = await sb.from('articulos').insert(o).select('id').single();
+      if (error) throw error;
+      const { error: ek } = await sb.from('articulo_kit').insert(piezas.map((x, i) => ({
+        kit_id: nuevo.id, articulo_id: x.articulo_id, cantidad: x.cantidad,
+        orden: i + 1, creado_por: yo() })));
+      /* Si las piezas no entran, el kit se queda vacío y eso engaña: mejor
+         deshacerlo y decirlo que dejar un kit que no lleva nada. */
+      if (ek){
+        try { await sb.from('articulos').delete().eq('id', nuevo.id); } catch(_){ }
+        throw ek;
+      }
+      S.kitSel = [];
+      cerrarDlg(); await cargar(); pintar();
+      toast('Kit creado con sus '+piezas.length+' piezas.');
+      dlgArticulo(nuevo.id);
+    } catch(e){ setErr(e.message || 'No se ha podido crear el kit.'); }
+  });
+  /* Los dos números, al abrir y a cada cambio de unidades. */
+  setTimeout(sumarKitNuevo, 60);
+}
+
+/* Lo que suman las piezas marcadas, con las unidades que se les ponga. */
+function sumarKitNuevo(){
+  let coste = 0, venta = 0, falta = false;
+  dlgForm.querySelectorAll('.nk-uds').forEach(x => {
+    const a = articuloConCoste(x.dataset.id) || articuloDe(x.dataset.id);
+    const uds = parseFloat(x.value) || 0;
+    if (!a || !uds) return;
+    if (a.coste == null) falta = true; else coste += Number(a.coste) * uds;
+    const v = precioVentaMaterial(a.id);
+    if (v != null) venta += v * uds;
+  });
+  const c = document.getElementById('nk-t-coste');
+  const v = document.getElementById('nk-t-venta');
+  if (c) c.innerHTML = falta ? '<span style="color:var(--mal)">incompleto</span>' : eur(coste);
+  if (v) v.textContent = venta ? eur(venta) : '—';
+}
+
 function opcionesPiezaKit(libres, q){
   const t = normTxt(String(q || '').trim());
   const encaja = (x) => !t || normTxt([x.descripcion, x.codigo, x.referencia,
@@ -27351,6 +27534,9 @@ dlgForm.addEventListener('input', e => {
      opciones del desplegable, nunca el bloque entero: repintarlo se llevaría por
      delante lo que se está tecleando. (17-12-2026) */
   if (e.target.id === 'x-pieza-busca'){ filtrarPiezasKit(e.target.dataset.id); return; }
+  /* Las unidades de cada pieza al montar un kit desde la lista del almacén: el
+     sumatorio se mira mientras se teclea, que es para lo que está. */
+  if (e.target.classList && e.target.classList.contains('nk-uds')){ sumarKitNuevo(); return; }
   /* ---- Los dos números que se miran mientras se escriben (27-11-2026) ----
      El margen que deja un precio puesto a mano, y lo que falta por cobrar de
      una factura. Los dos van aquí y no en el oyente de «change»: se escriben
@@ -37561,6 +37747,8 @@ raiz.addEventListener('click', async e => {
      primero, que si no quedan dos diálogos uno encima del otro. */
   else if (a === 'ver-presu-origen'){ cerrarDlg(); dlgPresupuesto(b.dataset.id); }
   else if (a === 'mat-sin-precio'){ dlgMatSinPrecio(b.dataset.id); }
+  else if (a === 'mat-kit-ninguno'){ S.kitSel = []; pintar(); return; }
+  else if (a === 'mat-kit-crear'){ dlgKitDesdeSeleccion(); return; }
   else if (a === 'mat-nuevo'){ PETICION_EN_CURSO = null; dlgArticulo(null); }
   /* ---- Las peticiones de material de los técnicos (08-11-2026) ---- */
   else if (a === 'pet-foto'){
@@ -38340,6 +38528,17 @@ raiz.addEventListener('change', e => {
   if (e.target.dataset.act === 'mat-familia'){ S.matFamilia = e.target.value; pintar(); return; }
   if (e.target.dataset.act === 'mat-proveedor'){ S.matProveedor = e.target.value; pintar(); return; }
   if (e.target.dataset.act === 'mat-filtro'){ S.matFiltro = e.target.value; pintar(); return; }
+  /* Marcar y desmarcar materiales para montar un kit. Se repinta para que la
+     barra de arriba diga lo que suman: ese número es el que decide si el kit
+     tiene sentido al precio que se le vaya a poner. (17-12-2026) */
+  if (e.target.dataset.act === 'mat-kit-sel'){
+    const id = e.target.value;
+    S.kitSel = S.kitSel || [];
+    if (e.target.checked){ if (!S.kitSel.includes(id)) S.kitSel.push(id); }
+    else S.kitSel = S.kitSel.filter(x => x !== id);
+    pintar();
+    return;
+  }
   /* El mes del panel de bajas (08-11-2026) */
   if (e.target.dataset.act === 'bajas-mes'){ S.mesBajas = e.target.value; pintar(); return; }
   if (e.target.dataset.act === 'presu-filtro'){ S.presuFiltro = e.target.value; pintar(); return; }
