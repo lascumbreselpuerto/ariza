@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.16-3
+Versión 2026.12.17-1
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -1301,6 +1301,40 @@ usuario ahí ni lo va a tener. Ya no sale. Los correos internos no cambian.
 **Descargar el presupuesto**: se abre el documento y su navegador lo guarda en
 PDF o lo imprime. Lleva la razón social, el NIF y el domicilio de la empresa, el
 detalle, los totales, las condiciones y la validez. No lleva coste ni margen.
+
+**Duplicar productos del almacén (17 de diciembre de 2026).** En la ficha de
+cualquier material hay ahora un botón **Duplicar**. Se abre un alta nueva con
+todo copiado, para cambiarle lo que haga falta antes de guardar. Es para los
+productos que se parecen mucho: el mismo motor en otra potencia, el mismo cuadro
+de otra marca.
+
+Qué se copia: descripción (con «(copia)» marcado al final, para que lo cambies de
+un tecleo), marca, referencia, familia, detalle, precio de venta, coste, recargo,
+mínimo, dónde se guarda, notas, proveedor y **la foto**, que es de lo que más
+trabajo ahorra.
+
+Qué NO se copia, y por qué:
+
+- **El código y su etiqueta QR.** Se generan nuevos al guardar: el código viejo
+  está pegado en una caja que no es esta.
+- **El código de barras del fabricante (EAN).** Identifica a ese producto
+  concreto, y dos artículos no pueden compartirlo.
+- **Las existencias.** No son un dato del artículo, son movimientos de almacén.
+  El duplicado nace a cero, que es lo que hay en la estantería.
+
+**Si duplicas un kit, se lleva también sus piezas**, con sus cantidades. Es el
+trabajo de verdad al montar un kit, y era lo que más sentido tenía ahorrar.
+
+**Buscar las piezas de un kit escribiendo (17 de diciembre de 2026).** Lo
+encontró David: al montar un kit había solo un desplegable con el catálogo
+entero. Con veinte artículos se baja leyendo; con trescientos, no se encuentra
+nada.
+
+Ahora hay un campo encima para escribir, y el desplegable enseña lo que encaje.
+Se busca por nombre, código de etiqueta, referencia, marca y familia, sin que
+importen tildes ni mayúsculas. Si solo queda uno, se elige solo. Y **lo escrito
+se conserva al añadir una pieza**: montando un kit se añaden cinco o seis seguidas,
+casi siempre de la misma marca, y no hay que volver a teclearla cada vez.
 
 **Así van a salir impresos tus datos (16 de diciembre de 2026).** En **Equipo →
 Datos de la empresa**, debajo de los campos, hay ahora un recuadro que enseña
