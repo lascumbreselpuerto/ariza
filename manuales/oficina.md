@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.16-2
+Versión 2026.12.16-3
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -1301,6 +1301,27 @@ usuario ahí ni lo va a tener. Ya no sale. Los correos internos no cambian.
 **Descargar el presupuesto**: se abre el documento y su navegador lo guarda en
 PDF o lo imprime. Lleva la razón social, el NIF y el domicilio de la empresa, el
 detalle, los totales, las condiciones y la validez. No lleva coste ni margen.
+
+**Así van a salir impresos tus datos (16 de diciembre de 2026).** En **Equipo →
+Datos de la empresa**, debajo de los campos, hay ahora un recuadro que enseña
+cómo quedan impresos en los cuatro sitios donde salen: el pie de presupuestos,
+partes y contratos; el punto «Fabricante» de la declaración de prestaciones; el
+pie de firma de las declaraciones; y el logotipo de los documentos.
+
+Se actualiza mientras escribes, con lo que hay en los campos y no con lo
+guardado, así que puedes corregir un dato y ver cómo queda antes de darle a
+guardar.
+
+**Por qué existe esto.** La razón social guardada aquí era la antigua, con una
+errata, y estuvo meses sin que nadie la viera porque media aplicación llevaba el
+nombre bueno escrito en el código. Al quitar todo eso el 13 de diciembre, el
+nombre pasó a salir de aquí y la errata con él. La aplicación no puede saber cuál
+es la razón social correcta: una errata así parece un nombre válido. Lo que sí
+puede es ponerla delante, con el formato del papel, para que la vea quien sí lo
+sabe.
+
+Si falta la razón social, lo dice expresamente: sin ella no se puede emitir una
+declaración de prestaciones ni de conformidad.
 
 **Mandar la oferta a varios y ver quién la abre (16 de diciembre de 2026).**
 
