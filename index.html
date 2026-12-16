@@ -2552,7 +2552,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.16-3';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.17-1';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -9042,6 +9042,25 @@ function costeSumandoPiezas(kitId){
 }
 
 /* La lista de piezas dentro de la ficha del artículo. */
+/* Las opciones del desplegable de piezas, filtradas por lo que se escriba. Se
+   busca en todo lo que uno recuerda de un artículo, no solo en su nombre: el
+   código de la etiqueta, la referencia del fabricante, la marca y la familia.
+   (17-12-2026) */
+function opcionesPiezaKit(libres, q){
+  const t = normTxt(String(q || '').trim());
+  const encaja = (x) => !t || normTxt([x.descripcion, x.codigo, x.referencia,
+    x.marca, x.familia, x.ean].filter(Boolean).join(' ')).includes(t);
+  const vistos = libres.filter(encaja);
+  const rotulo = (x) => esc(x.descripcion) +
+    (x.codigo ? ' · '+esc(x.codigo) : '') +
+    (x.marca ? ' · '+esc(x.marca) : '') +
+    (x.coste != null ? ' · '+eur(x.coste) : ' · sin coste');
+  if (!vistos.length)
+    return '<option value="">Nada encaja con lo que has escrito</option>';
+  return '<option value="">Elige una pieza…</option>'+
+    vistos.map(x => '<option value="'+x.id+'">'+rotulo(x)+'</option>').join('');
+}
+
 function bloquePiezasKit(a){
   const ps = piezasDeKitCompletas(a.id);
   const cos = costeSumandoPiezas(a.id);
@@ -9097,24 +9116,72 @@ function bloquePiezasKit(a){
   }
   /* Añadir una pieza. Fuera de la lista los kits (no se anidan, y la base lo
      impide) y el propio artículo. */
-  const libres = (S.articulos || [])
-    .filter(x => x.activo !== false && x.id !== a.id && !x.es_kit)
-    .filter(x => !piezasDeKit(a.id).some(k => k.articulo_id === x.id))
-    .sort((p, q) => (p.descripcion||'').localeCompare(q.descripcion||'', 'es'));
-  h += '<div class="fila" style="gap:8px;margin-top:12px;flex-wrap:wrap">'+
-    '<select id="x-pieza-nueva" style="flex:1 1 220px"><option value="">Añadir una pieza…</option>'+
-    libres.map(x => '<option value="'+x.id+'">'+esc(x.descripcion)+
-      (x.codigo ? ' · '+esc(x.codigo) : '')+
-      (x.coste != null ? ' · '+eur(x.coste) : ' · sin coste')+'</option>').join('')+
+  const libres = piezasLibresDe(a.id);
+  /* ---- Buscar la pieza escribiendo (17-12-2026) ----
+     DAVID: «al crear los kits la línea de búsqueda de productos sale solo en el
+     primer producto que cargue, luego no sale dicha línea y cuanto más productos
+     tenga más difícil se me hace buscarlos.»
+
+     Aquí había solo un desplegable con el catálogo entero. Con veinte artículos
+     se baja leyendo; con trescientos, no se encuentra nada. Ahora hay un campo
+     para escribir y el desplegable enseña lo que encaje: se busca por
+     descripción, código, referencia, marca y familia, y da igual tildes y
+     mayúsculas.
+
+     El texto escrito se conserva al añadir una pieza (ver pintarPiezasKit), para
+     poder montar un kit entero sin volver a teclear «erreka» cada vez. */
+  h += '<div style="margin-top:12px">'+
+    '<label class="mini" for="x-pieza-busca" style="display:block;margin-bottom:4px">'+
+      'Añadir una pieza</label>'+
+    '<input type="search" id="x-pieza-busca" data-act="x-pieza-busca" data-id="'+a.id+'" '+
+      'placeholder="Escribe para buscar: nombre, código, marca…" autocomplete="off" '+
+      'style="width:100%;margin-bottom:6px">'+
+    '<div class="fila" style="gap:8px;flex-wrap:wrap">'+
+    '<select id="x-pieza-nueva" size="1" style="flex:1 1 220px">'+
+      opcionesPiezaKit(libres, '')+
     '</select>'+
     '<input type="number" id="x-pieza-uds" step="any" min="0.01" value="1" style="width:88px" '+
       'aria-label="Unidades">'+
     '<button type="button" class="btn sm pri" data-act="x-pieza-anadir" data-id="'+a.id+'">'+
       'Añadir</button></div>'+
+    '<p class="mini" id="x-pieza-cuenta" style="margin:6px 0 0">'+
+      libres.length+' artículo'+(libres.length===1?'':'s')+' para elegir</p>'+
     (libres.length ? '' : '<p class="mini" style="margin:6px 0 0">No queda material que añadir: '+
       'o ya está todo dentro, o lo que falta son otros kits, y un kit no puede llevar otro kit.</p>')+
-    '</div>';
+    '</div></div>';
   return h;
+}
+
+/* Reescribe las opciones del desplegable con lo que encaje con lo escrito, y
+   nada más. (17-12-2026) */
+function filtrarPiezasKit(kitId){
+  const campo = document.getElementById('x-pieza-busca');
+  const sel = document.getElementById('x-pieza-nueva');
+  const cuenta = document.getElementById('x-pieza-cuenta');
+  if (!campo || !sel) return;
+  const libres = piezasLibresDe(kitId);
+  const q = campo.value;
+  sel.innerHTML = opcionesPiezaKit(libres, q);
+  if (cuenta){
+    const n = sel.options.length - (sel.options[0] && !sel.options[0].value ? 1 : 0);
+    cuenta.textContent = q.trim()
+      ? (n ? n+' de '+libres.length+' encajan con «'+q.trim()+'»'
+           : 'Ninguno de los '+libres.length+' encaja con «'+q.trim()+'»')
+      : libres.length+' artículo'+(libres.length===1?'':'s')+' para elegir';
+  }
+  /* Si solo queda uno, se elige solo: es lo que uno iba a hacer. */
+  if (sel.options.length === 2 && sel.options[1].value) sel.value = sel.options[1].value;
+}
+
+/* Los artículos que se le pueden añadir a este kit: ni él mismo, ni otros kits,
+   ni los que ya lleva dentro. En un solo sitio porque lo usan el pintado y el
+   buscador, y si discreparan el desplegable enseñaría cosas que no se pueden
+   añadir. (17-12-2026) */
+function piezasLibresDe(kitId){
+  return (S.articulos || [])
+    .filter(x => x.activo !== false && x.id !== kitId && !x.es_kit)
+    .filter(x => !piezasDeKit(kitId).some(k => k.articulo_id === x.id))
+    .sort((p, q) => (p.descripcion||'').localeCompare(q.descripcion||'', 'es'));
 }
 
 /* Repinta SOLO la lista de piezas, sin rehacer la ficha: lo que el usuario
@@ -9124,12 +9191,21 @@ function pintarPiezasKit(id){
   const hueco = document.getElementById('x-piezas');
   const a = articuloConCoste(id) || articuloDe(id);
   if (!hueco || !a) return;
+  /* Lo que se estaba buscando se conserva: montando un kit se añaden cinco o
+     seis piezas seguidas, casi siempre de la misma marca, y volver a teclear
+     «erreka» cada vez es justo lo que David decía que se le hacía difícil.
+     (17-12-2026) */
+  const buscaba = (document.getElementById('x-pieza-busca') || {}).value || '';
   const nuevo = bloquePiezasKit(a);
   /* bloquePiezasKit devuelve el div entero, así que se sustituye el nodo. */
   const tmp = document.createElement('div');
   tmp.innerHTML = nuevo;
   const dentro = tmp.firstElementChild;
   if (dentro) hueco.replaceWith(dentro);
+  if (buscaba){
+    const campo = document.getElementById('x-pieza-busca');
+    if (campo){ campo.value = buscaba; filtrarPiezasKit(id); campo.focus(); }
+  }
 }
 
 async function marcarArticuloKit(id, quiere){
@@ -27271,6 +27347,10 @@ dlgForm.addEventListener('input', e => {
       || e.target.id === 'pz-descuento' || e.target.id === 'pz-iva'){
     refrescarImportesPresu(); return;
   }
+  /* Buscar la pieza de un kit mientras se escribe. Solo se reescriben las
+     opciones del desplegable, nunca el bloque entero: repintarlo se llevaría por
+     delante lo que se está tecleando. (17-12-2026) */
+  if (e.target.id === 'x-pieza-busca'){ filtrarPiezasKit(e.target.dataset.id); return; }
   /* ---- Los dos números que se miran mientras se escriben (27-11-2026) ----
      El margen que deja un precio puesto a mano, y lo que falta por cobrar de
      una factura. Los dos van aquí y no en el oyente de «change»: se escriben
@@ -30831,6 +30911,20 @@ function dlgArticulo(id, inicial){
         ean: ini.ean != null ? ini.ean : (guardado||{}).ean || '',
         detalle: ini.detalle != null ? ini.detalle : (guardado||{}).detalle,
         notas: ini.notas != null ? ini.notas : (guardado||{}).notas,
+        /* Lo de dinero, la foto y la marca de kit (17-12-2026). Antes esta
+           fusión no los traía, así que al duplicar un artículo la ficha nueva
+           salía con el nombre y la marca puestos pero sin precio, sin coste y
+           sin la foto, que es casi todo lo que uno quiere no volver a teclear.
+           Y un kit duplicado nacía como material corriente. */
+        precio_venta:  ini.precio_venta  !== undefined ? ini.precio_venta  : (guardado||{}).precio_venta,
+        coste:         ini.coste         !== undefined ? ini.coste         : (guardado||{}).coste,
+        precio_compra: ini.precio_compra !== undefined ? ini.precio_compra : (guardado||{}).precio_compra,
+        logistica:     ini.logistica     !== undefined ? ini.logistica     : (guardado||{}).logistica,
+        recargo:       ini.recargo       !== undefined ? ini.recargo       : (guardado||{}).recargo,
+        foto_ruta:     ini.foto_ruta     != null       ? ini.foto_ruta     : (guardado||{}).foto_ruta,
+        proveedor:     ini.proveedor     != null       ? ini.proveedor     : (guardado||{}).proveedor,
+        es_kit:        ini.es_kit        !== undefined ? ini.es_kit        : (guardado||{}).es_kit,
+        kit_descuenta: ini.kit_descuenta != null       ? ini.kit_descuenta : (guardado||{}).kit_descuenta,
         id: id || null })
     : guardado;
   const fams = familiasMaterial();
@@ -31013,10 +31107,17 @@ function dlgArticulo(id, inicial){
       ? '<p class="nota-oficina" style="margin:10px 0 0">Este material tiene <b>precio de venta '+
         'fijo</b> ('+eur(a.precio_venta)+'), así que no sigue al coste: si cambias la compra o la '+
         'logística, el precio no se mueve y el margen baja. Está abajo, en «Cómo se vende».</p>' : '')+
-    (!a ? '<p class="mini" style="margin:10px 0 0">Al guardar se le asigna el código '+
+    (!id ? '<p class="mini" style="margin:10px 0 0">Al guardar se le asigna el código '+
          esc(siguienteCodigoMaterial())+' y su etiqueta QR, que ya puedes imprimir y pegar.</p>' : '')+
     '<p class="err"></p><div class="pie">'+
     (id ? '<button type="button" class="btn plana" data-act="articulo-baja" data-id="'+id+'">Dar de baja</button>' : '')+
+    /* ---- Duplicar (17-12-2026) ----
+       DAVID: «en almacén necesito poder duplicar productos, que son muy
+       similares, ya que me ahorraría tiempo en darles de alta».
+       Abre un alta nueva con todo copiado menos lo que tiene que ser único.
+       Solo tiene sentido en un artículo que ya existe. */
+    (id ? '<button type="button" class="btn plana" data-act="x-duplicar" data-id="'+id+'" '+
+      'title="Dar de alta otro igual a este para cambiarle lo que haga falta">Duplicar</button>' : '')+
     '<span class="sp"></span><button type="button" class="btn plana" data-cerrar>Cancelar</button>'+
     '<button type="submit" class="btn pri">Guardar</button></div>';
   abrirDlg(h, async () => {
@@ -31071,8 +31172,37 @@ function dlgArticulo(id, inicial){
       if (id){ const { error } = await sb.from('articulos').update(o).eq('id', id); if (error) throw error; }
       else {
         if (!S.sinAlmacen){ o.codigo = siguienteCodigoMaterial(); o.token = token(); }
+        /* La foto y la marca de kit no son campos del formulario: la foto se
+           sube aparte y la casilla de kit solo existe en una ficha ya guardada.
+           Al duplicar llegan en «inicial» y hay que mandarlas a mano, porque si
+           no la copia nace sin foto y un kit copiado nace como material
+           corriente, y entonces se le puede meter dentro de otro kit. (17-12-2026) */
+        if (ini.foto_ruta) o.foto_ruta = ini.foto_ruta;
+        if (!S.sinKits && ini.es_kit){
+          o.es_kit = true;
+          o.kit_descuenta = ini.kit_descuenta || 'piezas';
+        }
         const { data: nuevo, error } = await sb.from('articulos').insert(o).select('id').single();
         if (error) throw error;
+        /* ---- Las piezas del kit duplicado (17-12-2026) ----
+           Duplicar un kit sin sus piezas no ahorra el trabajo que de verdad
+           cuesta: lo que lleva dentro. Se copian aquí, que ya existe el kit al
+           que colgárselas. Si esto falla, el artículo ya está creado y se dice:
+           borrarlo por no haber podido copiar las piezas sería peor. */
+        if (ini.__piezasDe && nuevo && nuevo.id){
+          const origen = piezasDeKit(ini.__piezasDe);
+          if (origen.length){
+            try {
+              const { error: ek } = await sb.from('articulo_kit').insert(origen.map((x, i) => ({
+                kit_id: nuevo.id, articulo_id: x.articulo_id, cantidad: x.cantidad,
+                orden: i + 1, creado_por: yo() })));
+              if (ek) throw ek;
+            } catch(err){
+              toast('El kit se ha creado, pero sus '+origen.length+' piezas no se han '+
+                'copiado: '+(err.message || err));
+            }
+          }
+        }
         /* Si el alta viene de lo que pidió un técnico, su petición se cierra
            aquí y queda apuntado qué artículo salió de ella. */
         /* La foto que el usuario eligió antes de que el material existiera.
@@ -39251,6 +39381,53 @@ dlgForm.addEventListener('click', async e => {
     const campo = document.getElementById('pl-fecha');
     // en hora local y sin desbordar el mes: el 31 de agosto más 6 meses es el 28 de febrero
     if (campo) campo.value = iso(sumaMesesDia(deIso(hoy()), +b.dataset.meses || 12));
+    return;
+  }
+  /* ---- Duplicar un artículo (17-12-2026) ----
+     DAVID: «necesito poder duplicar productos, que son muy similares, ya que me
+     ahorraría tiempo en darles de alta. Necesito que se puedan duplicar y luego
+     modificar todos sus valores, características, foto, precio etc.»
+
+     Se copia todo lo que DESCRIBE el producto y se deja fuera lo que es suyo y
+     de nadie más:
+       · el código y su etiqueta QR: se generan nuevos al guardar, porque el
+         código viejo está pegado en una caja que no es esta;
+       · el código de barras del fabricante (EAN): identifica a ESE producto, y
+         dos artículos no pueden compartirlo (la base no lo deja);
+       · las existencias: no son un dato del artículo, son movimientos de
+         almacén. El duplicado nace a cero, que es lo que hay en la estantería.
+     La foto sí se copia, que es de lo que más trabajo ahorra.
+
+     No se guarda nada todavía: se abre el alta con todo puesto para que se
+     cambie lo que haga falta. Si se cierra sin guardar, no ha pasado nada. */
+  if (a === 'x-duplicar'){
+    const orig = articuloConCoste(b.dataset.id) || articuloDe(b.dataset.id);
+    if (!orig) return;
+    const copia = {};
+    const SE_COPIA = ['descripcion','unidad','referencia','familia','marca','proveedor',
+      'proveedor_id','ubicacion','ubicacion_id','notas','detalle','foto_ruta',
+      'minimo','recargo','precio_venta','coste','precio_compra','logistica',
+      'es_kit','kit_descuenta'];
+    SE_COPIA.forEach(k => { if (orig[k] !== undefined && orig[k] !== null) copia[k] = orig[k]; });
+    /* El nombre, marcado: dos artículos con la misma descripción en el almacén
+       son un problema peor que teclear. Se deja seleccionable para cambiarlo. */
+    copia.descripcion = (orig.descripcion || '') + ' (copia)';
+    /* Si era un kit, se apunta de dónde copiar las piezas al guardarlo. */
+    if (orig.es_kit) copia.__piezasDe = orig.id;
+    cerrarDlg();
+    dlgArticulo(null, copia);
+    /* El cursor en el nombre y la palabra «(copia)» marcada: lo primero que se
+       hace es cambiarle el nombre. */
+    setTimeout(() => {
+      const c = document.getElementById('x-desc');
+      if (!c) return;
+      c.focus();
+      const i = c.value.lastIndexOf(' (copia)');
+      if (i >= 0) c.setSelectionRange(i, c.value.length);
+    }, 250);
+    toast(orig.es_kit
+      ? 'Copia hecha, con sus piezas. Cámbiale lo que haga falta y guarda.'
+      : 'Copia hecha. Cámbiale lo que haga falta y guarda.');
     return;
   }
   if (a === 'articulo-baja'){
