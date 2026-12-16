@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.17-1
+Versión 2026.12.17-2
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -1301,6 +1301,31 @@ usuario ahí ni lo va a tener. Ya no sale. Los correos internos no cambian.
 **Descargar el presupuesto**: se abre el documento y su navegador lo guarda en
 PDF o lo imprime. Lleva la razón social, el NIF y el domicilio de la empresa, el
 detalle, los totales, las condiciones y la validez. No lleva coste ni margen.
+
+**Montar un kit marcando materiales (17 de diciembre de 2026).** Antes había que
+dar de alta un artículo vacío, marcarle la casilla «es un kit» y luego buscarle
+las piezas una a una. Ahora se hace al revés, que es como se piensa: en la lista
+del almacén cada material tiene una casilla, marcas las piezas y le das a **Hacer
+un kit con estos**.
+
+Según vas marcando, arriba aparece **lo que suman desde el primero**: lo que
+cuestan y a cuánto saldrían vendidas sueltas. Ese segundo número es el que dice
+si el precio que le vas a poner al kit tiene sentido.
+
+En el diálogo pones el nombre (se propone uno si todas las piezas son de la misma
+marca y familia), las unidades de cada cosa y el precio. El kit se crea con todo
+dentro.
+
+Dos detalles pensados:
+
+- **Si alguna pieza no tiene coste puesto, no se inventa un total.** Dice «coste
+  incompleto» y cuál falta. Sumar solo lo que hay daría un número más bajo que el
+  real, y con ese número se fija un precio.
+- **Los que ya son kit no llevan casilla**, porque un kit no puede llevar otro
+  kit dentro.
+
+**Ver todos los kits juntos.** En el tercer desplegable del almacén, junto a
+«Solo lo que falta» y «Solo lo que está a cero», hay ahora **Solo los kits**.
 
 **Duplicar productos del almacén (17 de diciembre de 2026).** En la ficha de
 cualquier material hay ahora un botón **Duplicar**. Se abre un alta nueva con
