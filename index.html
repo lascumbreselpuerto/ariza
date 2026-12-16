@@ -2552,7 +2552,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.16-2';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.16-3';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -2900,6 +2900,21 @@ let MSJ_DE = null;
 /* Que se vea que la foto está puesta. Sin esto, quien la elige no tiene manera
    de saber si se ha cogido, y acaba adjuntándola dos veces. Va delegado en el
    documento porque la caja de escribir se pinta y se repinta. */
+/* ---- La vista previa de los datos de la empresa, al teclear (16-12-2026) ----
+   Se escucha en toda la página y no en el formulario del diálogo porque este
+   panel vive en la pantalla de Equipo, no en un diálogo. Solo reescribe el
+   bloque de la previa: repintar Equipo entero movería el cursor a media
+   palabra, igual que pasaba con los importes del presupuesto. */
+document.addEventListener('input', e => {
+  if (!e.target || !e.target.dataset || !e.target.dataset.emp) return;
+  const caja = document.getElementById('emp-previa');
+  if (!caja) return;
+  /* Con lo que hay escrito AHORA en los campos, no con lo guardado. */
+  const em = Object.assign({}, datosEmpresa());
+  document.querySelectorAll('[data-emp]').forEach(x => { em[x.dataset.emp] = x.value.trim(); });
+  caja.innerHTML = previaEmpresa(em);
+});
+
 document.addEventListener('change', e => {
   if (!e.target || e.target.id !== 'msj-foto') return;
   const dice = document.getElementById('msj-foto-dice');
@@ -10718,6 +10733,54 @@ function vistaPreviaCabecera(){
 
 /* Datos de la empresa: salen en las portadas y, sobre todo, en las declaraciones,
    donde el NIF y el domicilio completo son obligatorios. */
+/* Lo que se va a imprimir, con el formato del papel. Las tres líneas salen de
+   las mismas funciones que usan los documentos de verdad (lineaPieEmpresa,
+   bloqueFabricante, lineaFirmaEmpresa), así que no pueden decir una cosa aquí y
+   otra en el papel. (16-12-2026) */
+function previaEmpresa(em){
+  const falta = (t) => t && t.trim() ? esc(t) : '<span style="color:var(--mal)">(falta)</span>';
+  /* La razón social no se puede dar por buena si falta: es el dato que
+     identifica a quien firma la declaración, y sin él los tres recuadros de
+     abajo salen con algo escrito (el NIF, el teléfono) y parecen correctos.
+     Por eso se dice aparte y arriba. (16-12-2026) */
+  const sinRazon = !String(em.razon_social || '').trim();
+  return '<div style="display:grid;gap:12px">'+
+    (sinRazon ? '<div class="sin-ficha" style="margin:0"><b>Falta la razón social.</b> '+
+      'Es el nombre con el que la empresa figura en el registro mercantil y el que '+
+      'identifica a quien firma: sin él no se puede emitir una declaración de '+
+      'prestaciones ni de conformidad.</div>' : '')+
+
+    /* 1. El pie de los presupuestos, partes y contratos. */
+    '<div><div class="mini" style="margin-bottom:4px"><b>Pie de los presupuestos, '+
+      'partes y contratos</b> — lo lee el cliente en cada papel que recibe</div>'+
+      '<div style="background:#fff;color:#1C1817;border:1px solid var(--line);'+
+      'border-radius:6px;padding:10px 12px;font-size:12px">'+
+      falta(lineaPieEmpresa(em))+'</div></div>'+
+
+    /* 2. El punto 3 de la declaración de prestaciones. Este es el serio. */
+    '<div><div class="mini" style="margin-bottom:4px"><b>«Fabricante» en la declaración '+
+      'de prestaciones</b> — punto 3 del documento que firmas y que vale ante la '+
+      'administración</div>'+
+      '<div style="background:#fff;color:#1C1817;border:1px solid var(--line);'+
+      'border-radius:6px;padding:10px 12px;font-size:12px;white-space:pre-line">'+
+      falta(bloqueFabricante(em))+'</div></div>'+
+
+    /* 3. La firma. */
+    '<div><div class="mini" style="margin-bottom:4px"><b>Pie de firma de las '+
+      'declaraciones</b></div>'+
+      '<div style="background:#fff;color:#1C1817;border:1px solid var(--line);'+
+      'border-radius:6px;padding:10px 12px;font-size:12px">'+
+      falta(lineaFirmaEmpresa(em, em.representante))+'</div></div>'+
+
+    /* 4. El logotipo, cuando no hay logo cargado. */
+    '<div><div class="mini" style="margin-bottom:4px"><b>Logotipo de los documentos</b>'+
+      ' — sale del nombre comercial; si has cargado un logo, manda el logo</div>'+
+      '<div style="background:#fff;color:#1C1817;border:1px solid var(--line);'+
+      'border-radius:6px;padding:10px 12px;font-size:15px">'+
+      marcaLinea(em)+'</div></div>'+
+    '</div>';
+}
+
 function panelEmpresa(){
   const em = datosEmpresa(), lim = limitesFuerza();
   const campo = (k, et, pista, ancho) =>
@@ -10751,6 +10814,25 @@ function panelEmpresa(){
     campo('responsable_tecnico','Persona facultada para reunir el expediente técnico',
       'La Directiva de máquinas exige nombrarla en la declaración de conformidad. '+
       'Puede ser la misma persona que firma o no serlo',1)+
+    '</div>'+
+    /* ---- Cómo van a salir impresos (16-12-2026) ----
+       Esto nace de un caso real: la razón social guardada aquí era la antigua,
+       con una errata, y nadie lo vio durante meses porque media aplicación
+       llevaba el nombre bueno escrito a mano. Al quitar todo lo escrito a mano,
+       el 13-12-2026, el nombre empezó a salir de aquí, y la errata con él.
+
+       La aplicación no puede saber cuál es la razón social correcta: «Ariza P y
+       Automatismos S.L.U.» tiene su forma jurídica y parece bien escrita. Lo que
+       sí puede hacer es poner delante, con el formato del papel, lo que se va a
+       imprimir, para que una errata así salte a la vista de quien sí lo sabe.
+
+       Se pinta con lo que hay ESCRITO en los campos, no con lo guardado, y se
+       actualiza al teclear: así se ve cómo queda antes de darle a guardar. */
+    '<div class="grupo" style="margin-top:14px"><h3>Así van a salir impresos</h3>'+
+    '<p class="mini" style="margin:0 0 10px">Lo de abajo es lo que aparece en los papeles, '+
+    'con el mismo texto que se imprime. Léelo como lo leería el cliente o un inspector: '+
+    'si algo está mal escrito, aquí se ve.</p>'+
+    '<div id="emp-previa">'+previaEmpresa(em)+'</div>'+
     '</div>'+
     '<div class="fila" style="margin-top:12px"><span class="sp"></span>'+
     '<button class="btn pri" data-act="guardar-empresa">Guardar datos de la empresa</button></div></div>';
@@ -17313,6 +17395,30 @@ const datosEmpresa = () => Object.assign({}, EMPRESA_DE_SERIE, S.ajustes.empresa
 const MAX_SELLOS = 4;
 const marcaEmpresa = () => Object.assign({ logo:'', sellos:[] }, S.ajustes.marca || {});
 
+/* ---- Cómo salen impresos los datos de la empresa (16-12-2026) ----
+   Estas tres líneas son las que aparecen en los papeles que firma el cliente y
+   en los que se presentan ante la administración. Están aquí, en un solo sitio,
+   para que la vista previa de Equipo enseñe EXACTAMENTE lo que se va a imprimir
+   y no una imitación parecida: una vista previa escrita aparte dice la verdad el
+   primer día y miente al mes siguiente, que es el mismo error que tuvo la prueba
+   del dominio en noviembre.
+
+   Llevan los datos por parámetro y no de datosEmpresa() para que la vista previa
+   pueda pintarlas con lo que hay escrito en los campos antes de guardar: así se
+   ve la errata antes de que acabe en un documento. */
+const lineaPieEmpresa = (em) =>
+  [em.razon_social || '', em.nif ? 'NIF '+em.nif : '', em.telefono || '']
+    .filter(Boolean).join(' · ');
+
+const bloqueFabricante = (em) =>
+  (em.razon_social || '—') + (em.nif ? ', NIF '+em.nif : '') + '\n' +
+  ([em.domicilio, em.cp, em.poblacion, em.provincia].filter(Boolean).join(', ') || '—');
+
+const lineaFirmaEmpresa = (em, quien) =>
+  [quien || em.responsable_tecnico || em.representante || '',
+   em.cargo_firmante || '', em.razon_social || '',
+   em.nif ? 'NIF '+em.nif : ''].filter(Boolean).join(' · ');
+
 /* ---- El logotipo en texto (13-12-2026) ----
    Cuando no hay logo cargado, los documentos y las pantallas pintan el nombre
    con el estilo del logotipo: la primera palabra destacada y el resto en fino.
@@ -17324,8 +17430,12 @@ const marcaEmpresa = () => Object.assign({ logo:'', sellos:[] }, S.ajustes.marca
    funciona con cualquier nombre: «Puertas Levante S.L.U.» da «Puertas» +
    «Levante S.L.U.». Sale del nombre comercial, que es el de rotular, y si no
    hay, de la razón social. */
-const marcaPartida = () => {
-  const em = datosEmpresa();
+const marcaPartida = (em) => {
+  /* Admite los datos por parámetro para que la vista previa de Equipo pinte el
+     logotipo con lo que hay ESCRITO en los campos, no con lo guardado: si no,
+     corregir el nombre comercial no se vería hasta después de guardar, que es
+     justo cuando ya no sirve de nada mirarlo. (16-12-2026) */
+  em = em || datosEmpresa();
   const n = String(em.nombre_comercial || em.razon_social || '').trim();
   const i = n.indexOf(' ');
   return i < 0 ? { uno:n, dos:'' } : { uno:n.slice(0, i), dos:n.slice(i + 1) };
@@ -17340,7 +17450,7 @@ const marcaCab = () => { const m = marcaPartida();
   return '<b>'+esc(m.uno)+'</b>'+(m.dos ? '<span>'+esc(m.dos)+'</span>' : ''); };
 const marcaLogo = (color) => { const m = marcaPartida();
   return esc(m.uno)+(m.dos ? ' <span style="color:'+color+'">'+esc(m.dos)+'</span>' : ''); };
-const marcaLinea = () => { const m = marcaPartida();
+const marcaLinea = (em) => { const m = marcaPartida(em);
   return '<b>'+esc(m.uno)+'</b>'+(m.dos ? ' '+esc(m.dos) : ''); };
 const hayLogo = () => !!(marcaEmpresa().logo || '').trim();
 
@@ -22459,8 +22569,9 @@ async function libroExpediente(id){
         esc((d.prest||{}).codigo_tipo || pu.denominacion || pu.modelo || '—')+'</li>'+
       '<li><b>Usos previstos:</b><br>'+esc(pu.uso_puerta || '—')+
         '. Puerta destinada a '+esc((EXP_FAMILIA[e.familia]||'').toLowerCase())+'.</li>'+
-      '<li><b>Fabricante:</b><br>'+esc(em.razon_social)+(em.nif?(', NIF '+esc(em.nif)):'')+
-        '<br>'+esc([em.domicilio, em.cp, em.poblacion, em.provincia].filter(Boolean).join(', ') || '—')+'</li>'+
+      /* El mismo texto que enseña la vista previa de Equipo, para que lo que se
+         ve antes de guardar sea lo que se firma. (16-12-2026) */
+      '<li><b>Fabricante:</b><br>'+esc(bloqueFabricante(em)).replace('\n','<br>')+'</li>'+
       '<li><b>Representante autorizado:</b> no procede.</li>'+
       '<li><b>Sistema de evaluación y verificación de la constancia de las prestaciones:</b><br>'+
         'Sistema ' + esc((d.prest||{}).sistema || '3') +
@@ -31719,8 +31830,7 @@ function documentoPresupuestoDesde(D, op){
          prueba del documento del cliente el 13-12-2026, pero el fallo estaba en
          el documento de siempre: no se había visto porque el NIF de la empresa
          está puesto. Y David dejó dicho el 11-12 que se oferta sin él a veces. */
-      '<span>'+[em.razon_social||'', em.nif ? 'NIF '+em.nif : '', em.telefono||'']
-        .filter(Boolean).map(esc).join(' · ')+'</span></div>'+
+      '<span>'+esc(lineaPieEmpresa(em))+'</span></div>'+
     '</td></tr></tfoot>'+
     '<tbody><tr><td>'+
     '<h1 class="doc-tit">PRESUPUESTO DE VENTA</h1>'+
