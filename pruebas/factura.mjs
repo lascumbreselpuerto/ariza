@@ -600,10 +600,15 @@ const acumulado = await T(async () => {
   await new Promise(r => setTimeout(r, 1200));
   const txt = (document.getElementById('vista') || document.body).innerText;
   g.S.perfil.rol = rolAntes;
-  return { txt, hay: /Acumulado de \d{4}/.test(txt) };
+  /* CAMBIADO EL 17-12-2026: el panel se llamaba «Acumulado de 2026» y ahora se
+     llama «El ejercicio 2026». No es solo el nombre: trae también la comparación
+     con el año anterior y la tabla mes a mes, porque David pidió separar el año
+     que acaba del que empieza. Lo que esta comprobación vigila sigue siendo lo
+     mismo: que en Gestión no se vea solo el mes. */
+  return { txt, hay: /El ejercicio \d{4}/.test(txt) };
 });
-paso('en Gestión sale el acumulado del año, no solo el del mes',
-  acumulado.hay === true, (acumulado.txt.match(/Acumulado de \d{4}/) || [''])[0]);
+paso('en Gestión sale el año entero, no solo el del mes',
+  acumulado.hay === true, (acumulado.txt.match(/El ejercicio \d{4}/) || [''])[0]);
 paso('con facturable, coste y margen del año',
   /Facturable del año/.test(acumulado.txt) && /Coste del año/.test(acumulado.txt) &&
   /Margen del año/.test(acumulado.txt));
