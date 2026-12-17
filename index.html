@@ -2230,6 +2230,12 @@ async function cargar(){
      y el parte no enseña el apartado ni exige ninguna. */
   const fv = await sb.from('fotos').select('aviso_id, etapa').limit(1);
   S.sinFotoAviso = !!fv.error;
+  /* Lo que hay que hacer: servidor/instrucciones-aviso.sql. Sin esas columnas la
+     oficina no puede dejarle fotos ni audios al técnico y la aplicación se
+     comporta como antes del 17-12-2026: solo las notas escritas. Se mira la
+     columna «clase», que es la que distingue una foto de un audio. */
+  const fi = await sb.from('fotos').select('clase, segundos').limit(1);
+  S.sinInstrucciones = !!fi.error;
   /* La foto de un hueco medido: servidor/fotos-hueco.sql. Sin esa columna, una
      comercial sigue teniendo un solo montón de fotos para todos sus huecos,
      como antes del 26-11-2026, y no se pueden separar por hueco. */
@@ -2552,7 +2558,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.17-5';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.17-6';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -5799,6 +5805,9 @@ const QUE_HACE_FALTA = [
     pierdes:'No se lleva lo pendiente de facturar ni los impagados.' },
   { marca:'sinFotoAviso', fichero:'fotos-aviso.sql', que:'Fotos de antes y después',
     pierdes:'Las fotos de la visita no se separan en antes y después.' },
+  { marca:'sinInstrucciones', fichero:'instrucciones-aviso.sql',
+    que:'Fotos y audios para el técnico',
+    pierdes:'La oficina no puede dejarle fotos ni audios al técnico para que vea a qué va: solo notas escritas.' },
   { marca:'sinInformes', fichero:'informes-mensuales.sql', que:'Los dos informes mensuales por correo',
     pierdes:'El margen del mes y los partes eliminados no se le mandan al administrador, ni el día 1 ni a mano.' },
   { marca:'sinRevisar', fichero:'revisar-y-cobrar.sql', que:'Revisar, no facturar y cobrar a medias',
@@ -12877,7 +12886,35 @@ const nombreEtapa = k => {
    técnico no ha podido entrar, no hay nada que fotografiar, y un bloqueo
    imposible de cumplir se acaba sorteando. Decisión de David, 07-11-2026. */
 const pideFotoVisita = a => !!a && !esFalso(a);
-const fotosDeAviso = avisoId => (S.fotosAviso || []).filter(f => f && f.aviso_id === avisoId);
+/* ---- Lo que hay que hacer, y lo que se hizo (17-12-2026) ----
+   En la tabla de fotos conviven dos cosas distintas que no se pueden mezclar:
+
+     · Las del TÉCNICO: lo que me encontré, cómo queda, la pieza sustituida.
+       Son prueba de lo hecho y salen en el parte que ve el cliente.
+     · Las de la OFICINA, etapa «instruccion»: las fotos y audios que le deja al
+       técnico para que los vea ANTES de ir. No salen en ningún documento.
+
+   DAVID, 17-12-2026: «poder añadir un par de fotos o tres, incluso un audio en
+   las asistencias, nos ayudaría mucho para que el técnico tenga datos gráficos
+   de la reparación, instalación o lo que tenga que hacer».
+
+   Por eso el filtro de siempre deja fuera las instrucciones: si no, una foto
+   que la oficina sube para explicar el trabajo acabaría impresa en el parte del
+   cliente como si fuera una foto de la reparación. */
+const esInstruccion = f => !!f && f.etapa === 'instruccion';
+const fotosDeAviso = avisoId => (S.fotosAviso || [])
+  .filter(f => f && f.aviso_id === avisoId && !esInstruccion(f));
+const instruccionesDeAviso = avisoId => (S.fotosAviso || [])
+  .filter(f => f && f.aviso_id === avisoId && esInstruccion(f));
+const esAudio = f => !!f && (f.clase === 'audio' ||
+  /\.(webm|m4a|mp3|ogg|wav|aac)$/i.test(String((f || {}).ruta || '')));
+/* «0:38» a partir de los segundos guardados. Sin el dato no se inventa nada. */
+const duracionAudio = f => {
+  const sg = Number((f || {}).segundos);
+  if (!(sg > 0)) return '';
+  return Math.floor(sg/60)+':'+String(Math.round(sg%60)).padStart(2,'0');
+};
+const MAX_INSTRUCCIONES = 10;
 /* ---- Las fotos, puerta por puerta (26-11-2026) ----
    David: «si es una asistencia multipuerta, cada puerta debe de tener un sitio
    para poner fotos. Así cada puerta podrá tener sus fotos en su histórico.»
@@ -13012,9 +13049,236 @@ async function cargarFotosAviso(avisoId){
     if (error) throw error;
     S.fotosAviso = (S.fotosAviso || []).filter(f => f.aviso_id !== avisoId).concat(data || []);
     await pintarFotosAviso(avisoId);
+    /* Las instrucciones de la oficina viven en la misma tabla, así que se
+       pintan en el mismo viaje. Si el bloque no está en pantalla (un parte sin
+       instrucciones, o alguien que no es de oficina), no hacen nada.
+       (17-12-2026) */
+    await pintarInstrucciones(avisoId);
+    await pintarInstruccionesParte(avisoId);
     return data || [];
   } catch(_){ return fotosDeAviso(avisoId); }
 }
+/* ================================================================
+   LO QUE HAY QUE HACER: fotos y audios de la oficina (17-12-2026)
+
+   DAVID: «poder añadir un par de fotos o tres, incluso un audio en las
+   asistencias, nos ayudaría mucho para que el técnico tenga datos gráficos de
+   la reparación, instalación o lo que tenga que hacer en la asistencia
+   asignada».
+
+   Esto NO son las fotos del parte. Las del parte las hace el técnico mientras
+   trabaja y salen en el documento del cliente. Estas las pone la oficina antes,
+   para que el técnico sepa a qué va, y no salen en ningún papel.
+
+   Vídeo no, decisión de David el 17-12-2026: un minuto de móvil son 60-150 MB y
+   en una nave con mala cobertura no se llega a ver. Un audio de medio minuto
+   pesa 1 MB y cuenta lo mismo.
+   ================================================================ */
+function bloqueInstrucciones(d){
+  if (S.sinFotoAviso || S.sinInstrucciones || !esGestion()) return '';
+  let h = '<div class="grupo" style="margin-top:12px"><h4 style="margin:0 0 6px">'+
+    'Fotos y audios para el técnico</h4>'+
+    '<p class="mini" style="margin:0 0 10px">Lo que no se explica escribiendo: la foto del '+
+    'cuadro que hay que cambiar, la del acceso por donde entra la furgoneta, o un audio de medio '+
+    'minuto contándole la avería. El técnico lo ve en su parte antes de ponerse. '+
+    '<b>No sale en el parte del cliente.</b></p>';
+  if (!d || !d.id){
+    h += '<div class="sin-ficha">Guarda primero la asistencia y vuelve a abrirla: las fotos se '+
+         'cuelgan de ella, así que necesita existir antes.</div></div>';
+    return h;
+  }
+  h += '<div class="fila" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">'+
+    '<label class="btn sm pri">Añadir fotos'+
+      '<input type="file" accept="image/*" multiple hidden data-act="instr-foto" '+
+      'data-aviso="'+esc(d.id)+'"></label>'+
+    '<button type="button" class="btn sm" data-act="instr-grabar" data-aviso="'+esc(d.id)+'">'+
+      'Grabar un audio</button>'+
+    '<label class="btn sm plana">Subir un audio'+
+      '<input type="file" accept="audio/*" hidden data-act="instr-audio" '+
+      'data-aviso="'+esc(d.id)+'"></label>'+
+    '<span class="sp"></span>'+
+    '<span class="mini" id="instr-cuenta"></span>'+
+    '</div>'+
+    '<div id="instr-grabando" class="mini" style="margin:0 0 8px"></div>'+
+    '<div id="instr-lista" class="fotos"></div></div>';
+  return h;
+}
+
+/* La lista, con las URL firmadas. Las fotos se ven; los audios se escuchan sin
+   salir de aquí, que es lo que uno quiere antes de mandarlo. */
+async function pintarInstrucciones(avisoId){
+  const cont = document.getElementById('instr-lista');
+  if (!cont || !avisoId) return;
+  const xs = instruccionesDeAviso(avisoId);
+  const cuenta = document.getElementById('instr-cuenta');
+  if (cuenta) cuenta.textContent = xs.length
+    ? xs.length+' de '+MAX_INSTRUCCIONES : 'todavía no has puesto ninguna';
+  if (!xs.length){
+    cont.innerHTML = '<p class="mini" style="margin:0">Nada todavía.</p>';
+    return;
+  }
+  const urls = await Promise.all(xs.map(f =>
+    sb.storage.from('fotos').createSignedUrl(f.ruta, 3600).catch(() => null)));
+  cont.innerHTML = xs.map((f, i) => {
+    const u = urls[i] && urls[i].data ? urls[i].data.signedUrl : '';
+    const quitar = esGestion()
+      ? '<button type="button" class="btn sm plana" data-act="instr-quitar" '+
+        'data-id="'+esc(f.id)+'" data-aviso="'+esc(avisoId)+'">Quitar</button>' : '';
+    if (esAudio(f))
+      return '<div class="panel" style="padding:8px;min-width:240px">'+
+        '<div class="fila" style="gap:8px;align-items:center">'+
+          '<b class="mini">Audio</b>'+
+          (duracionAudio(f) ? '<span class="chip gris sin">'+esc(duracionAudio(f))+'</span>' : '')+
+          '<span class="sp"></span>'+quitar+
+        '</div>'+
+        (u ? '<audio controls preload="none" src="'+esc(u)+'" style="width:100%;margin-top:6px"></audio>'
+           : '<p class="mini" style="margin:6px 0 0">No se ha podido abrir.</p>')+
+        '</div>';
+    return '<figure style="margin:0">'+
+      (u ? '<a href="'+esc(u)+'" target="_blank" rel="noopener">'+
+           '<img src="'+esc(u)+'" alt="" loading="lazy"></a>' : '')+
+      '<figcaption class="fila" style="gap:6px;justify-content:center">'+quitar+'</figcaption>'+
+      '</figure>';
+  }).join('');
+}
+
+/* Subir. Las fotos se reducen como las del parte: una foto de 12 Mpx no aporta
+   nada más que espera, y el técnico la abre con datos del móvil. */
+async function subirInstruccion(avisoId, archivos, clase){
+  if (!avisoId || !archivos || !archivos.length) return;
+  const ya = instruccionesDeAviso(avisoId).length;
+  const caben = MAX_INSTRUCCIONES - ya;
+  if (caben <= 0) return toast('Ya hay '+MAX_INSTRUCCIONES+', que es el máximo. Quita alguna antes.');
+  const lista = Array.from(archivos).slice(0, caben);
+  if (lista.length < archivos.length)
+    toast('Caben '+caben+' más: se suben esas.');
+  let subidas = 0;
+  for (const file of lista){
+    try {
+      let blob = file, tipo = file.type || 'application/octet-stream';
+      let ext = ((file.name||'').split('.').pop() || 'bin').toLowerCase().slice(0,5);
+      if (clase === 'foto'){
+        try { blob = await reducir(file); tipo = 'image/jpeg'; ext = 'jpg'; }
+        catch(_){
+          /* HEIC y compañía: el navegador no las sabe dibujar, así que se suben
+             tal cual, como ya se hace con las fotos del parte. */
+          if (file.size > 25*1024*1024) throw new Error('La foto pesa más de 25 MB.');
+        }
+      } else if (file.size > 25*1024*1024){
+        throw new Error('El audio pesa más de 25 MB. Graba uno más corto.');
+      }
+      const ruta = 'instrucciones/'+avisoId+'/'+Date.now()+'-'+
+        Math.random().toString(36).slice(2,7)+'.'+ext;
+      const { error } = await sb.storage.from('fotos').upload(ruta, blob, { contentType: tipo });
+      if (error) throw error;
+      const fila = { aviso_id: avisoId, ruta, etapa: 'instruccion', clase,
+                     autor: yo(), descripcion: '' };
+      if (clase === 'audio' && file.__segundos) fila.segundos = Math.round(file.__segundos);
+      const { error: e2 } = await sb.from('fotos').insert(fila);
+      if (e2){
+        try { await sb.storage.from('fotos').remove([ruta]); } catch(_){ }
+        throw e2;
+      }
+      subidas++;
+    } catch(e){ fallo(e); }
+  }
+  if (subidas){
+    await cargarFotosAviso(avisoId);
+    await pintarInstrucciones(avisoId);
+    toast(subidas === 1 ? 'Añadido. El técnico lo verá en su parte.'
+                        : subidas+' añadidos. El técnico los verá en su parte.');
+  }
+}
+
+/* ---- Grabar con el micro ----
+   Se graba aquí mismo, sin salir a otra aplicación: la oficina pulsa, cuenta lo
+   que pasa en treinta segundos y para. Lo que se sube es lo que el navegador
+   sepa grabar; en el iPhone es mp4 y en el resto webm. */
+let GRABANDO = null;
+async function arrancarGrabadora(avisoId){
+  if (GRABANDO) return pararGrabadora();
+  const aviso = document.getElementById('instr-grabando');
+  const boton = document.querySelector('[data-act="instr-grabar"]');
+  if (!navigator.mediaDevices || !window.MediaRecorder)
+    return toast('Este navegador no sabe grabar audio. Súbelo como fichero.');
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch(_){ return toast('No me dejas usar el micrófono. Dale permiso al navegador o sube el audio como fichero.'); }
+  const tipos = ['audio/webm', 'audio/mp4', 'audio/ogg'];
+  const tipo = tipos.find(t => { try { return MediaRecorder.isTypeSupported(t); } catch(_){ return false; } });
+  const rec = new MediaRecorder(stream, tipo ? { mimeType: tipo } : undefined);
+  const trozos = [];
+  const t0 = Date.now();
+  rec.ondataavailable = ev => { if (ev.data && ev.data.size) trozos.push(ev.data); };
+  rec.onstop = async () => {
+    try { stream.getTracks().forEach(t => t.stop()); } catch(_){ }
+    const seg = (Date.now() - t0) / 1000;
+    const ext = (tipo || 'audio/webm').includes('mp4') ? 'm4a'
+              : (tipo || '').includes('ogg') ? 'ogg' : 'webm';
+    const blob = new Blob(trozos, { type: tipo || 'audio/webm' });
+    const file = new File([blob], 'audio.'+ext, { type: blob.type });
+    file.__segundos = seg;
+    GRABANDO = null;
+    if (boton) boton.textContent = 'Grabar un audio';
+    if (aviso) aviso.textContent = '';
+    if (seg < 1) return toast('Ha salido demasiado corto: no se sube nada.');
+    await subirInstruccion(avisoId, [file], 'audio');
+  };
+  GRABANDO = { rec, t0, reloj: null };
+  rec.start();
+  if (boton) boton.textContent = 'Parar y guardar';
+  GRABANDO.reloj = setInterval(() => {
+    if (!aviso || !GRABANDO) return;
+    const sg = Math.round((Date.now() - GRABANDO.t0)/1000);
+    aviso.innerHTML = '<b style="color:var(--mal)">● Grabando… '+
+      Math.floor(sg/60)+':'+String(sg%60).padStart(2,'0')+'</b> · pulsa «Parar y guardar» cuando acabes.';
+    /* Tope de dos minutos: pasado eso ya no es una explicación, es una
+       conversación, y además pesa. */
+    if (sg >= 120) pararGrabadora();
+  }, 500);
+}
+function pararGrabadora(){
+  if (!GRABANDO) return;
+  if (GRABANDO.reloj) clearInterval(GRABANDO.reloj);
+  try { GRABANDO.rec.stop(); } catch(_){ GRABANDO = null; }
+}
+
+/* Lo que ve el técnico en su parte: solo mirar y escuchar. */
+function bloqueInstruccionesParte(a){
+  if (S.sinFotoAviso || S.sinInstrucciones || !a) return '';
+  const xs = instruccionesDeAviso(a.id);
+  if (!xs.length) return '';
+  const fotos = xs.filter(f => !esAudio(f)).length;
+  const audios = xs.length - fotos;
+  const dice = [fotos ? fotos+(fotos===1?' foto':' fotos') : '',
+                audios ? audios+(audios===1?' audio':' audios') : '']
+               .filter(Boolean).join(' y ');
+  return '<div class="grupo"><h3>Lo que hay que hacer</h3>'+
+    '<p class="mini" style="margin:0 0 10px">La oficina te ha dejado '+esc(dice)+
+    ' para que veas a qué vas. Esto no sale en el parte del cliente.</p>'+
+    '<div id="instr-parte" class="fotos"></div></div>';
+}
+async function pintarInstruccionesParte(avisoId){
+  const cont = document.getElementById('instr-parte');
+  if (!cont || !avisoId) return;
+  const xs = instruccionesDeAviso(avisoId);
+  if (!xs.length){ cont.innerHTML = ''; return; }
+  const urls = await Promise.all(xs.map(f =>
+    sb.storage.from('fotos').createSignedUrl(f.ruta, 3600).catch(() => null)));
+  cont.innerHTML = xs.map((f, i) => {
+    const u = urls[i] && urls[i].data ? urls[i].data.signedUrl : '';
+    if (esAudio(f))
+      return '<div class="panel" style="padding:8px;min-width:240px">'+
+        '<div class="fila" style="gap:8px;align-items:center"><b class="mini">Audio de la oficina</b>'+
+        (duracionAudio(f) ? '<span class="chip gris sin">'+esc(duracionAudio(f))+'</span>' : '')+'</div>'+
+        (u ? '<audio controls preload="none" src="'+esc(u)+'" style="width:100%;margin-top:6px"></audio>'
+           : '<p class="mini" style="margin:6px 0 0">No se ha podido abrir.</p>')+'</div>';
+    return '<figure style="margin:0">'+
+      (u ? '<a href="'+esc(u)+'" target="_blank" rel="noopener">'+
+           '<img src="'+esc(u)+'" alt="" loading="lazy"></a>' : '')+'</figure>';
+  }).join('');
+}
+
 function reducir(file, max=1600, calidad=0.82){
   return new Promise((res, rej) => {
     const img = new Image(), url = URL.createObjectURL(file);
@@ -27911,6 +28175,19 @@ dlgForm.addEventListener('change', async e => {
      de la visita Y de su puerta, si la tiene. El tope de diez se comprueba
      ANTES de subir: una foto que se sube y luego se rechaza es tiempo del
      técnico y sitio en el almacén tirados. */
+  /* ---- Lo que hay que hacer: las fotos y audios que pone la oficina
+     (17-12-2026). Van aparte de las del parte: estas las sube la oficina antes
+     de que el técnico vaya, y no salen en el documento del cliente. ---- */
+  if (t.dataset && t.dataset.act === 'instr-foto' && t.files && t.files.length){
+    const ficheros = Array.from(t.files); t.value = '';
+    subirInstruccion(t.dataset.aviso, ficheros, 'foto');
+    return;
+  }
+  if (t.dataset && t.dataset.act === 'instr-audio' && t.files && t.files.length){
+    const ficheros = Array.from(t.files); t.value = '';
+    subirInstruccion(t.dataset.aviso, ficheros, 'audio');
+    return;
+  }
   if (t.dataset && t.dataset.act === 'foto-aviso' && t.files && t.files.length){
     const avisoId = t.dataset.aviso;
     const av = S.avisos.find(x => x.id === avisoId);
@@ -29763,7 +30040,9 @@ function dlgAviso(puertaId, avisoId, clienteId, fecha){
     '<div class="campo full"><label for="a-notas">Lo que el técnico debe saber antes de ir</label>'+
     '<textarea id="a-notas" rows="3" placeholder="Ej.: cliente con contrato, no cobrar. Preguntar por Manuel en portería. Llevar banda de seguridad de 2 m.">'+esc(d.notas_oficina||'')+'</textarea>'+
     '<span class="pista">Esto lo ve el técnico en la asistencia, destacado</span></div>'+
-    '</div></div>';
+    '</div>'+
+    bloqueInstrucciones(d)+
+    '</div>';
 
   h += '<div class="grupo"><h3>Planificación</h3><div class="campos">'+
     /* «Cerrado» NO se puede elegir aquí. Este formulario solo guarda el estado, no
@@ -29846,6 +30125,10 @@ function dlgAviso(puertaId, avisoId, clienteId, fecha){
      la mayoría de las que hay ahora mismo se crearon antes de que esto existiera. */
   else if (!String(a.ruta || '').trim()) setTimeout(rutaDelAviso, 0);
   if (a) setTimeout(() => { pintarPuertasAviso(a.id); pintarRemate(a.id); pintarPerifericos(); }, 0);
+  /* Las fotos y audios que la oficina le deja al técnico. Se traen de la base al
+     abrir, no de lo que hubiera en memoria: otra persona ha podido añadir una
+     desde su puesto mientras este formulario estaba cerrado. (17-12-2026) */
+  if (a) setTimeout(() => { cargarFotosAviso(a.id); }, 0);
   abrirDlg(h, async () => {
     const marcadosTec = [...document.querySelectorAll('.a-tec:checked')].map(x => x.value);
     /* Al crear hay que haber dicho algo: o quién va, o que todavía no se sabe.
@@ -34548,6 +34831,11 @@ function dlgCierre(avisoId, corrigiendo){
   if (!p && a.tipo === 'falso') h += '<p class="mini" style="margin:8px 0 0">Esta asistencia no tiene puerta asignada. '+
     '<button type="button" class="btn sm" data-act="alta-puerta-asis" data-id="'+a.id+'">Dar de alta la puerta</button></p>';
   h += '</div>';
+
+  /* Lo que la oficina le ha dejado para que lo vea antes de ponerse: va aquí,
+     pegado a «dijo el cliente» y a las notas de oficina, porque es lo mismo
+     contado con fotos y con la voz. (17-12-2026) */
+  h += bloqueInstruccionesParte(a);
 
   /* Lo que se entrega al terminar una instalación. Va aquí arriba porque es
      parte del trabajo, no papeleo de después: se prueba con el cliente
@@ -39593,6 +39881,24 @@ dlgForm.addEventListener('click', async e => {
     return;
   }
   /* ---- Los productos en kit (11-12-2026) ---- */
+  /* ---- Lo que hay que hacer: fotos y audios de la oficina (17-12-2026) ----
+     Los dos de elegir fichero van en el escuchador de «change», con los demás
+     inputs de fichero: un input de fichero no avisa al pulsarlo, avisa cuando
+     ya se ha elegido algo. */
+  if (a === 'instr-grabar'){ await arrancarGrabadora(b.dataset.aviso); return; }
+  if (a === 'instr-quitar'){
+    if (!armar(b, 'Confirmar')) return;
+    const f = (S.fotosAviso || []).find(x => x.id === b.dataset.id);
+    try {
+      const { error } = await sb.from('fotos').delete().eq('id', b.dataset.id);
+      if (error) throw error;
+      if (f && f.ruta){ try { await sb.storage.from('fotos').remove([f.ruta]); } catch(_){ } }
+      S.fotosAviso = (S.fotosAviso || []).filter(x => x.id !== b.dataset.id);
+      await pintarInstrucciones(b.dataset.aviso);
+      toast('Quitado.');
+    } catch(e){ fallo(e); }
+    return;
+  }
   if (a === 'x-kit-marcar'){ await marcarArticuloKit(b.dataset.id, !!b.checked); return; }
   /* Crear un kit nuevo con este material dentro, sin tocar el material. (17-12-2026) */
   if (a === 'x-kit-desde'){ cerrarDlg(); dlgKitDesdeArticulo(b.dataset.id); return; }
