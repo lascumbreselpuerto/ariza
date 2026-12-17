@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.17-8
+Versión 2026.12.17-9
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -1301,6 +1301,46 @@ usuario ahí ni lo va a tener. Ya no sale. Los correos internos no cambian.
 **Descargar el presupuesto**: se abre el documento y su navegador lo guarda en
 PDF o lo imprime. Lleva la razón social, el NIF y el domicilio de la empresa, el
 detalle, los totales, las condiciones y la validez. No lleva coste ni margen.
+
+**La portada (17 de diciembre de 2026).** Lo pidió David: «una primera página
+tipo portada, donde tengamos una visual de todo lo que se ha ido haciendo».
+
+Al entrar, la aplicación abre ahora en **Inicio**, y lo que se ve depende de
+quién entra.
+
+**Si entras tú o la oficina:**
+
+- El **margen del año** en grande, con la comparación contra el mismo tramo del
+  año pasado.
+- Facturable, coste, margen sobre la venta y visitas cerradas.
+- **Mes a mes** en columnas: facturable y coste uno al lado del otro. Pasando el
+  ratón por encima (o con el tabulador) sale el dato de los dos. Debajo, **Ver
+  los números** abre la tabla con las cifras exactas.
+- **Ofertas del año**: lo que salió de la casa, lo aceptado, y **dos
+  porcentajes de aceptación**, por número de ofertas y por importe. Los dos se
+  cuentan sobre las que ya tienen respuesta: una oferta que todavía espera no la
+  ha rechazado nadie, y un borrador sin mandar tampoco. Esto no estaba en
+  ninguna parte de la aplicación.
+- **Lo que hay que mirar hoy**: pendiente de facturar, vencido sin cobrar y lo
+  que lleva más de quince días parado.
+
+**Si entra un técnico**, ve su propia portada y **no aparece ni un euro**: las
+visitas que ha cerrado este mes, cómo va respecto al mes pasado, lo que tiene
+para hoy y esta semana, lo que se pasó de fecha y cuántas cerró el mismo día. Y
+su evolución de los últimos seis meses.
+
+Sobre esto último, David pidió «un toque de motivación, sin pasarnos». Por eso
+cada técnico **se compara consigo mismo y nunca con sus compañeros**: no hay
+tabla de quién va primero. Con dos técnicos, un ranking es señalar a uno. Y lo
+que se cuenta son cosas que dependen de él y mejoran con el oficio, no horas ni
+importes.
+
+**Sobre los colores de los gráficos.** El amarillo de la marca no se usa en las
+columnas y es a propósito: sobre blanco no llega al contraste mínimo, y junto al
+grafito la pareja se lee como dos grises para quien no distingue bien los
+colores. Se usan dos tonos comprobados con una herramienta de daltonismo, en
+claro y en oscuro por separado. Y el color nunca va solo: hay leyenda, tabla
+debajo y el dato al pasar por encima.
 
 **Cierre del ejercicio, para la gestoría (17 de diciembre de 2026).** Lo pidió
 David: «además de alguna ayuda para la compañera de oficina que prepara la
