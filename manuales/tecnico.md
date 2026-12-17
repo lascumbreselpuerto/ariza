@@ -31,7 +31,7 @@ El buscador no busca solo en los títulos: busca también dentro del texto, y te
 enseña el trozo donde aparece la palabra para que sepas si te sirve antes de
 abrirlo. Escribe «furgoneta», «dintel» o «acta» y lo verás.
 
-> **Versión de la aplicación que describe este manual: 2026.12.17-5**
+> **Versión de la aplicación que describe este manual: 2026.12.17-6**
 > La tuya la tienes arriba del todo de esta misma pantalla. Si no coinciden, la
 > aplicación te lo dice ahí y hay que avisar a la oficina. Cuando salga la barra
 > amarilla diciendo que hay una versión nueva, dale a **Recargar ahora**.
@@ -1963,6 +1963,23 @@ Si al cerrar te sale un aviso de que un kit no tiene piezas dentro, no es cosa
 tuya: avisa a la oficina para que se las ponga. Mientras no las tenga, de ese
 kit no se descuenta nada.
 
+**Lo que hay que hacer: fotos y audios de la oficina (17 de diciembre de 2026).**
+En el parte, arriba, junto a lo que dijo el cliente, puede salirte un apartado
+**Lo que hay que hacer** con fotos y audios que te ha dejado la oficina: la foto
+del cuadro que hay que cambiar, la del acceso por donde entra la furgoneta, o un
+audio de medio minuto contándote la avería.
+
+Míralo **antes de salir**, con cobertura buena: una foto se abre en el móvil y un
+audio se escucha en el propio parte.
+
+Dos cosas:
+
+- **Eso no sale en el parte del cliente.** Son instrucciones para ti, no prueba
+  del trabajo. Las fotos de la reparación las sigues haciendo tú, en su apartado
+  de siempre.
+- **No las puedes quitar ni cambiar.** Si una foto está mal o falta algo, dilo a
+  la oficina y la cambia ella.
+
 **Un kit puede llevar otro kit dentro (17 de diciembre de 2026).** Por ejemplo
 «puerta corredera automática» = «kit de puerta manual» + «kit de automatismo».
 Para ti no cambia nada: apuntas la puerta y, al cerrar, lo que se descuenta
@@ -2035,4 +2052,4 @@ que mire ahí antes de nada. Puede ser eso.
 
 ---
 
-*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.17-5 de Safe2door*
+*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.17-6 de Safe2door*

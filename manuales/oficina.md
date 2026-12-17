@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.17-5
+Versión 2026.12.17-6
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -1301,6 +1301,42 @@ usuario ahí ni lo va a tener. Ya no sale. Los correos internos no cambian.
 **Descargar el presupuesto**: se abre el documento y su navegador lo guarda en
 PDF o lo imprime. Lleva la razón social, el NIF y el domicilio de la empresa, el
 detalle, los totales, las condiciones y la validez. No lleva coste ni margen.
+
+**Fotos y audios para el técnico (17 de diciembre de 2026).** Lo pidió David:
+«poder añadir un par de fotos o tres, incluso un audio en las asistencias, nos
+ayudaría mucho para que el técnico tenga datos gráficos de la reparación,
+instalación o lo que tenga que hacer en la asistencia asignada».
+
+Está en la ficha de la asistencia, en **Instrucciones de oficina para el
+técnico**, debajo del recuadro de texto de siempre. Tres botones:
+
+- **Añadir fotos.** Las que hagan falta, hasta diez entre fotos y audios. Se
+  reducen solas: el técnico las abre con datos del móvil.
+- **Grabar un audio.** Se graba aquí mismo, sin salir de la aplicación. Pulsas,
+  cuentas la avería hablando y pulsas **Parar y guardar**. Mientras graba se ve
+  el tiempo. Se corta solo a los dos minutos.
+- **Subir un audio** ya grabado, si te lo mandó el cliente por WhatsApp.
+
+Hay que **guardar la asistencia antes**: las fotos se cuelgan de ella, así que
+tiene que existir. En una asistencia nueva el apartado lo dice.
+
+**Vídeo no, y es a propósito.** Un minuto de vídeo de móvil son entre 60 y 150
+MB. Llena el almacén deprisa y, en una nave con mala cobertura, el técnico no
+llega a verlo. Un audio de medio minuto pesa 1 MB y cuenta lo mismo. Si hace
+falta enseñar movimiento, tres fotos y un audio explicándolo suelen bastar.
+
+**Esto no sale en el parte del cliente.** Son dos cosas distintas que conviene no
+confundir:
+
+| | Quién lo pone | Dónde sale |
+|---|---|---|
+| Fotos de la visita | El técnico, mientras trabaja | En el parte del cliente, como prueba de lo hecho |
+| Fotos y audios de instrucciones | La oficina, antes de que vaya | Solo en el parte del técnico |
+
+**El técnico lo ve, no lo pone.** En su parte le sale un apartado **Lo que hay
+que hacer**, junto a «dijo el cliente» y a tus notas, con las fotos y los audios.
+No puede quitarlos ni cambiarlos de sitio: eso lo sostiene la base de datos, no
+la pantalla.
 
 **Dos ofertas iguales, una borrador y otra enviada (17 de diciembre de 2026).**
 Lo encontró David: «no sé por qué pero me parece que al pulsar ver oferta se ha
