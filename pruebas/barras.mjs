@@ -559,8 +559,21 @@ const copias = await T(async () => {
   const fin = txt.indexOf('function fotogramaEnGrises');
   if (ini < 0 || fin < 0 || fin < ini) return { error:'no encuentro el lector único' };
   const dentro = txt.slice(ini, fin);
-  const total = (txt.match(/getUserMedia/g) || []).length;
-  const enElLector = (dentro.match(/getUserMedia/g) || []).length;
+  /* AFINADA EL 17-12-2026. Lo que se vigila es LA CÁMARA: que nadie vuelva a
+     copiar un lector de códigos, que fue el fallo del 08-11-2026. Ese día
+     getUserMedia solo se usaba para la cámara, así que contarlas todas valía.
+     Desde el 17-12 la oficina puede grabar un audio para el técnico, y eso pide
+     getUserMedia({ audio: true }): el micrófono, no la cámara. Contarla como
+     lector era un falso rojo. Así que se cuentan solo las que piden vídeo. */
+  const esDelMicro = (t, i) => /audio\s*:\s*true/.test(t.slice(i, i + 80)) &&
+                               !/video/.test(t.slice(i, i + 80));
+  const cuantas = (t) => {
+    let n = 0, i = t.indexOf('getUserMedia');
+    while (i >= 0){ if (!esDelMicro(t, i)) n++; i = t.indexOf('getUserMedia', i + 1); }
+    return n;
+  };
+  const total = cuantas(txt);
+  const enElLector = cuantas(dentro);
   return { fuera: total - enElLector, total, enElLector };
 });
 paso('la cámara solo se abre dentro del lector único',

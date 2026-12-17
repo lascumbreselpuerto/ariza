@@ -51,7 +51,7 @@ medidas.sql puesta-servicio.sql alta-puerta.sql comercial2.sql perifericos.sql f
 alta-por-bloques.sql elementos-unificados.sql fotos-elemento.sql fotos-hueco.sql \
 cobro-en-obra.sql corregir-parte.sql precio-a-mano.sql revisar-y-cobrar.sql informes-mensuales.sql obra-presupuestada.sql tarifa-cliente.sql \
 presupuesto-por-correo.sql coste-producto.sql sin-dueno-automatico.sql \
-presupuesto-cambios.sql presupuesto-pdf.sql kits.sql marca-propia.sql primer-usuario.sql presupuesto-varios.sql permisos.sql"
+presupuesto-cambios.sql presupuesto-pdf.sql kits.sql marca-propia.sql primer-usuario.sql presupuesto-varios.sql kits-anidados.sql instrucciones-aviso.sql permisos.sql"
 
 echo "── Levantando Postgres ─────────────────────────"
 su postgres -s /bin/bash -c "$PGBIN/pg_ctl -D $PGD stop -m immediate" >/dev/null 2>&1
@@ -394,6 +394,42 @@ if [ "$fallos" -eq 0 ] && [ -f "$AQUI/sql/kits-pruebas.sql" ]; then
     fallos=$((fallos+1))
     echo " FALLA los productos en kit:"
     grep -a -m3 -E "ERROR|EXCEPTION" /tmp/kits-pruebas.log | sed 's/^/         /'
+  fi
+fi
+
+# Un kit dentro de otro. Lo que se vigila: que la puerta corredera con su
+# automatismo dentro calcule el coste sumando los dos niveles, que al subir el
+# precio del motor suba tambien el kit de dos niveles arriba, que del almacen
+# salgan las piezas de verdad y no los kits intermedios, y que los bucles sigan
+# prohibidos. Se anade el 18-12-2026, el dia que se levanto la prohibicion de
+# anidar que se habia puesto el 11-12 por comodidad de programacion.
+if [ "$fallos" -eq 0 ] && [ -f "$AQUI/sql/kits-anidados-pruebas.sql" ]; then
+  echo ""
+  echo "-- Un kit dentro de otro ----------------------"
+  if $PSQL -f "$AQUI/sql/kits-anidados-pruebas.sql" > /tmp/kits-anidados.log 2>&1; then
+    grep -a "NOTICE" /tmp/kits-anidados.log | sed 's/^psql:[^ ]* //; s/^NOTICE:  /  OK   /'
+  else
+    fallos=$((fallos+1))
+    echo " FALLA un kit dentro de otro:"
+    grep -a -m3 -E "ERROR|EXCEPTION" /tmp/kits-anidados.log | sed 's/^/         /'
+  fi
+fi
+
+# Lo que hay que hacer: las fotos y audios que la oficina le deja al tecnico
+# antes de ir. Lo que se vigila: que la etapa nueva se admita y una inventada
+# no, que vídeo no sea una clase válida (David: fotos y audio, nada de vídeo),
+# que las instrucciones las ponga y las quite SOLO la oficina, que el tecnico
+# siga pudiendo hacer sus fotos del parte, y que una instruccion no acabe
+# saliendo en el parte que firma el cliente. Se anade el 17-12-2026.
+if [ "$fallos" -eq 0 ] && [ -f "$AQUI/sql/instrucciones-pruebas.sql" ]; then
+  echo ""
+  echo "-- Lo que hay que hacer: fotos y audios -------"
+  if $PSQL -f "$AQUI/sql/instrucciones-pruebas.sql" > /tmp/instrucciones.log 2>&1; then
+    grep -a "NOTICE" /tmp/instrucciones.log | sed 's/^psql:[^ ]* //; s/^NOTICE:  /  OK   /'
+  else
+    fallos=$((fallos+1))
+    echo " FALLA lo que hay que hacer:"
+    grep -a -m3 -E "ERROR|EXCEPTION" /tmp/instrucciones.log | sed 's/^/         /'
   fi
 fi
 
