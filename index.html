@@ -2558,7 +2558,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.17-7';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.17-8';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -5933,6 +5933,207 @@ function compara(ahora, antes){
            clase: d >= 0 ? 'bien' : 'mal' };
 }
 
+/* ================================================================
+   EL CIERRE DEL EJERCICIO (17-12-2026)
+
+   DAVID: «además de alguna ayuda para la compañera de oficina que prepara la
+   documentación fiscal para entregar a la gestoría».
+
+   Qué hace falta a 31 de diciembre, y por qué:
+
+     · LO QUE CRUZA EL AÑO. Una visita cerrada en noviembre y sin facturar en
+       enero sigue sin facturar, y su IVA se devenga cuando se hizo el trabajo,
+       no cuando a uno le venga bien emitir la factura. Es lo primero que hay
+       que mirar antes de cerrar.
+     · LO COBRADO EN OBRA SIN FACTURA. Dinero que entró y factura que no salió.
+       Es lo más urgente de los tres: hay IVA cobrado sin declarar.
+     · LOS CLIENTES QUE PASAN DE 3.005,06 €. Es el umbral del modelo 347, la
+       declaración de operaciones con terceros. La aplicación NO presenta nada:
+       da el listado para que la gestoría decida qué entra y qué no.
+
+   Lo que esto NO es: ni una declaración, ni un cálculo fiscal. Es la lista de
+   lo que hay que mirar, con los números que la aplicación conoce. Quien decide
+   es la gestoría.
+   ================================================================ */
+const UMBRAL_347 = 3005.06;
+/* El total con IVA de una visita. El 347 va con el IVA dentro, no con la base.
+   Se usa el tipo de las tarifas: si algún día hay varios tipos por línea, esto
+   habrá que afinarlo y el panel lo advierte. */
+function totalConIva(v){
+  const base = +(v || {}).imp_total || 0;
+  const iva = +((S.tarifas || {}).iva) || 0;
+  return Math.round(base * (1 + iva / 100) * 100) / 100;
+}
+/* La fecha con la que cuenta una visita para lo fiscal: la de la factura si la
+   tiene, y si no la del cierre del trabajo. Se dice cuál se ha usado, porque no
+   es lo mismo y la gestoría tiene que saberlo. */
+function fechaFiscal(a, v){
+  const f = v && v.facturado_el ? String(v.facturado_el) : '';
+  return f ? { fecha: f.slice(0, 10), de:'factura' }
+           : { fecha: String(a.cerrado || '').slice(0, 10), de:'cierre' };
+}
+const trimestreDe = f => 'T' + (Math.floor((Number(String(f).slice(5, 7)) - 1) / 3) + 1);
+
+/* Las visitas del ejercicio que se cerraron y no están facturadas. No entran
+   las anuladas (no se hicieron), ni las marcadas «no se factura», ni las que
+   son de una obra cuyo importe va volcado en otra visita. */
+function pendientesDelEjercicio(anio){
+  return (S.avisos || [])
+    .filter(a => a.cerrado && !a.anulada &&
+                 String(mesDe(a.cerrado)).slice(0, 4) === String(anio))
+    .filter(a => {
+      const v = valoracionDe(a.id);
+      if (!v || v.facturado || v.no_facturar || a.sin_cargo) return false;
+      if (!S.sinObraPresu && v.obra_presupuesto && !v.obra_factura) return false;
+      return true;
+    })
+    .sort((x, y) => String(x.cerrado) < String(y.cerrado) ? -1 : 1);
+}
+
+/* Lo que cada cliente ha movido en el año, con IVA, y por trimestres. Sirve
+   para el 347 y para saber quién es quién en la cartera. */
+function movimientoPorCliente(anio){
+  const por = {};
+  (S.avisos || []).forEach(a => {
+    if (!a.cerrado || a.anulada) return;
+    const v = valoracionDe(a.id);
+    if (!v || v.no_facturar || a.sin_cargo) return;
+    /* ---- Lo que no puede sumar aquí (17-12-2026) ----
+       Una visita de una obra presupuestada cuyo importe va volcado en OTRA
+       visita de la misma obra vale su parte, pero facturarse se factura una
+       sola vez. Si sumara, el cliente aparecería con más movimiento del que
+       ha tenido, y en un listado del 347 eso es declarar de más.
+       Lo cazó la prueba: el cliente salía con 5.200 € donde tenía 4.500. */
+    if (!S.sinObraPresu && v.obra_presupuesto && !v.obra_factura) return;
+    const ff = fechaFiscal(a, v);
+    if (String(ff.fecha).slice(0, 4) !== String(anio)) return;
+    const pu = a.puerta_id ? puertaDe(a.puerta_id) : null;
+    const cliId = a.cliente_id || (pu && pu.cliente_id) || null;
+    const cli = cliId ? clienteDe(cliId) : null;
+    const clave = cliId || ('sin:'+nombreCliente(a));
+    if (!por[clave])
+      por[clave] = { id: cliId, nombre: (cli && cli.nombre) || nombreCliente(a),
+                     nif: (cli && cli.nif) || '', total: 0, visitas: 0,
+                     sinFactura: 0, T1:0, T2:0, T3:0, T4:0, porCierre: 0 };
+    const x = por[clave];
+    const imp = totalConIva(v);
+    x.total += imp;
+    x.visitas++;
+    x[trimestreDe(ff.fecha)] += imp;
+    if (!v.facturado) x.sinFactura += imp;
+    if (ff.de === 'cierre') x.porCierre++;
+  });
+  const r = n => Math.round(n * 100) / 100;
+  return Object.values(por).map(x => Object.assign(x, {
+    total: r(x.total), sinFactura: r(x.sinFactura),
+    T1: r(x.T1), T2: r(x.T2), T3: r(x.T3), T4: r(x.T4) }))
+    .sort((p, q) => q.total - p.total);
+}
+
+/* El panel. Tres bloques y tres ficheros: lo que cruza el año, lo cobrado sin
+   factura y los clientes del umbral. */
+function panelCierreEjercicio(anio){
+  const pend = pendientesDelEjercicio(anio);
+  const cobradasSinFactura = pend.filter(a => a.cobrado);
+  const movs = movimientoPorCliente(anio);
+  const del347 = movs.filter(x => x.total > UMBRAL_347);
+  const sumaPend = pend.reduce((t, a) => t + totalConIva(valoracionDe(a.id)), 0);
+  const sumaCobr = cobradasSinFactura.reduce((t, a) => t + totalConIva(valoracionDe(a.id)), 0);
+  const esteAnio = String(anio) === String(mesActual()).slice(0, 4);
+
+  let h = '<div class="panel"><div class="panel-h"><h3>Cierre de '+esc(anio)+
+    ', para la gestoría</h3>'+
+    (pend.length ? '<span class="chip aviso sin">'+pend.length+' sin facturar</span>' : '')+
+    '</div>'+
+    '<p class="mini" style="margin:0 0 10px">Lo que hay que mirar antes de dar el año por '+
+    'cerrado. <b>Esto no es una declaración ni un cálculo fiscal</b>: son los números que la '+
+    'aplicación conoce, para que la gestoría decida. Los importes van con IVA, que es como se '+
+    'miran estas cosas.</p>';
+
+  h += '<div class="cifras">'+
+    '<div class="cifra'+(pend.length ? ' mal' : '')+'"><b>'+eur(sumaPend)+'</b>'+
+      '<span>Cerrado en '+esc(anio)+' y sin facturar</span></div>'+
+    '<div class="cifra'+(cobradasSinFactura.length ? ' mal' : '')+'"><b>'+eur(sumaCobr)+'</b>'+
+      '<span>Cobrado en obra sin factura</span></div>'+
+    '<div class="cifra"><b>'+del347.length+'</b>'+
+      '<span>Clientes por encima de '+eur(UMBRAL_347)+'</span></div>'+
+    '</div>';
+
+  /* 1. Lo que cruza el año */
+  if (pend.length){
+    h += '<div class="grupo" style="margin-top:12px"><h4 style="margin:0 0 6px">'+
+      'Cerrado y sin facturar</h4>'+
+      '<p class="mini" style="margin:0 0 8px">'+
+      (esteAnio
+        ? 'Si llega el 31 de diciembre sin factura, el trabajo se hizo en '+esc(anio)+
+          ' y su IVA es de '+esc(anio)+', se facture cuando se facture. Esto es lo primero '+
+          'que hay que resolver.'
+        : 'Visitas de '+esc(anio)+' que siguen sin factura.')+'</p>'+
+      '<div class="tabla-wrap"><table class="tabla"><thead><tr>'+
+      '<th style="width:94px">Cerrada</th><th>Cliente</th><th>Qué fue</th>'+
+      '<th class="num" style="width:110px">Con IVA</th><th style="width:88px"></th>'+
+      '</tr></thead><tbody>';
+    pend.slice(0, 60).forEach(a => {
+      const v = valoracionDe(a.id) || {};
+      h += '<tr><td>'+esc(fechaCorta(a.cerrado))+'</td>'+
+        '<td>'+esc(nombreCliente(a))+'</td>'+
+        '<td>'+esc(tipoAsis(a))+(a.cobrado
+          ? ' <span class="chip aviso sin">cobrado en obra</span>' : '')+'</td>'+
+        '<td class="num">'+eur(totalConIva(v))+'</td>'+
+        '<td><button type="button" class="btn sm plana" data-act="asis-abrir" '+
+          'data-id="'+esc(a.id)+'">Abrir</button></td></tr>';
+    });
+    h += '</tbody></table></div>'+
+      (pend.length > 60 ? '<p class="mini" style="margin:6px 0 0">Se enseñan 60 de '+
+        pend.length+'. En el fichero van todas.</p>' : '')+
+      '<div class="fila" style="margin-top:8px"><span class="sp"></span>'+
+      '<button class="btn sm" data-act="cierre-pendientes" data-anio="'+esc(anio)+'">'+
+      'Bajar en fichero</button></div></div>';
+  } else {
+    h += '<div class="sin-ficha" style="margin-top:12px">Todo lo que se cerró en '+esc(anio)+
+      ' está facturado o marcado como no facturable. Eso es justo lo que se quiere ver aquí.</div>';
+  }
+
+  /* 2. Los clientes del umbral */
+  if (del347.length){
+    h += '<div class="grupo" style="margin-top:12px"><h4 style="margin:0 0 6px">'+
+      'Clientes por encima de '+eur(UMBRAL_347)+' en '+esc(anio)+'</h4>'+
+      '<p class="mini" style="margin:0 0 8px">Es el umbral del modelo 347. La aplicación no '+
+      'presenta nada: este listado es para que la gestoría decida qué entra. Van por trimestres '+
+      'porque así lo piden. Se cuenta por la fecha de la factura, y cuando una visita todavía no '+
+      'la tiene, por la del cierre: esas van señaladas.</p>'+
+      '<div class="tabla-wrap"><table class="tabla"><thead><tr>'+
+      '<th>Cliente</th><th>NIF</th><th class="num">T1</th><th class="num">T2</th>'+
+      '<th class="num">T3</th><th class="num">T4</th><th class="num">Total</th>'+
+      '</tr></thead><tbody>';
+    del347.forEach(x => {
+      h += '<tr><td>'+esc(x.nombre)+
+        (x.porCierre ? ' <span class="chip aviso sin">'+x.porCierre+' sin factura</span>' : '')+
+        '</td>'+
+        '<td>'+(x.nif ? esc(x.nif) : '<span class="chip aviso sin">falta</span>')+'</td>'+
+        '<td class="num">'+eur(x.T1)+'</td><td class="num">'+eur(x.T2)+'</td>'+
+        '<td class="num">'+eur(x.T3)+'</td><td class="num">'+eur(x.T4)+'</td>'+
+        '<td class="num"><b>'+eur(x.total)+'</b></td></tr>';
+    });
+    h += '</tbody></table></div>';
+    const sinNif = del347.filter(x => !x.nif);
+    if (sinNif.length)
+      h += '<p class="mini" style="margin:6px 0 0;color:var(--mal)"><b>'+sinNif.length+
+        ' sin NIF.</b> Sin NIF no se puede declarar a un cliente en el 347: '+
+        esc(sinNif.slice(0, 3).map(x => x.nombre).join(', '))+
+        (sinNif.length > 3 ? ' y '+(sinNif.length-3)+' más' : '')+'.</p>';
+    h += '<div class="fila" style="margin-top:8px"><span class="sp"></span>'+
+      '<button class="btn sm" data-act="cierre-347" data-anio="'+esc(anio)+'">'+
+      'Bajar en fichero</button></div></div>';
+  }
+
+  h += '<p class="mini" style="margin:10px 0 0">El IVA que se aplica aquí es el de '+
+    'Equipo → Tarifas'+((S.tarifas || {}).iva ? ' ('+(+S.tarifas.iva)+' %)' : '')+
+    ', el mismo para todo. Si alguna vez facturas a dos tipos distintos, dilo y se separa.</p>'+
+    '</div>';
+  return h;
+}
+
 function vistaGestion(){
   const mes = S.mesGestion || mesActual();
   // Una visita anulada no se hizo: no entra en facturación, coste ni margen.
@@ -6178,6 +6379,9 @@ function vistaGestion(){
         'Mandarme los partes eliminados</button></div>')+
       '</div>';
   }
+
+  /* ---- El cierre del ejercicio, para la gestoría (17-12-2026) ---- */
+  h += panelCierreEjercicio(anio);
 
   /* ---- De «Pendiente de facturar» a «Facturado» (30-11-2026) ----
      David: «Cerrados y pendiente de facturar es prácticamente lo mismo […] en
@@ -33591,6 +33795,61 @@ async function documentoPropuestaFactura(avisoId){
    las líneas de una misma visita se agrupan solas en el programa que sea. Va
    en CSV con punto y coma, que es lo que abre Excel en español sin pelearse,
    y con los números en coma decimal por lo mismo. */
+/* ---- Lo que se cerró en el año y no se ha facturado ----
+   Para que la oficina lo tenga en una hoja y lo vaya tachando, y para que la
+   gestoría vea qué va a entrar tarde y por qué. (17-12-2026) */
+function bajarCierrePendientes(anio){
+  const pend = pendientesDelEjercicio(anio);
+  if (!pend.length) return toast('No hay nada sin facturar en '+anio+'.');
+  const num = n => String(Math.round((+n || 0) * 100) / 100).replace('.', ',');
+  const txt = x => { const t = String(x == null ? '' : x).replace(/"/g, '""');
+                     return /[;"\n]/.test(t) ? '"'+t+'"' : t; };
+  const iva = +((S.tarifas || {}).iva) || 0;
+  const filas = [['cerrada','cliente','nif','tipo','descripcion','base_sin_iva',
+                  'iva_pct','total_con_iva','cobrado_en_obra','forma_cobro','parte']];
+  pend.forEach(a => {
+    const v = valoracionDe(a.id) || {};
+    const pu = a.puerta_id ? puertaDe(a.puerta_id) : null;
+    const cli = a.cliente_id ? clienteDe(a.cliente_id)
+              : (pu && pu.cliente_id ? clienteDe(pu.cliente_id) : null);
+    filas.push([
+      String(a.cerrado || '').slice(0, 10),
+      (cli && cli.nombre) || nombreCliente(a),
+      (cli && cli.nif) || '',
+      tipoAsis(a),
+      String(a.trabajo || a.descripcion || '').replace(/\s+/g, ' ').slice(0, 160),
+      num(v.imp_total), num(iva), num(totalConIva(v)),
+      a.cobrado ? 'si' : 'no',
+      a.cobrado ? (a.cobro_forma || '') : '',
+      'V-'+String(a.id).slice(0, 8),
+    ]);
+  });
+  const csv = '\ufeff' + filas.map(f => f.map(txt).join(';')).join('\r\n');
+  bajarFichero(new Blob([csv], { type:'text/csv;charset=utf-8' }),
+    'sin-facturar-'+anio+'.csv');
+  toast(pend.length+' visita'+(pend.length===1?'':'s')+' sin facturar de '+anio+'.');
+}
+
+/* ---- Los clientes por encima del umbral del 347 ----
+   Con el desglose por trimestres, que es como lo piden. La aplicación no
+   presenta nada: esto es el apoyo para la gestoría. (17-12-2026) */
+function bajarCierre347(anio){
+  const movs = movimientoPorCliente(anio).filter(x => x.total > UMBRAL_347);
+  if (!movs.length)
+    return toast('Ningún cliente pasa de '+eur(UMBRAL_347)+' en '+anio+'.');
+  const num = n => String(Math.round((+n || 0) * 100) / 100).replace('.', ',');
+  const txt = x => { const t = String(x == null ? '' : x).replace(/"/g, '""');
+                     return /[;"\n]/.test(t) ? '"'+t+'"' : t; };
+  const filas = [['cliente','nif','T1','T2','T3','T4','total_anual_con_iva',
+                  'visitas','importe_sin_factura_todavia','visitas_sin_factura']];
+  movs.forEach(x => filas.push([x.nombre, x.nif, num(x.T1), num(x.T2), num(x.T3),
+    num(x.T4), num(x.total), x.visitas, num(x.sinFactura), x.porCierre]));
+  const csv = '\ufeff' + filas.map(f => f.map(txt).join(';')).join('\r\n');
+  bajarFichero(new Blob([csv], { type:'text/csv;charset=utf-8' }),
+    'clientes-347-'+anio+'.csv');
+  toast(movs.length+' cliente'+(movs.length===1?'':'s')+' por encima del umbral.');
+}
+
 async function exportarFacturacion(avisos, yaFacturado){
   if (!avisos || !avisos.length) return toast('No hay nada que exportar.');
   const ids = avisos.map(a => a.id);
@@ -37979,6 +38238,11 @@ raiz.addEventListener('click', async e => {
     S.tab = 'realizadas'; S.histTipo = ''; S.histArchivadas = false;
     pintar(); window.scrollTo({ top: 0 });
   }
+  /* ---- Los dos ficheros del cierre (17-12-2026) ----
+     Van en CSV con punto y coma y con el BOM delante, como los demás de la
+     aplicación: así Excel los abre con las tildes bien y sin preguntar nada. */
+  else if (a === 'cierre-pendientes'){ bajarCierrePendientes(b.dataset.anio); return; }
+  else if (a === 'cierre-347'){ bajarCierre347(b.dataset.anio); return; }
   else if (a === 'exportar-facturar'){
     /* Lo mismo que se está viendo en la lista: lo cerrado sin facturar, y sin
        lo que se decidió no facturar ni lo que ya va dentro de una obra. El
