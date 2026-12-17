@@ -2558,7 +2558,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.17-6';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.17-7';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -5886,13 +5886,68 @@ function panelInstalacion(){
 }
 
 /* ---- Gestión (solo administrador) ---- */
+/* ---- El ejercicio (17-12-2026) ----
+   DAVID: «tenemos que ir teniendo en cuenta que dentro de poco pasamos de año y
+   que el programa deberá de separar el año anterior del que comienza».
+
+   Lo que ya había: el acumulado del año del mes que se estuviera mirando. Lo
+   que faltaba: poder elegir el año (en enero, para ver cómo acabó el anterior
+   hay que poder ir a él) y, sobre todo, comparar. Un facturable de 40.000 € no
+   dice nada solo; dice algo al lado de lo que iba el año pasado por estas
+   fechas.
+
+   La comparación se hace HASTA EL MISMO MES, no contra el año entero: en marzo,
+   enero-marzo de este año contra enero-marzo del pasado. Comparar tres meses
+   contra doce sería decir que se va mucho peor cada enero. */
+function aniosConVisitas(){
+  const hoy = String(mesActual()).slice(0, 4);
+  const xs = (S.avisos || [])
+    .filter(a => a.cerrado && !a.anulada)
+    .map(a => String(mesDe(a.cerrado)).slice(0, 4))
+    .filter(x => /^\d{4}$/.test(x));
+  const set = [...new Set(xs.concat([hoy]))].sort().reverse();
+  return set;
+}
+/* Las cuatro cifras de un montón de visitas, en un sitio: se piden para el mes,
+   para el año, para el año pasado y para cada mes de la tabla. */
+function cifrasDeVisitas(avisos){
+  const v = a => valoracionDe(a.id);
+  let facturable = 0, coste = 0, margen = 0;
+  (avisos || []).forEach(a => {
+    const x = v(a); if (!x) return;
+    facturable += +x.imp_total || 0;
+    coste      += +x.coste_total || 0;
+    margen     += +x.margen || 0;
+  });
+  const r = n => Math.round(n * 100) / 100;
+  return { n: (avisos || []).length, facturable: r(facturable),
+           coste: r(coste), margen: r(margen) };
+}
+/* «+12 %», «-8 %» o «—» cuando no hay con qué comparar (el primer año no tiene
+   año anterior, y dividir entre cero no es un porcentaje). */
+function compara(ahora, antes){
+  if (!antes) return { txt:'sin año anterior con que comparar', clase:'gris' };
+  const d = (ahora - antes) / Math.abs(antes) * 100;
+  const signo = d >= 0 ? '+' : '';
+  return { txt: signo + (Math.round(d * 10) / 10).toString().replace('.', ',') + ' %',
+           clase: d >= 0 ? 'bien' : 'mal' };
+}
+
 function vistaGestion(){
   const mes = S.mesGestion || mesActual();
   // Una visita anulada no se hizo: no entra en facturación, coste ni margen.
   const cerradas = S.avisos.filter(a => a.cerrado && !a.anulada);
   const delMes = cerradas.filter(a => mesDe(a.cerrado) === mes);
-  const meses = [...new Set(cerradas.map(a => mesDe(a.cerrado)))].sort().reverse().slice(0, 18);
-  if (!meses.includes(mes)) meses.unshift(mes);
+  /* El año que se está mirando. Se elige arriba y manda sobre la lista de
+     meses: en enero de 2027, para ver cómo acabó 2026 se elige 2026 y salen sus
+     doce meses, no los dieciocho últimos mezclando ejercicios. (17-12-2026) */
+  const anio = S.anioGestion || String(mes).slice(0, 4);
+  const anios = aniosConVisitas();
+  const mesesDelAnio = [...new Set(cerradas.map(a => mesDe(a.cerrado)))]
+    .filter(m => String(m).slice(0, 4) === anio).sort().reverse();
+  const meses = mesesDelAnio.slice();
+  if (String(mes).slice(0, 4) === anio && !meses.includes(mes)) meses.unshift(mes);
+  if (!meses.length) meses.push(anio+'-12');
 
   const con = a => valoracionDe(a.id);
   const suma = (arr, campo) => arr.reduce((t, a) => { const v = con(a); return t + (v ? +v[campo] : 0); }, 0);
@@ -5976,6 +6031,10 @@ function vistaGestion(){
   h += '<div class="fila"><div><h2 style="font-size:20px">Gestión</h2>'+
        '<p class="mini" style="margin:2px 0 0">Lo que ves aquí no lo ven los técnicos.</p></div>'+
        '<span class="sp"></span>'+
+       /* Primero el año y luego el mes, en ese orden, que es como se busca:
+          «cómo fue 2026» y después «y en marzo». (17-12-2026) */
+       '<select id="g-anio" data-act="gestion-anio" style="padding:6px 9px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font-size:14px">'+
+       anios.map(x => '<option value="'+x+'"'+(x===anio?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select>'+
        '<select id="g-mes" data-act="gestion-mes" style="padding:6px 9px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font-size:14px">'+
        meses.map(m => '<option value="'+m+'"'+(m===mes?' selected':'')+'>'+esc(nombreMes(m))+'</option>').join('')+'</select>'+
        '<button class="btn" data-act="tarifas">Tarifas</button></div>';
@@ -6029,33 +6088,96 @@ function vistaGestion(){
        'después de pagar las horas, el desplazamiento y el material. No confundir con el recargo sobre el coste del material.</p>';
   /* El acumulado del año, debajo del mes y con el mismo formato: lo que hace
      falta para decidir una tarifa o un sueldo. (27-11-2026) */
-  h += '<div class="panel"><div class="panel-h"><h3>Acumulado de '+esc(anioMes)+'</h3>'+
-    '<span class="mini">'+delAnio.length+' visita'+(delAnio.length===1?'':'s')+' cerrada'+
-    (delAnio.length===1?'':'s')+'</span></div>'+
-    '<div class="cifras">'+
-    '<div class="cifra"><b>'+eur(facturableAnio)+'</b><span>Facturable del año, sin IVA</span></div>'+
-    '<div class="cifra"><b>'+eur(costeAnio)+'</b><span>Coste del año</span></div>'+
-    '<div class="cifra'+(margenAnio < 0 ? ' mal' : '')+'"><b>'+eur(margenAnio)+'</b>'+
-    '<span>Margen del año · '+pct(margenAnio, facturableAnio)+'</span></div>'+
-    '</div>'+
-    '<p class="mini" style="margin:8px 0 0">Suma todas las visitas cerradas de '+esc(anioMes)+
-    ', estén facturadas o no, y las anuladas quedan fuera porque no se hicieron. '+
-    'Es el año del mes que estás mirando arriba, no el de hoy.</p>'+
-    /* ---- Los dos informes al administrador (27-11-2026) ----
-       David: «también se enviará por correo al administrador los resultados de
-       los márgenes mensualmente [...] en documentos diferentes y correos
-       diferentes». Salen solos el día 1 con el mes cerrado; estos botones son
-       para mandarlos cuando se quiera, con el mes que esté elegido arriba. */
-    (S.sinInformes || !esAdmin() ? '' :
-      '<div class="fila" style="gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:10px;'+
-      'border-top:1px solid var(--line)">'+
-      '<span class="mini sp">Los dos informes salen solos el día 1 de cada mes, con el mes que '+
-      'acaba de cerrarse. Desde aquí se mandan cuando quieras, con '+esc(nombreMes(mes))+'.</span>'+
-      '<button class="btn sm plana" data-act="informe-margen" data-mes="'+esc(mes)+'">'+
-      'Mandarme el margen</button>'+
-      '<button class="btn sm plana" data-act="informe-eliminados" data-mes="'+esc(mes)+'">'+
-      'Mandarme los partes eliminados</button></div>')+
-    '</div>';
+  /* ---- El ejercicio, con el año anterior al lado (17-12-2026) ----
+     Sustituye al «Acumulado del año» del 27-11-2026, que daba las tres cifras
+     sin nada con que compararlas. */
+  {
+    const delAnioEj = cerradas.filter(a => String(mesDe(a.cerrado)).slice(0, 4) === anio);
+    const cEj = cifrasDeVisitas(delAnioEj);
+    /* Hasta el mes que se está mirando, y lo mismo del año pasado. */
+    const hasta = (an) => cerradas.filter(a => {
+      const m = String(mesDe(a.cerrado));
+      return m.slice(0, 4) === String(an) && m <= String(an)+'-'+String(mes).slice(5, 7);
+    });
+    const anioAntes = String(Number(anio) - 1);
+    const cHasta  = cifrasDeVisitas(hasta(anio));
+    const cAntes  = cifrasDeVisitas(hasta(anioAntes));
+    const hayAntes = cAntes.n > 0;
+    const cmpF = compara(cHasta.facturable, cAntes.facturable);
+    const cmpM = compara(cHasta.margen, cAntes.margen);
+
+    h += '<div class="panel"><div class="panel-h"><h3>El ejercicio '+esc(anio)+'</h3>'+
+      '<span class="mini">'+cEj.n+' visita'+(cEj.n===1?'':'s')+' cerrada'+
+      (cEj.n===1?'':'s')+' en todo el año</span></div>'+
+      '<div class="cifras">'+
+      '<div class="cifra"><b>'+eur(cEj.facturable)+'</b><span>Facturable del año, sin IVA</span></div>'+
+      '<div class="cifra"><b>'+eur(cEj.coste)+'</b><span>Coste del año</span></div>'+
+      '<div class="cifra'+(cEj.margen < 0 ? ' mal' : '')+'"><b>'+eur(cEj.margen)+'</b>'+
+      '<span>Margen del año · '+pct(cEj.margen, cEj.facturable)+'</span></div>'+
+      '</div>';
+
+    /* La comparación, que es lo que convierte un número en una noticia. */
+    h += '<div class="nota-oficina" style="margin:10px 0 0">'+
+      '<b>De enero a '+esc(nombreMes(String(anio)+'-'+String(mes).slice(5, 7)).split(' ')[0])+
+      ':</b> '+
+      (hayAntes
+        ? 'facturable '+eur(cHasta.facturable)+' frente a '+eur(cAntes.facturable)+' en '+
+          esc(anioAntes)+' <span class="chip '+cmpF.clase+' sin">'+esc(cmpF.txt)+'</span>'+
+          ' · margen '+eur(cHasta.margen)+' frente a '+eur(cAntes.margen)+
+          ' <span class="chip '+cmpM.clase+' sin">'+esc(cmpM.txt)+'</span>'
+        : 'facturable '+eur(cHasta.facturable)+' y margen '+eur(cHasta.margen)+
+          '. No hay datos de '+esc(anioAntes)+' con que compararlo.')+
+      '</div>';
+
+    /* Mes a mes del ejercicio, con el mismo mes del año pasado al lado. Es la
+       tabla que se mira para ver si un mal mes es del mes o del año. */
+    if (mesesDelAnio.length){
+      const dosCifras = n => String(n).padStart(2, '0');
+      h += '<div class="tabla-wrap" style="margin-top:12px"><table class="tabla"><thead><tr>'+
+        '<th>Mes</th><th class="num">Facturable</th><th class="num">Coste</th>'+
+        '<th class="num">Margen</th><th class="num">%</th>'+
+        '<th class="num">'+esc(anioAntes)+'</th></tr></thead><tbody>';
+      for (let i = 1; i <= 12; i++){
+        const mm = anio+'-'+dosCifras(i);
+        const deEste = cerradas.filter(a => mesDe(a.cerrado) === mm);
+        if (!deEste.length) continue;
+        const c = cifrasDeVisitas(deEste);
+        const cAnt = cifrasDeVisitas(cerradas.filter(a =>
+          mesDe(a.cerrado) === anioAntes+'-'+dosCifras(i)));
+        const cmp = compara(c.facturable, cAnt.facturable);
+        h += '<tr'+(mm === mes ? ' style="font-weight:600"' : '')+'>'+
+          '<td>'+esc(nombreMes(mm))+'</td>'+
+          '<td class="num">'+eur(c.facturable)+'</td>'+
+          '<td class="num">'+eur(c.coste)+'</td>'+
+          '<td class="num'+(c.margen < 0 ? ' mal' : '')+'">'+eur(c.margen)+'</td>'+
+          '<td class="num">'+pct(c.margen, c.facturable)+'</td>'+
+          '<td class="num">'+(cAnt.n
+            ? eur(cAnt.facturable)+' <span class="mini '+cmp.clase+'">'+esc(cmp.txt)+'</span>'
+            : '<span class="mini">—</span>')+'</td></tr>';
+      }
+      h += '</tbody></table></div>';
+    }
+
+    h += '<p class="mini" style="margin:8px 0 0">Suma las visitas cerradas de '+esc(anio)+
+      ', estén facturadas o no; las anuladas quedan fuera porque no se hicieron. '+
+      'La comparación va hasta el mismo mes del año pasado, no contra el año entero: '+
+      'comparar tres meses con doce diría que se va peor cada enero.</p>'+
+      /* ---- Los dos informes al administrador (27-11-2026) ----
+         David: «también se enviará por correo al administrador los resultados de
+         los márgenes mensualmente [...] en documentos diferentes y correos
+         diferentes». Salen solos el día 1 con el mes cerrado; estos botones son
+         para mandarlos cuando se quiera, con el mes que esté elegido arriba. */
+      (S.sinInformes || !esAdmin() ? '' :
+        '<div class="fila" style="gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:10px;'+
+        'border-top:1px solid var(--line)">'+
+        '<span class="mini sp">Los dos informes salen solos el día 1 de cada mes, con el mes que '+
+        'acaba de cerrarse. Desde aquí se mandan cuando quieras, con '+esc(nombreMes(mes))+'.</span>'+
+        '<button class="btn sm plana" data-act="informe-margen" data-mes="'+esc(mes)+'">'+
+        'Mandarme el margen</button>'+
+        '<button class="btn sm plana" data-act="informe-eliminados" data-mes="'+esc(mes)+'">'+
+        'Mandarme los partes eliminados</button></div>')+
+      '</div>';
+  }
 
   /* ---- De «Pendiente de facturar» a «Facturado» (30-11-2026) ----
      David: «Cerrados y pendiente de facturar es prácticamente lo mismo […] en
@@ -38970,6 +39092,21 @@ raiz.addEventListener('change', e => {
   if (e.target.dataset.act === 'cal-tec'){ S.calTec = e.target.value; pintar(); return; }
   if (e.target.dataset.act === 'guion-tipo'){ S.guionTipo = e.target.value; pintar(); return; }
   if (e.target.dataset.act === 'gestion-mes'){ S.mesGestion = e.target.value; pintar(); return; }
+  /* Al cambiar de año se va al último mes CON DATOS de ese año: si se elige
+     2026 estando en enero de 2027, lo que se quiere ver es diciembre, no un
+     enero de 2026 que además no está en la lista. (17-12-2026) */
+  if (e.target.dataset.act === 'gestion-anio'){
+    const an = e.target.value;
+    S.anioGestion = an;
+    const suyos = [...new Set((S.avisos || [])
+      .filter(a => a.cerrado && !a.anulada)
+      .map(a => mesDe(a.cerrado))
+      .filter(m => String(m).slice(0, 4) === an))].sort();
+    S.mesGestion = suyos.length ? suyos[suyos.length - 1]
+      : (an === String(mesActual()).slice(0, 4) ? mesActual() : an+'-12');
+    pintar();
+    return;
+  }
   if (e.target.dataset.act === 'subir-foto' && e.target.files.length){ subirFotos(e.target.dataset.id, Array.from(e.target.files)); e.target.value=''; }
   if (e.target.dataset.act === 'comp-foto' && e.target.files.length){
     subirDeComponente(e.target.dataset.id, e.target.files[0], 'foto'); e.target.value='';
