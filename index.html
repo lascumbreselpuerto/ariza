@@ -20,6 +20,17 @@
   --amarillo:#FCBA1D; --amarillo-oscuro:#C98F08; --grafito:#454545; --negro:#1C1817;
   --ok:#2E7D46; --ok-bg:#E3F1E6; --aviso:#9A6206; --aviso-bg:#FCEFD3; --mal:#B3271E; --mal-bg:#F8E1DF;
   --gris:#6B6764; --gris-bg:#E9E8E4;
+  /* ---- Los colores de los gráficos (17-12-2026) ----
+     Dos series, y se eligieron por lo que se distinguen, no por gusto: pasan la
+     comprobación de daltonismo (protanopia y tritanopia) sobre el blanco de la
+     aplicación y sobre el fondo oscuro, que son dos cosas distintas y hay que
+     mirar las dos. El amarillo de la marca no sirve para esto: sobre blanco no
+     llega al contraste mínimo, y al lado del grafito la pareja se lee como dos
+     grises para quien no distingue bien los colores. El amarillo sigue siendo la
+     marca en los botones y en la cabecera; en un gráfico manda que se entienda.
+     Los colores NO son el único canal: cada gráfico lleva su leyenda, su tabla
+     debajo y el dato al pasar por encima. */
+  --serie-1:#257de0; --serie-2:#f47230; --rejilla:#ECECE8;
   --sans:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --cond:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
@@ -30,6 +41,9 @@
     --bg:#151312; --surface:#201D1C; --surface-2:#2A2624; --ink:#F2EFEC; --muted:#A49E99; --line:#3A3533;
     --ok:#69C184; --ok-bg:#1C3325; --aviso:#E3AC4F; --aviso-bg:#382B14; --mal:#EE7F73; --mal-bg:#3B201D;
     --gris:#A49E99; --gris-bg:#2A2624; --sombra:0 10px 30px rgba(0,0,0,.55);
+    /* El modo oscuro NO es el claro invertido: son los mismos dos tonos subidos
+       de luz para que se vean sobre el fondo oscuro, comprobados aparte. */
+    --serie-1:#338ced; --serie-2:#e76624; --rejilla:#3A3533;
   }
 }
 *{box-sizing:border-box}
@@ -212,6 +226,65 @@ html{scroll-padding-top:104px}
 
 /* Calendario de mantenimientos */
 .cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+
+/* ---- Los gráficos (17-12-2026) ----
+   El SVG se estira a lo ancho y el texto no: por eso los rótulos van con
+   vector-effect y tamaño fijo en vez de escalarse con la caja. */
+.g-caja{margin:10px 0 0}
+/* El dibujo: la rejilla detrás y las columnas delante, las dos en la misma
+   caja y con la misma altura. */
+/* El hueco de arriba deja sitio al número de la columna más alta, y el de abajo
+   a los nombres de los meses: sin ellos, el número se corta por arriba y las
+   columnas pisan los meses, que es lo que pasó al mirar la primera versión. */
+.g-plot{position:relative;height:212px;padding:18px 0 22px;margin:0 0 4px}
+.g-rejilla{position:absolute;inset:18px 0 22px 0;display:flex;flex-direction:column;
+  justify-content:space-between;pointer-events:none}
+.g-linea{position:relative;border-top:1px solid var(--rejilla)}
+.g-linea span{position:absolute;left:0;top:-8px;font-size:11px;color:var(--muted);
+  background:var(--surface);padding-right:6px}
+/* Las columnas se apoyan en la misma línea del cero que la rejilla. */
+.g-cols{position:absolute;inset:18px 0 22px 46px;display:flex;align-items:flex-end;gap:2px}
+.g-banda{position:relative;flex:1 1 0;display:flex;flex-direction:column;
+  justify-content:flex-end;align-items:center;height:100%;min-width:0}
+.g-par{display:flex;align-items:flex-end;justify-content:center;gap:2px;
+  width:100%;height:100%}
+/* 24 px como mucho, punta redondeada y base cuadrada. El hueco de 2 px entre
+   columnas lo hace el gap, no un borde: separar con tinta añade peso que no es
+   dato. */
+.g-col{flex:1 1 0;max-width:24px;min-width:6px;height:100%;border:0;padding:0;
+  background:none;position:relative;cursor:default;display:flex;align-items:flex-end}
+.g-col i{display:block;width:100%;border-radius:4px 4px 0 0;transition:filter .12s}
+.g-col:hover i,.g-col:focus-visible i{filter:brightness(1.12)}
+.g-col .g-val{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);
+  margin-bottom:3px;font:600 12px var(--sans);color:var(--ink);white-space:nowrap}
+.g-mes{position:absolute;bottom:-19px;font-size:11px;color:var(--muted);white-space:nowrap}
+.g-leyenda{display:flex;gap:14px;flex-wrap:wrap;margin:0 0 8px;font-size:13px;color:var(--muted)}
+.g-leyenda span{display:inline-flex;align-items:center;gap:6px}
+.g-leyenda i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.g-tabla{margin-top:8px}
+.g-tabla summary{cursor:pointer;font-size:13px;color:var(--muted)}
+.g-tabla[open] summary{margin-bottom:8px}
+/* El cartelito del dato. El valor manda y el nombre de la serie acompaña, que
+   es al revés que en la leyenda: aquí uno ya sabe qué serie es y lo que quiere
+   es el número. */
+.g-tip{position:fixed;z-index:60;pointer-events:none;background:var(--surface);
+  border:1px solid var(--line);border-radius:8px;padding:7px 10px;box-shadow:var(--sombra);
+  font-size:13px;max-width:230px}
+.g-tip b{display:block;font-size:15px}
+.g-tip .s{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
+.g-tip .s i{width:14px;height:2px;border-radius:2px;display:inline-block}
+/* Lo que se mira hoy: el color no va solo, siempre con su palabra al lado. */
+.g-estado{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+.g-estado .e{flex:1 1 180px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;
+  background:var(--surface)}
+.g-estado .e b{display:block;font-size:20px;font-family:var(--cond)}
+.g-estado .e span{font-size:12px;color:var(--muted)}
+.g-estado .e.al{border-color:var(--aviso);background:var(--aviso-bg)}
+.g-estado .e.ma{border-color:var(--mal);background:var(--mal-bg)}
+.g-estado .e.bi{border-color:var(--ok);background:var(--ok-bg)}
+/* La cifra con la que abre la portada. Una sola por pantalla. */
+.hero{font-family:var(--cond);font-size:48px;line-height:1.05;font-weight:700;margin:0}
+.hero-sub{font-size:13px;color:var(--muted);margin:2px 0 0}
 .cifra{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:grid;gap:2px}
 .cifra b{font:700 26px var(--sans);line-height:1}
 .cifra span{font-size:12px;color:var(--muted)}
@@ -618,6 +691,7 @@ dialog::backdrop{background:rgba(20,18,17,.55)}
   <div class="barras">
   <nav class="grupos"><div class="tabs-in" id="grupos"></div></nav>
   <nav class="tabs"><div class="tabs-in" id="tabs">
+    <button data-tab="inicio" role="tab">Inicio</button>
     <button data-tab="trabajo" role="tab">Mi trabajo</button>
     <button data-tab="puertas" role="tab">Puertas</button>
     <button data-tab="avisos" role="tab">Asistencias</button>
@@ -802,6 +876,9 @@ const ESTADOS = {
    Un grupo con una sola pestaña no enseña la segunda fila: sería una fila para
    repetir lo que acabas de pulsar. */
 const GRUPOS = [
+  /* La portada va la primera y en su propio grupo: es la pantalla con la que se
+     entra, no una pestaña más dentro de otra cosa. (17-12-2026) */
+  { k:'inicio',     t:'Inicio',              tabs:['inicio'] },
   { k:'trabajo',    t:'Mi trabajo',          tabs:['trabajo'] },
   { k:'cartera',    t:'Clientes y trabajos',
     tabs:['clientes','puertas','avisos','realizadas','presupuestos','contratos','etiquetas'] },
@@ -1254,7 +1331,7 @@ function token(){ const abc='ACDEFHJKLMNPQRTUVWXY3479'; let s=''; for(let i=0;i<
 function estadoChip(e){ const x=ESTADOS[e]||ESTADOS.operativa; return '<span class="chip '+x.c+'">'+x.t+'</span>'; }
 
 /* ================= Estado ================= */
-const S = { user:null, perfil:null, tab:'puertas', puertas:[], avisos:[], etiquetas:[], equipo:[], clientes:[], ajustes:{},
+const S = { user:null, perfil:null, tab:'inicio', puertas:[], avisos:[], etiquetas:[], equipo:[], clientes:[], ajustes:{},
             contratos:[], contratoPuertas:[], ficha:null, fichaCliente:null, cargando:true, busca:'', buscaCli:'', filtroTec:'', sugerencias:[],
             guionTipo:'', tarifas:null, catalogo:[], valoraciones:{}, resumen:null, mesGestion:'',
             calVista:'mes', calAncla:null, calTec:'', buscaCon:'', conFiltro:'activos', borradorPuerta:null,
@@ -2558,7 +2635,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.17-8';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.17-9';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -2670,7 +2747,9 @@ async function entrar(sesion){
   S.perfil = per;
   $('#quien').innerHTML = '<span class="dot"></span>' + esc(per.nombre || S.user.email) + (per.rol==='admin' ? ' · admin' : '');
   // el técnico abre la app directamente en su trabajo del día
-  if (per.rol === 'tecnico' && !S.tabElegida) S.tab = 'trabajo';
+  /* Hasta el 17-12-2026 el técnico entraba directamente en «Mi trabajo» y los
+     demás en «Puertas». Ahora todos entran en la portada, que para el técnico es
+     la suya y sin un solo euro. Su lista de visitas sigue a un botón. */
   $('#tabs button[data-tab="equipo"]').hidden = per.rol !== 'admin';
   $('#tabs button[data-tab="gestion"]').hidden = !(per.rol === 'admin' || per.rol === 'oficina');
   $('#tabs button[data-tab="presupuestos"]').hidden = !(per.rol === 'admin' || per.rol === 'oficina');
@@ -3266,6 +3345,7 @@ function render(){
   else if (S.exp) h = vistaExpediente(S.exp);
   else if (S.ficha) h = vistaFicha(S.ficha);
   else if (S.fichaCliente) h = vistaFichaCliente(S.fichaCliente);
+  else if (S.tab === 'inicio') h = vistaPortada();
   else if (S.tab === 'clientes') h = vistaClientes();
   else if (S.tab === 'trabajo') h = vistaMiTrabajo();
   else if (S.tab === 'contratos') h = vistaContratos();
@@ -4438,6 +4518,270 @@ function tarjetaTrabajo(a){
       '<button class="btn sm pri" data-act="cerrar-asistencia" data-id="'+a.id+'">'+
         (esObraLarga(a) ? 'Cerrar la obra' : 'Cerrar visita')+'</button>'+
     '</div></div>';
+}
+
+/* ================================================================
+   LA PORTADA (17-12-2026)
+
+   DAVID: «montamos una primera página tipo portada, donde tengamos una visual
+   de todo lo que se ha ido haciendo. Tipo importe de ofertas, media de ofertas
+   aceptadas, costes, ingresos y beneficio etc.»
+
+   Dos portadas, porque dos papeles distintos:
+
+     · La de oficina y administración lleva dinero: el ejercicio, las ofertas con
+       su porcentaje de aceptación, la evolución mes a mes y lo que hay que
+       mirar hoy.
+     · La del técnico NO lleva un solo euro. Lleva lo suyo: lo que tiene hoy, lo
+       que lleva cerrado y cómo va respecto a su mes anterior.
+
+   Sobre lo segundo, David pidió «un toque de motivación para los técnicos, sin
+   pasarnos, simplemente un conocimiento de su evolución que lleve a más». Así
+   que se compara a cada uno CONSIGO MISMO y nunca con sus compañeros: una tabla
+   de quién va primero, con dos técnicos, es señalar a uno. Y lo que se cuenta
+   son cosas que dependen de él y mejoran con el oficio (visitas rematadas,
+   partes cerrados el mismo día, puertas documentadas), no horas ni importes.
+   ================================================================ */
+/* «2026-12» menos 1 es «2026-11», y menos 12 es «2025-12». Con cuentas sobre el
+   año y el mes, que es lo único que no se tuerce con los meses de 28, 30 y 31
+   días ni con el cambio de año. */
+function mesMenos(mes, n){
+  const a = Number(String(mes).slice(0, 4));
+  const m = Number(String(mes).slice(5, 7));
+  const total = a * 12 + (m - 1) - n;
+  return Math.floor(total / 12) + '-' + String(total % 12 + 1).padStart(2, '0');
+}
+
+function vistaPortada(){
+  return esGestion() ? portadaOficina() : portadaTecnico();
+}
+
+/* ---- La portada de oficina ---- */
+function portadaOficina(){
+  const anio = String(mesActual()).slice(0, 4);
+  const cerradas = (S.avisos || []).filter(a => a.cerrado && !a.anulada);
+  const delAnio = cerradas.filter(a => String(mesDe(a.cerrado)).slice(0, 4) === anio);
+  const c = cifrasDeVisitas(delAnio);
+  const mesAhora = mesActual();
+  /* Hasta el mes en curso, y lo mismo del año pasado: comparar el año entero
+     contra un año a medias diría que siempre vamos peor. */
+  const hasta = (an) => cerradas.filter(a => {
+    const m = String(mesDe(a.cerrado));
+    return m.slice(0, 4) === String(an) && m <= String(an)+'-'+String(mesAhora).slice(5, 7);
+  });
+  const anioAntes = String(Number(anio) - 1);
+  const cH = cifrasDeVisitas(hasta(anio)), cA = cifrasDeVisitas(hasta(anioAntes));
+  const cmpM = compara(cH.margen, cA.margen);
+  const cmpF = compara(cH.facturable, cA.facturable);
+
+  let h = '<div class="stack">';
+  /* El rótulo de la empresa ya viene con su formato, así que no se escapa: si se
+     escapara se vería el código en pantalla, que es lo que pasó al probarlo. */
+  h += '<div class="fila"><div>'+marcaPantalla()+
+       '<p class="mini" style="margin:2px 0 0">Cómo va '+esc(anio)+'. '+
+       'Lo que ves aquí no lo ven los técnicos.</p></div></div>';
+
+  /* La cifra con la que abre: el margen del ejercicio. Es la que David echaba en
+     falta cuando empezamos, y la que decide una tarifa o un sueldo. */
+  h += '<div class="panel">'+
+    '<p class="mini" style="margin:0">Margen de '+esc(anio)+', sin IVA</p>'+
+    '<p class="hero'+(c.margen < 0 ? ' mal' : '')+'">'+eur(c.margen)+'</p>'+
+    '<p class="hero-sub">'+
+      (cA.n
+        ? 'De enero a '+esc(nombreMes(mesAhora).split(' ')[0])+': '+eur(cH.margen)+
+          ' frente a '+eur(cA.margen)+' en '+esc(anioAntes)+
+          ' <span class="chip '+cmpM.clase+' sin">'+esc(cmpM.txt)+'</span>'
+        : 'Primer ejercicio con datos: todavía no hay año anterior con que compararlo.')+
+    '</p>'+
+    '<div class="cifras" style="margin-top:12px">'+
+    '<div class="cifra"><b>'+eur(c.facturable)+'</b><span>Facturable del año'+
+      (cA.n ? ' · '+esc(cmpF.txt) : '')+'</span></div>'+
+    '<div class="cifra"><b>'+eur(c.coste)+'</b><span>Coste del año</span></div>'+
+    '<div class="cifra"><b>'+pct(c.margen, c.facturable)+'</b><span>Margen sobre la venta</span></div>'+
+    '<div class="cifra"><b>'+c.n+'</b><span>Visitas cerradas</span></div>'+
+    '</div></div>';
+
+  /* La evolución, que es lo que se ve de un vistazo y una tabla no cuenta. */
+  const filas = [];
+  for (let i = 1; i <= 12; i++){
+    const mm = anio+'-'+String(i).padStart(2, '0');
+    const del = cerradas.filter(a => mesDe(a.cerrado) === mm);
+    if (!del.length && mm > mesAhora) continue;
+    const x = cifrasDeVisitas(del);
+    filas.push({ mes: mm, nombre: nombreMes(mm), corto: nombreMes(mm).slice(0, 3),
+                 valores: [x.facturable, x.coste] });
+  }
+  if (filas.length)
+    h += '<div class="panel"><div class="panel-h"><h3>Mes a mes</h3></div>'+
+      graficoMeses(filas, ['Facturable', 'Coste'], { titulo:'Facturable y coste mes a mes de '+anio })+
+      '</div>';
+
+  h += panelOfertas(anio);
+  h += panelMirarHoy();
+  return h + '</div>';
+}
+
+/* ---- Las ofertas, con el porcentaje de aceptación ----
+   DAVID: «importe de ofertas, media de ofertas aceptadas». Esto no estaba en
+   ningún sitio de la aplicación: había que contar los presupuestos a mano. */
+function panelOfertas(anio){
+  if (S.sinPresupuestos) return '';
+  const delAnio = (S.presupuestos || []).filter(p =>
+    String(p.fecha || p.creado || '').slice(0, 4) === String(anio));
+  if (!delAnio.length) return '';
+  const salidas = delAnio.filter(p => ['enviado','aceptado','rechazado'].includes(estadoPresu(p)));
+  const aceptadas = delAnio.filter(p => estadoPresu(p) === 'aceptado');
+  const rechazadas = delAnio.filter(p => estadoPresu(p) === 'rechazado');
+  const esperando = delAnio.filter(p => estadoPresu(p) === 'enviado');
+  const borradores = delAnio.filter(p => ['borrador','emitido'].includes(estadoPresu(p)));
+  const sum = xs => Math.round(xs.reduce((t, p) => t + (+p.total || 0), 0) * 100) / 100;
+  const impSalidas = sum(salidas), impAceptadas = sum(aceptadas);
+  /* El porcentaje se cuenta sobre las que SALIERON de la casa, no sobre todas:
+     un borrador que nunca se mandó no lo ha rechazado nadie, y meterlo en el
+     reparto hundiría el porcentaje por algo que no ha pasado. */
+  const resueltas = aceptadas.length + rechazadas.length;
+  /* Y por importe, sobre esa MISMA base. Antes se dividía entre todo lo que
+     había salido, incluidas las que están esperando respuesta: entonces el
+     porcentaje por número y el porcentaje por importe se calculaban sobre cosas
+     distintas y no se podían comparar entre sí, que es justo para lo que están
+     los dos juntos. Lo cazó la prueba. (17-12-2026) */
+  const impResueltas = sum(aceptadas) + sum(rechazadas);
+
+  let h = '<div class="panel"><div class="panel-h"><h3>Ofertas de '+esc(anio)+'</h3>'+
+    '<span class="mini">'+delAnio.length+' hecha'+(delAnio.length===1?'':'s')+'</span></div>'+
+    '<div class="cifras">'+
+    '<div class="cifra"><b>'+eur(impSalidas)+'</b><span>Ofertado y mandado, sin IVA</span></div>'+
+    '<div class="cifra"><b>'+eur(impAceptadas)+'</b><span>Aceptado</span></div>'+
+    '<div class="cifra"><b>'+(resueltas ? pct(aceptadas.length, resueltas) : '—')+'</b>'+
+      '<span>Aceptadas de las contestadas</span></div>'+
+    '<div class="cifra"><b>'+(impResueltas ? pct(impAceptadas, impResueltas) : '—')+'</b>'+
+      '<span>Del importe contestado</span></div>'+
+    '</div>'+
+    '<p class="mini" style="margin:8px 0 0">El porcentaje va sobre las que ya tienen '+
+    'respuesta ('+aceptadas.length+' aceptadas y '+rechazadas.length+' rechazadas). '+
+    (esperando.length ? '<b>'+esperando.length+' esperando respuesta</b>, que no cuentan todavía. ' : '')+
+    (borradores.length ? borradores.length+' sin mandar.' : '')+'</p>';
+  /* Dos porcentajes y no uno: por número y por importe. No dicen lo mismo, y la
+     diferencia entre los dos es la que cuenta de verdad. Si se aceptan muchas
+     pequeñas y se caen las gordas, por número va bien y por dinero va mal. */
+  h += '</div>';
+  return h;
+}
+
+/* ---- Lo que hay que mirar hoy ----
+   El color nunca va solo: cada caja lleva su palabra, porque quien no distingue
+   bien los colores tiene que entenderlo igual. */
+function panelMirarHoy(){
+  const cerradas = (S.avisos || []).filter(a => a.cerrado && !a.anulada);
+  const pend = cerradas.filter(a => {
+    const v = valoracionDe(a.id);
+    if (!v || v.facturado || v.no_facturar || a.sin_cargo) return false;
+    if (!S.sinObraPresu && v.obra_presupuesto && !v.obra_factura) return false;
+    return true;
+  });
+  const impPend = pend.reduce((t, a) => t + (+(valoracionDe(a.id) || {}).imp_total || 0), 0);
+  const hoyISO = iso(new Date());
+  const vencidas = cerradas.filter(a => {
+    const v = valoracionDe(a.id);
+    return v && v.facturado && !v.cobrado_el && v.vence_el && String(v.vence_el) < hoyISO;
+  });
+  const impVenc = vencidas.reduce((t, a) => t + (+(valoracionDe(a.id) || {}).imp_total || 0), 0);
+  const abiertas = (S.avisos || []).filter(a => !a.cerrado && !a.archivado && !a.anulada);
+  const paradas = abiertas.filter(a => {
+    const d = a.fecha_prevista || String(a.creado || '').slice(0, 10);
+    return d && d < iso(sumaDias(new Date(), -15));
+  });
+
+  return '<div class="panel"><div class="panel-h"><h3>Lo que hay que mirar hoy</h3></div>'+
+    '<div class="g-estado">'+
+    '<div class="e'+(pend.length ? ' al' : ' bi')+'"><b>'+eur(impPend)+'</b>'+
+      '<span>'+(pend.length ? 'Pendiente de facturar · '+pend.length+' visita'+
+        (pend.length===1?'':'s') : 'Todo facturado')+'</span></div>'+
+    '<div class="e'+(vencidas.length ? ' ma' : ' bi')+'"><b>'+eur(impVenc)+'</b>'+
+      '<span>'+(vencidas.length ? 'Vencido sin cobrar · '+vencidas.length+' factura'+
+        (vencidas.length===1?'':'s') : 'Nada vencido sin cobrar')+'</span></div>'+
+    '<div class="e'+(paradas.length ? ' al' : ' bi')+'"><b>'+paradas.length+'</b>'+
+      '<span>'+(paradas.length ? 'Paradas más de 15 días' : 'Nada parado')+'</span></div>'+
+    '</div>'+
+    '<p class="mini" style="margin:8px 0 0">Los importes van sin IVA. El detalle de cada '+
+    'cosa está en Gestión, y el cierre del año también.</p></div>';
+}
+
+/* ---- La portada del técnico ----
+   Ni un euro, y nada de comparar con los compañeros. */
+function portadaTecnico(){
+  const yoId = S.perfil ? S.perfil.id : null;
+  const mias = (S.avisos || []).filter(a => estaAsignado(a, yoId));
+  const abiertas = mias.filter(a => !a.cerrado && !a.archivado && !a.anulada);
+  const hoyISO = iso(new Date());
+  const finSemana = iso(sumaDias(new Date(), 7));
+  const deHoy = abiertas.filter(a => a.fecha_prevista === hoyISO);
+  const pasadas = abiertas.filter(a => a.fecha_prevista && a.fecha_prevista < hoyISO);
+  const semana = abiertas.filter(a => a.fecha_prevista > hoyISO && a.fecha_prevista <= finSemana);
+
+  const mesAhora = mesActual();
+  /* El mes anterior se saca con cuentas, no restando días a una fecha: mesDe()
+     espera texto y, al pasarle un objeto fecha, devolvía «Mon Nov» y no casaba
+     con ningún mes. Lo cazó la primera prueba de pantalla: decía «es tu primer
+     mes» a quien tenía visitas el mes pasado. (17-12-2026) */
+  const mesAntes = mesMenos(mesAhora, 1);
+  const cerradasMias = mias.filter(a => a.cerrado && !a.anulada);
+  const esteMes = cerradasMias.filter(a => mesDe(a.cerrado) === mesAhora);
+  const mesPasado = cerradasMias.filter(a => mesDe(a.cerrado) === mesAntes);
+  const cmp = compara(esteMes.length, mesPasado.length);
+  /* Cerrar el parte el mismo día de la visita es lo que de verdad quiere la
+     oficina: así se factura a tiempo y no hay que preguntar nada. Se cuenta
+     porque depende de él y mejora con la costumbre, no porque mida cuánto
+     corre. */
+  const mismoDia = esteMes.filter(a =>
+    String(a.cerrado || '').slice(0, 10) === String(a.fecha_prevista || '').slice(0, 10));
+
+  let h = '<div class="stack">';
+  h += '<div class="fila"><div><h2 style="font-size:20px">Hola'+
+       (S.perfil && S.perfil.nombre ? ', '+esc(String(S.perfil.nombre).split(' ')[0]) : '')+
+       '</h2><p class="mini" style="margin:2px 0 0">Lo tuyo de un vistazo.</p></div></div>';
+
+  h += '<div class="panel">'+
+    '<p class="mini" style="margin:0">Visitas que has cerrado en '+
+      esc(nombreMes(mesAhora).split(' ')[0])+'</p>'+
+    '<p class="hero">'+esteMes.length+'</p>'+
+    '<p class="hero-sub">'+
+      (mesPasado.length
+        ? 'El mes pasado cerraste '+mesPasado.length+
+          ' <span class="chip '+cmp.clase+' sin">'+esc(cmp.txt)+'</span>'
+        : 'Es tu primer mes con visitas cerradas aquí.')+
+    '</p>'+
+    '<div class="cifras" style="margin-top:12px">'+
+    '<div class="cifra"><b>'+deHoy.length+'</b><span>Para hoy</span></div>'+
+    '<div class="cifra"><b>'+semana.length+'</b><span>Esta semana</span></div>'+
+    '<div class="cifra'+(pasadas.length ? ' mal' : '')+'"><b>'+pasadas.length+'</b>'+
+      '<span>Se pasaron de fecha</span></div>'+
+    '<div class="cifra"><b>'+mismoDia.length+'</b><span>Cerradas el mismo día</span></div>'+
+    '</div>'+
+    (esteMes.length && mismoDia.length === esteMes.length
+      ? '<p class="mini" style="margin:8px 0 0"><b>Todas las de este mes las has cerrado el '+
+        'mismo día.</b> Así la oficina factura a tiempo y no hay que volver sobre ellas.</p>'
+      : '')+
+    '</div>';
+
+  /* Su evolución, solo suya: una serie, así que sin leyenda. */
+  const filas = [];
+  for (let i = 5; i >= 0; i--){
+    const mm = mesMenos(mesAhora, i);
+    filas.push({ mes: mm, nombre: nombreMes(mm), corto: nombreMes(mm).slice(0, 3),
+      valores: [cerradasMias.filter(a => mesDe(a.cerrado) === mm).length] });
+  }
+  if (filas.some(f => f.valores[0] > 0))
+    h += '<div class="panel"><div class="panel-h"><h3>Tus últimos meses</h3></div>'+
+      '<p class="mini" style="margin:0 0 6px">Visitas cerradas por ti. Esto es solo tuyo: '+
+      'no se compara con nadie.</p>'+
+      graficoMeses(filas, ['Visitas cerradas'],
+        { titulo:'Tus visitas cerradas por mes', unidad:'numero' })+
+      '</div>';
+
+  h += '<div class="fila" style="margin-top:4px"><span class="sp"></span>'+
+    '<button class="btn" data-tab="trabajo">Ver mi trabajo</button></div>';
+  return h + '</div>';
 }
 
 function vistaMiTrabajo(){
@@ -5931,6 +6275,185 @@ function compara(ahora, antes){
   const signo = d >= 0 ? '+' : '';
   return { txt: signo + (Math.round(d * 10) / 10).toString().replace('.', ',') + ' %',
            clase: d >= 0 ? 'bien' : 'mal' };
+}
+
+/* ---- El dato al pasar por encima (17-12-2026) ----
+   Un gráfico en pantalla es interactivo por definición: enseñar la columna y no
+   dejar ver su número es dejar el trabajo a medias. El cartel sale al pasar el
+   ratón y también al llegar con el tabulador, y el dato está además en la tabla
+   de debajo, así que nadie depende de poder pasar por encima.
+
+   Los nombres de las series y los meses se meten con textContent y nunca
+   pegando HTML: son datos y se tratan como datos. */
+let TIP_G = null;
+function tipGrafico(ev, col){
+  /* El identificador del gráfico va en la propia columna desde que el dibujo
+     pasó de SVG a cajas: antes se leía del SVG, que ya no existe. */
+  const datos = GRAFICOS[col.dataset.g || ''];
+  if (!datos) return;
+  const fila = datos.filas.find(f => f.mes === col.dataset.mes);
+  if (!fila) return;
+  if (!TIP_G){
+    TIP_G = document.createElement('div');
+    TIP_G.className = 'g-tip';
+    document.body.appendChild(TIP_G);
+  }
+  TIP_G.textContent = '';
+  const t = document.createElement('div');
+  t.className = 's';
+  t.style.marginBottom = '4px';
+  t.appendChild(document.createTextNode(fila.nombre));
+  TIP_G.appendChild(t);
+  /* Todas las series del mes, no solo la columna tocada: quien mira quiere
+     comparar, y para eso tiene que ver las dos. */
+  datos.series.forEach((nm, j) => {
+    const v = document.createElement('b');
+    v.textContent = datos.unidad === 'numero'
+      ? new Intl.NumberFormat('es-ES').format(+fila.valores[j] || 0)
+      : eurTexto(fila.valores[j]);
+    const s = document.createElement('div');
+    s.className = 's';
+    const i = document.createElement('i');
+    i.style.background = 'var(--serie-'+(j+1)+')';
+    s.appendChild(i);
+    s.appendChild(document.createTextNode(nm));
+    TIP_G.appendChild(v);
+    TIP_G.appendChild(s);
+  });
+  TIP_G.hidden = false;
+  const r = col.getBoundingClientRect();
+  const w = TIP_G.offsetWidth || 180, h = TIP_G.offsetHeight || 70;
+  let x = r.left + r.width / 2 - w / 2;
+  x = Math.max(8, Math.min(x, window.innerWidth - w - 8));
+  let y = r.top - h - 8;
+  if (y < 8) y = r.bottom + 8;
+  TIP_G.style.left = Math.round(x)+'px';
+  TIP_G.style.top = Math.round(y)+'px';
+}
+function quitarTipGrafico(){ if (TIP_G) TIP_G.hidden = true; }
+/* eur() da «1.234,00 €»; aquí hace falta el mismo número como texto suelto. */
+const eurTexto = n => (n == null || isNaN(n)) ? '—'
+  : new Intl.NumberFormat('es-ES', { style:'currency', currency:'EUR' }).format(n);
+/* Los datos de cada gráfico pintado, para que el cartel no tenga que leerlos
+   del SVG. Se guardan por un identificador que va en el propio SVG. */
+const GRAFICOS = {};
+
+/* ================================================================
+   EL GRÁFICO DE COLUMNAS (17-12-2026)
+
+   DAVID: «se podría complementar con algún diagrama de sectores o algún esquema
+   de evolución».
+
+   Esto dibuja la evolución mes a mes. Se hace a mano con SVG y no con una
+   librería de fuera por el mismo motivo por el que la aplicación no carga nada
+   externo: es un solo fichero que tiene que abrir en la furgoneta con mala
+   cobertura, y una librería de gráficos pesa más que media aplicación.
+
+   Reglas que se siguen, y no son de gusto:
+     · Una sola escala. Dos ejes con dos escalas distintas es la forma más
+       habitual de mentir con un gráfico, así que lo que se pinta junto está en
+       la misma unidad: euros con euros.
+     · Las columnas no llenan su hueco (24 px como mucho), llevan la punta
+       redondeada y la base cuadrada, y entre dos columnas pegadas queda un
+       hueco de 2 px del color del fondo. Separa el hueco, no una línea.
+     · La rejilla es de un paso sobre el fondo y de una línea sólida: tiene que
+       estar, pero no competir con los datos.
+     · No se pone el número encima de cada columna. Solo en la más alta, que es
+       la que cuenta algo. Los demás están en la tabla de debajo y al pasar el
+       dedo por encima.
+     · El texto nunca lleva el color de la serie: los rótulos van en el color de
+       texto de siempre y el color lo lleva el cuadradito de la leyenda.
+   ================================================================ */
+let GRAF_N = 0;
+function escalaBonita(max){
+  if (!(max > 0)) return { tope: 100, paso: 25 };
+  const bruto = max / 4;
+  const mag = Math.pow(10, Math.floor(Math.log10(bruto)));
+  const paso = [1, 2, 2.5, 5, 10].map(x => x * mag).find(x => x >= bruto) || mag * 10;
+  return { tope: Math.ceil(max / paso) * paso, paso };
+}
+/* Los números del eje: enteros y cortos. Por encima de diez mil se abrevia, que
+   es lo que cabe sin que se pisen unos con otros. */
+const ejeNum = n => n >= 10000 ? Math.round(n / 1000) + 'K'
+                  : new Intl.NumberFormat('es-ES').format(Math.round(n));
+
+/* ---- Por qué esto es HTML y no un SVG (17-12-2026) ----
+   Se escribió primero en SVG y se vio al mirarlo: un SVG que se estira al ancho
+   de la pantalla estira también sus letras, así que los nombres de los meses
+   salían deformados en pantalla ancha y diminutos en el móvil del técnico.
+   Con cajas normales no pasa: la columna crece en porcentaje y el texto es
+   texto, del tamaño que le toca en cada pantalla. Además las columnas son
+   botones de verdad, así que el teclado llega a ellas sin inventar nada. */
+function graficoMeses(filas, series, op){
+  op = op || {};
+  if (!filas.length) return '';
+  /* ---- Ni todo son euros (17-12-2026) ----
+     El gráfico nació para el facturable y el coste, y escribía cada valor con
+     eur(). Luego se usó para las visitas del técnico y lo cazó la prueba: su
+     gráfico contaba visitas y las decía en euros («3,00 €»), tanto en la tabla
+     de debajo como en lo que oye quien no ve la pantalla. Y en su portada no
+     puede salir un euro ni por equivocación. */
+  const fmt = op.unidad === 'numero'
+    ? (v => new Intl.NumberFormat('es-ES').format(+v || 0))
+    : (v => eur(v));
+  const max = Math.max.apply(null, filas.map(f =>
+    Math.max.apply(null, f.valores.map(v => +v || 0))));
+  const escala = escalaBonita(max);
+  const idG = 'g'+(++GRAF_N);
+  GRAFICOS[idG] = { filas, series, unidad: op.unidad || 'euros' };
+  /* Cuál es la más alta: la única que lleva su número encima. Un número sobre
+     cada columna es ruido y nadie lo lee. */
+  let altaI = 0, altaS = 0, altaV = -1;
+  filas.forEach((f, i) => f.valores.forEach((v, j) => {
+    if ((+v || 0) > altaV){ altaV = +v || 0; altaI = i; altaS = j; } }));
+
+  /* La rejilla y sus números, de abajo arriba. */
+  const lineas = [];
+  for (let v = escala.tope; v >= -0.001; v -= escala.paso)
+    lineas.push('<div class="g-linea"><span>'+esc(ejeNum(v))+'</span></div>');
+
+  const cols = filas.map((f, i) =>
+    '<div class="g-banda">'+
+      '<div class="g-par">'+
+        f.valores.map((v, j) => {
+          const alt = escala.tope ? Math.max(0, (+v || 0) / escala.tope * 100) : 0;
+          const marca = (i === altaI && j === altaS && altaV > 0)
+            ? '<span class="g-val">'+esc(ejeNum(v))+'</span>' : '';
+          /* El botón ocupa TODA la altura de la banda y dentro va la barra con
+             su altura: así el sitio donde hay que pulsar es la columna entera de
+             arriba abajo y no los pocos píxeles de una barra baja, que con el
+             dedo en el móvil es imposible de acertar. */
+          return '<button type="button" class="g-col" data-g="'+idG+'" '+
+            'data-mes="'+esc(f.mes)+'" data-serie="'+j+'" '+
+            'aria-label="'+esc(f.nombre+': '+series[j]+' '+fmt(v))+'">'+
+            '<i style="height:'+alt.toFixed(2)+'%;background:var(--serie-'+(j+1)+')">'+
+            marca+'</i></button>';
+        }).join('')+
+      '</div>'+
+      '<span class="g-mes">'+esc(f.corto)+'</span>'+
+    '</div>').join('');
+
+  const leyenda = series.length > 1
+    ? '<div class="g-leyenda">'+series.map((nm, j) =>
+        '<span><i style="background:var(--serie-'+(j+1)+')"></i>'+esc(nm)+'</span>').join('')+
+      '</div>'
+    : '';
+  /* La tabla debajo, que es lo que hace que el gráfico no sea la única forma de
+     llegar al dato: quien no distinga los colores, quien lo imprima en blanco y
+     negro o quien quiera el número exacto, lo tiene aquí. */
+  const tabla = '<details class="g-tabla"><summary>Ver los números</summary>'+
+    '<div class="tabla-wrap"><table class="tabla"><thead><tr><th>Mes</th>'+
+    series.map(nm => '<th class="num">'+esc(nm)+'</th>').join('')+
+    '</tr></thead><tbody>'+
+    filas.map(f => '<tr><td>'+esc(f.nombre)+'</td>'+
+      f.valores.map(v => '<td class="num">'+fmt(v)+'</td>').join('')+'</tr>').join('')+
+    '</tbody></table></div></details>';
+
+  return '<div class="g-caja" role="group" aria-label="'+esc(op.titulo || 'Evolución mes a mes')+'">'+
+    leyenda+
+    '<div class="g-plot"><div class="g-rejilla">'+lineas.join('')+'</div>'+
+    '<div class="g-cols">'+cols+'</div></div>'+
+    tabla+'</div>';
 }
 
 /* ================================================================
@@ -39467,6 +39990,31 @@ const arrastraFicheros = e => {
    nombre y extensión, se hace al soltar. */
 const arrastrados = e => Array.from((e.dataTransfer && e.dataTransfer.items) || [])
   .filter(i => i.kind === 'file').map(i => ({ type: i.type || '', name: '' }));
+
+/* ---- El cartel del dato de los gráficos (17-12-2026) ----
+   Se escucha en el documento entero y no en cada columna: las columnas se
+   vuelven a dibujar en cada repintado, y poner y quitar escuchadores en cada
+   una sería trabajo para nada. El área de acierto es la propia columna más su
+   hueco, que es lo que da el navegador con pointerover sobre el path. */
+document.addEventListener('pointerover', e => {
+  const col = e.target.closest && e.target.closest('.g-col');
+  if (col) tipGrafico(e, col);
+});
+document.addEventListener('pointerout', e => {
+  const col = e.target.closest && e.target.closest('.g-col');
+  if (col) quitarTipGrafico();
+});
+/* Lo mismo con el tabulador: quien no usa ratón tiene que llegar al dato igual. */
+document.addEventListener('focusin', e => {
+  const col = e.target.closest && e.target.closest('.g-col');
+  if (col) tipGrafico(e, col);
+});
+document.addEventListener('focusout', e => {
+  const col = e.target.closest && e.target.closest('.g-col');
+  if (col) quitarTipGrafico();
+});
+/* Al cambiar de pantalla el cartel no se queda flotando. */
+document.addEventListener('scroll', quitarTipGrafico, { passive:true });
 
 document.addEventListener('dragover', e => {
   if (!arrastraFicheros(e)) return;
