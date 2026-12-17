@@ -2552,7 +2552,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.17-4';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.17-5';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -7986,6 +7986,14 @@ function vistaPresupuestos(){
         '<div class="fila" style="gap:8px;flex-wrap:wrap">'+
           '<b>'+esc(p.titulo || 'Sin título')+'</b>'+
           (p.referencia ? '<span class="chip gris sin">'+esc(p.referencia)+'</span>' : '')+
+          /* ---- Avisar de los repetidos (17-12-2026) ----
+             DAVID: «es un problema de duplicidad y de lío a la hora de
+             trabajar». Lo que los creaba ya está arreglado (ver la cola de
+             guardados), pero los que ya están ahí hay que poder encontrarlos:
+             dos ofertas del mismo cliente con el mismo título, y una de ellas
+             sin mandar todavía, es casi siempre un duplicado. Se marca la que
+             sobra, no la que ya salió. */
+          (pareceRepetido(p) ? '<span class="chip aviso">¿repetido?</span>' : '')+
           '<span class="sp"></span><span class="chip '+e.c+'">'+e.t+'</span>'+
           '<span class="chip gris sin">'+eur(p.total)+'</span>'+
         '</div>'+
@@ -8005,6 +8013,19 @@ function vistaPresupuestos(){
     h += '</div>';
   }
   return h + '</div>';
+}
+
+/* Una oferta que parece repetida: mismo cliente, mismo título, y esta todavía
+   no ha salido de la oficina. Se mira solo entre los no rechazados, que un
+   rechazado y su sustituto son dos cosas distintas a propósito. (17-12-2026) */
+function pareceRepetido(p){
+  if (!p || !p.cliente_id) return false;
+  if (p.estado !== 'borrador' && p.estado !== 'emitido') return false;
+  const t = normTxt(String(p.titulo || '').replace(/\s*\(copia\)\s*$/i, '').trim());
+  if (!t) return false;
+  return (S.presupuestos || []).some(o => o && o.id !== p.id &&
+    o.cliente_id === p.cliente_id && o.estado !== 'rechazado' &&
+    normTxt(String(o.titulo || '').replace(/\s*\(copia\)\s*$/i, '').trim()) === t);
 }
 
 /* ---- Quién ha abierto la oferta y cuántas veces (16-12-2026) ----
@@ -8149,6 +8170,20 @@ function pintarFichaPresu(){
     (puedeResponder ? '<button type="button" class="btn sm" data-act="pz-firmar" data-id="'+p.id+'">Que lo firme aquí</button>' : '')+
     (p.estado === 'aceptado' && !p.convertido_aviso
       ? '<button type="button" class="btn sm pri" data-act="pz-convertir" data-id="'+p.id+'">Abrir el trabajo</button>' : '')+
+    /* ---- Borrar uno equivocado o duplicado (16-12-2026, movido el 17) ----
+       DAVID, 16-12: «si hago un presupuesto y me he equivocado o lo he duplicado
+       sin querer, este no lo puedo eliminar completamente.»
+       Se puso ese día, pero dentro del desplegable «Más cosas que hacer», y el
+       17-12 David seguía diciendo «aún no se pueden borrar las ofertas»: estaba,
+       pero no se veía. Borrar un duplicado no es una cosa rara que se hace una
+       vez al año, así que va aquí, a la vista. Discreto, al final de la fila y
+       sin color, porque tampoco es lo que se viene a hacer.
+       Lo que antes era el candado (no borrar lo que ya salió de la oficina) es
+       un aviso: el diálogo dice lo que se pierde y hay que confirmarlo dos
+       veces. */
+    '<span class="sp"></span>'+
+    '<button type="button" class="btn sm plana" data-act="pz-borrar" data-id="'+p.id+
+      '" title="Quitarlo del todo, con sus líneas">Borrar</button>'+
     '</div>';
 
   /* Lo de menos uso, recogido */
@@ -8159,20 +8194,6 @@ function pintarFichaPresu(){
     (p.token ? '<button type="button" class="btn sm plana" data-act="pz-enlace" data-id="'+p.id+'">Enlace y QR</button>' : '')+
     (puedeResponder ? '<button type="button" class="btn sm plana" data-act="pz-acepta-mano" data-id="'+p.id+'">Aceptado por teléfono</button>' : '')+
     (puedeResponder ? '<button type="button" class="btn sm plana" data-act="pz-rechazado" data-id="'+p.id+'">Lo ha rechazado</button>' : '')+
-    /* ---- Borrar uno equivocado o duplicado (16-12-2026) ----
-       DAVID: «si hago un presupuesto y me he equivocado o lo he duplicado sin
-       querer, este no lo puedo eliminar completamente.»
-
-       Antes el botón salía solo en los borradores, con la idea de que lo que ha
-       salido de la oficina no se borra. Pero duplicar sin querer y darle a
-       emitir pasa, y entonces no había forma de quitarlo de en medio: quedaba
-       ahí para siempre, con su número, confundiendo a quien mirase la lista.
-
-       Ahora se puede borrar en cualquier estado, y lo que antes era el candado
-       es ahora un aviso: el diálogo dice lo que se va a perder (que el cliente
-       ya lo abrió, que ya lo aceptó, que hay un trabajo colgando de él) y hay
-       que confirmarlo dos veces. */
-    '<button type="button" class="btn sm plana" data-act="pz-borrar" data-id="'+p.id+'">Borrar</button>'+
     '</div></details>';
 
   /* De quién y de qué */
@@ -10000,7 +10021,36 @@ const cambiosDePresu = id => (S.cambiosPresu || {})[id] || [];
 /* Devuelve true si de verdad ha quedado guardado, y false si no: «Guardar y
    cerrar» necesita saberlo, porque cerrar una pantalla que no ha guardado es
    perder el trabajo sin avisar. (16-12-2026) */
-async function guardarPresupuesto(emitiendo, op){
+/* ---- Un guardado detrás de otro, nunca dos a la vez (17-12-2026) ----
+   DAVID: «no sé por qué pero me parece que al pulsar ver oferta se ha duplicado
+   y ahora tengo dos iguales, una como borrador y otra ya enviada».
+
+   Reproducido en el banco: dos guardados lanzados casi a la vez sobre un
+   presupuesto que todavía no tenía número creaban DOS. La causa: guardar mira
+   si el presupuesto ya tiene id para decidir entre crear y actualizar, y ese id
+   no se escribía hasta el final, después de tres o cuatro idas y venidas al
+   servidor. Cualquier segundo guardado que entrara en ese hueco veía el id
+   vacío y volvía a crear. Pulsar «Ver» guarda, pulsar «Enviar» guarda: dos
+   botones seguidos, o uno pulsado dos veces porque no parecía responder, y ya
+   había dos ofertas iguales, una borrador y otra emitida. Exactamente lo que
+   le salió a David.
+
+   Dos arreglos, y los dos hacen falta:
+     · Aquí: los guardados se ponen en cola y se hacen de uno en uno, así el
+       segundo ya encuentra el número puesto y actualiza en vez de crear.
+     · Abajo: el número se escribe en cuanto el servidor lo devuelve, no al
+       final del todo. */
+let colaGuardarPresu = Promise.resolve();
+function guardarPresupuesto(emitiendo, op){
+  const mio = colaGuardarPresu.catch(() => {})
+    .then(() => guardarPresupuestoAhora(emitiendo, op));
+  /* La cola nunca se queda rota: si un guardado falla, el siguiente sigue
+     pudiendo entrar, y quien llamó recibe el error por su propia promesa. */
+  colaGuardarPresu = mio.catch(() => {});
+  return mio;
+}
+
+async function guardarPresupuestoAhora(emitiendo, op){
   leerEditorPresu();
   const d = S.presu;
   if (!d.cliente_id){ setErr('Elige el cliente: un presupuesto es para alguien.'); return false; }
@@ -10069,6 +10119,11 @@ async function guardarPresupuesto(emitiendo, op){
       if (error) throw error;
       id = data ? data.id : null;
       if (data) S.presupuestos.unshift(data);
+      /* El número, puesto YA. Lo que queda por hacer (las líneas, recargar) son
+         más viajes al servidor, y hasta el 17-12-2026 el id no se escribía
+         hasta después de todos ellos: en ese hueco, otro guardado creaba un
+         presupuesto nuevo en vez de actualizar este. (17-12-2026) */
+      if (id) d.id = id;
     }
     if (!id) throw new Error('No se ha podido guardar el presupuesto.');
     /* Las líneas se rehacen enteras: son el documento, no piezas sueltas */
