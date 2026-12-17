@@ -2627,7 +2627,9 @@ create table if not exists public.fotos (
   descripcion text default ''::text,
   autor text default ''::text,
   creado timestamp with time zone not null default now(),
-  etapa text
+  etapa text,
+  clase text,
+  segundos integer
 );
 
 create table if not exists public.jornadas (
@@ -3659,7 +3661,13 @@ end $$;
 
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'fotos_etapa_valida' and conrelid = 'public.fotos'::regclass) then
-    alter table public.fotos add constraint fotos_etapa_valida CHECK (((etapa IS NULL) OR (etapa = ANY (ARRAY['encontrado'::text, 'hecho'::text, 'sustituido'::text, 'otra'::text]))));
+    alter table public.fotos add constraint fotos_etapa_valida CHECK (((etapa IS NULL) OR (etapa = ANY (ARRAY['encontrado'::text, 'hecho'::text, 'sustituido'::text, 'otra'::text, 'instruccion'::text]))));
+  end if;
+end $$;
+
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'fotos_clase_valida' and conrelid = 'public.fotos'::regclass) then
+    alter table public.fotos add constraint fotos_clase_valida CHECK (((clase IS NULL) OR (clase = ANY (ARRAY['foto'::text, 'audio'::text]))));
   end if;
 end $$;
 
@@ -7653,6 +7661,47 @@ begin
   end if;
   return new;
 end $function$;
+
+create or replace function public.instruccion_solo_gestion()
+ returns trigger
+ language plpgsql
+ security definer
+ set search_path to 'public', 'auth'
+as $$
+declare
+  v_viejo text := null;
+  v_nuevo text := null;
+begin
+  -- Un script de administración o una tarea programada no tienen sesión de
+  -- usuario. Igual que en rol_del_alta: ahí el permiso lo tiene quien ejecuta.
+  -- Sin esto, la siembra del banco de pruebas no podría crear instrucciones.
+  if auth.uid() is null or auth.role() = 'service_role' then
+    if tg_op = 'DELETE' then return old; else return new; end if;
+  end if;
+
+  -- Se miran LAS DOS etapas, la de antes y la de después. Mirar solo la nueva
+  -- dejaba un agujero que encontró la prueba el 17-12-2026: el técnico no podía
+  -- crear una instrucción, pero sí cambiarle la etapa a «otra», y con eso se la
+  -- llevaba al parte del cliente.
+  if tg_op <> 'INSERT' then v_viejo := old.etapa; end if;
+  if tg_op <> 'DELETE' then v_nuevo := new.etapa; end if;
+
+  if v_viejo is distinct from 'instruccion' and v_nuevo is distinct from 'instruccion' then
+    if tg_op = 'DELETE' then return old; else return new; end if;
+  end if;
+
+  if not public.es_gestion() then
+    raise exception 'Las instrucciones de una asistencia las pone la oficina. '
+      'Tus fotos de la visita van en su sitio, y esas sí las pones tú.'
+      using errcode = '42501';
+  end if;
+  if tg_op = 'DELETE' then return old; else return new; end if;
+end $$;
+
+drop trigger if exists tr_instruccion_solo_gestion on public.fotos;
+create trigger tr_instruccion_solo_gestion
+  before insert or update or delete on public.fotos
+  for each row execute function public.instruccion_solo_gestion();
 
 drop trigger if exists tr_rol_del_alta on public.perfiles;
 create trigger tr_rol_del_alta
