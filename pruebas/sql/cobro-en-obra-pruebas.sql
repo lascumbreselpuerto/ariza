@@ -132,9 +132,21 @@ begin
   if j is null then raise exception 'El segundo técnico de la visita tendría que poder verlo'; end if;
   raise notice 'y el segundo técnico de esa visita, también';
 
-  -- Se deja es_gestion como estaba en el andamio
+  -- Se deja es_gestion COMO ESTÁ EN EL ANDAMIO, que desde el 17-12-2026 mira el
+  -- perfil de verdad cuando hay sesión simulada. Antes aquí se dejaba puesto un
+  -- «select true» a secas, y eso se quedaba así para todas las pruebas que
+  -- vienen detrás en la misma base: la de las instrucciones de la asistencia
+  -- daba por bueno que un técnico no podía ponerlas cuando sí podía, porque
+  -- es_gestion() le decía que sí a cualquiera. Si se cambia el andamio, hay que
+  -- cambiar esto también.
   create or replace function public.es_gestion() returns boolean
-    language sql stable as $f$ select true $f$;
+    language plpgsql stable as $f$
+    begin
+      if auth.uid() is null then return true; end if;
+      return exists (select 1 from public.perfiles p
+                      where p.id = auth.uid() and p.rol in ('admin','oficina')
+                        and coalesce(p.activo, true));
+    end $f$;
   perform set_config('request.jwt.claim.sub', '', true);
 
   -- 5. Una comercial vale cero, y lo dice

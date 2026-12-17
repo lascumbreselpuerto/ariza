@@ -316,10 +316,40 @@ create table if not exists public.config_interna (
 );
 
 -- ---- Los dos ayudantes de permisos ----
--- En producción miran el perfil de quien ha entrado. Aquí basta con que
--- existan y devuelvan algo: lo que se prueba es que los ficheros se ejecuten,
--- no quién puede ver qué.
+-- En producción miran el perfil de quien ha entrado.
+--
+-- CAMBIADO EL 17-12-2026. Antes devolvían «true» a secas, con esta excusa
+-- escrita aquí: «aquí basta con que existan y devuelvan algo: lo que se prueba
+-- es que los ficheros se ejecuten, no quién puede ver qué».
+--
+-- Y eso dejó pasar un fallo de verdad. El 17-12 se escribió un disparador para
+-- que las instrucciones de una asistencia las pusiera solo la oficina, y la
+-- prueba decía que el técnico podía ponerlas. No era el disparador: era que
+-- aquí es_gestion() decía que sí a cualquiera, hasta a un técnico. Un banco que
+-- contesta siempre que sí no puede comprobar nada de permisos.
+--
+-- Ahora miran el perfil DE VERDAD cuando hay una sesión simulada (las pruebas
+-- la ponen con set_config('request.jwt.claim.sub', ...)), y siguen diciendo que
+-- sí cuando no la hay: sin sesión es un script de administración o una prueba
+-- que no va de permisos, y esas no tienen por qué montar perfiles para que un
+-- insert les pase.
+--
+-- En plpgsql y no en sql a propósito: una función sql se valida al crearla y
+-- aquí se nombra public.perfiles, que en este mismo fichero se crea unas líneas
+-- más arriba; en plpgsql el cuerpo no se mira hasta que se llama, así que el
+-- orden dentro del andamio deja de importar.
 create or replace function public.es_equipo() returns boolean
-  language sql stable as $$ select true $$;
+  language plpgsql stable as $$
+  begin
+    if auth.uid() is null then return true; end if;
+    return exists (select 1 from public.perfiles p
+                    where p.id = auth.uid() and coalesce(p.activo, true));
+  end $$;
 create or replace function public.es_gestion() returns boolean
-  language sql stable as $$ select true $$;
+  language plpgsql stable as $$
+  begin
+    if auth.uid() is null then return true; end if;
+    return exists (select 1 from public.perfiles p
+                    where p.id = auth.uid() and p.rol in ('admin','oficina')
+                      and coalesce(p.activo, true));
+  end $$;
