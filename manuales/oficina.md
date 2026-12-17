@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.17-6
+Versión 2026.12.17-7
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -1301,6 +1301,36 @@ usuario ahí ni lo va a tener. Ya no sale. Los correos internos no cambian.
 **Descargar el presupuesto**: se abre el documento y su navegador lo guarda en
 PDF o lo imprime. Lleva la razón social, el NIF y el domicilio de la empresa, el
 detalle, los totales, las condiciones y la validez. No lleva coste ni margen.
+
+**El ejercicio, y el año anterior al lado (17 de diciembre de 2026).** Lo pidió
+David pensando en el cambio de año: «el programa deberá de separar el año
+anterior del que comienza».
+
+En Gestión hay ahora **dos desplegables**: primero el año y después el mes, que es
+como se busca («cómo fue 2026» y luego «y en marzo»). Al elegir un año, la lista
+de meses es solo de ese año, así que en enero puedes volver a 2026 y ver cómo
+acabó sin ir buscando entre dieciocho meses mezclados.
+
+El panel **El ejercicio** sustituye al antiguo «Acumulado del año» y trae tres
+cosas:
+
+1. Facturable, coste y margen **del año entero** que estés mirando.
+2. Una línea de comparación: **de enero al mes elegido**, este año frente al
+   mismo tramo del anterior, con el porcentaje en verde o en rojo.
+3. Una **tabla mes a mes** con el facturable, el coste, el margen y su
+   porcentaje, y al lado el mismo mes del año pasado. Es la tabla que dice si un
+   mal mes es del mes o del año.
+
+**La comparación va hasta el mismo mes, no contra el año entero.** En marzo
+compara enero-marzo con enero-marzo. Comparar tres meses contra doce diría que la
+empresa se hunde cada enero, y no es verdad.
+
+Si no hay datos del año anterior, lo dice en vez de inventarse un porcentaje.
+
+**Una cosa que conviene saber del cambio de año:** «Pendiente de facturar» suma
+**todos los ejercicios**, no solo el que estás mirando, y hace bien: un trabajo
+cerrado en noviembre y sin facturar sigue sin facturar en enero. Lo que cruza el
+año conviene mirarlo antes del 31 de diciembre.
 
 **Fotos y audios para el técnico (17 de diciembre de 2026).** Lo pidió David:
 «poder añadir un par de fotos o tres, incluso un audio en las asistencias, nos
