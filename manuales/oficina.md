@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.17-7
+Versión 2026.12.17-8
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -1301,6 +1301,39 @@ usuario ahí ni lo va a tener. Ya no sale. Los correos internos no cambian.
 **Descargar el presupuesto**: se abre el documento y su navegador lo guarda en
 PDF o lo imprime. Lleva la razón social, el NIF y el domicilio de la empresa, el
 detalle, los totales, las condiciones y la validez. No lleva coste ni margen.
+
+**Cierre del ejercicio, para la gestoría (17 de diciembre de 2026).** Lo pidió
+David: «además de alguna ayuda para la compañera de oficina que prepara la
+documentación fiscal para entregar a la gestoría».
+
+Está en Gestión, debajo de «El ejercicio», y trae tres cosas. **No es una
+declaración ni un cálculo fiscal**: son los números que la aplicación conoce,
+puestos juntos para que la gestoría decida. Los importes van **con IVA**, que es
+como se miran estas cosas.
+
+**1. Cerrado y sin facturar.** Las visitas del año que se cerraron y siguen sin
+factura, con su cliente, su NIF y su importe. Es lo primero que hay que resolver
+antes del 31 de diciembre: el trabajo se hizo en este año y su IVA es de este
+año, se facture cuando se facture.
+
+**2. Cobrado en obra sin factura.** De las anteriores, las que el técnico ya
+cobró. Son las más urgentes: hay dinero dentro y factura fuera.
+
+**3. Clientes por encima de 3.005,06 €.** Es el umbral del modelo 347. Sale el
+listado con el desglose por trimestres, que es como lo piden, y avisa de los que
+**no tienen NIF**, porque sin NIF no se puede declarar a un cliente. Se cuenta por
+la fecha de la factura y, cuando una visita todavía no la tiene, por la del
+cierre; esas van señaladas para que la gestoría lo sepa.
+
+Cada bloque tiene su botón de **bajar en fichero**, en CSV que Excel abre
+directamente.
+
+**Lo que no entra en estas listas, y es a propósito:** las visitas anuladas (no
+se hicieron), las marcadas «no se factura», las que no llevan cargo, y las de una
+obra presupuestada cuyo importe va volcado en otra visita de la misma obra. Esa
+última se coló al principio y la cazó la prueba: el cliente aparecía con 5.200 €
+donde había movido 4.500. Un fichero que lleva de más hace que se facture de más,
+o que se declare a un cliente que no tocaba.
 
 **El ejercicio, y el año anterior al lado (17 de diciembre de 2026).** Lo pidió
 David pensando en el cambio de año: «el programa deberá de separar el año
