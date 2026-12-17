@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.17-4
+Versión 2026.12.17-5
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -1301,6 +1301,37 @@ usuario ahí ni lo va a tener. Ya no sale. Los correos internos no cambian.
 **Descargar el presupuesto**: se abre el documento y su navegador lo guarda en
 PDF o lo imprime. Lleva la razón social, el NIF y el domicilio de la empresa, el
 detalle, los totales, las condiciones y la validez. No lleva coste ni margen.
+
+**Dos ofertas iguales, una borrador y otra enviada (17 de diciembre de 2026).**
+Lo encontró David: «no sé por qué pero me parece que al pulsar ver oferta se ha
+duplicado y ahora tengo dos iguales». No era su imaginación.
+
+Qué pasaba. Guardar decide entre crear una oferta nueva y actualizar la que hay
+mirando si ya tiene número, y ese número no se escribía hasta el final del todo,
+después de tres o cuatro viajes al servidor. Y guardar se dispara desde varios
+botones: **Ver** guarda antes de enseñar el documento, **Enviar** guarda antes de
+emitir, **Guardar y cerrar** guarda. Dos botones seguidos, o el mismo pulsado dos
+veces porque parecía que no respondía, y entraba un segundo guardado antes de
+que el primero hubiera escrito el número: entonces creaba otra oferta en vez de
+actualizar la primera. Una se quedaba de borrador y la otra seguía su camino.
+
+Arreglado de dos maneras, porque las dos hacen falta:
+
+- Los guardados **se hacen de uno en uno**. Si pulsas Ver y luego Enviar sin
+  esperar, el segundo espera al primero y actualiza la misma oferta.
+- El número **se escribe en cuanto el servidor lo devuelve**, no al final.
+
+**Borrar una oferta: ahora está a la vista.** El botón se puso el 16 de
+diciembre, pero dentro del desplegable «Más cosas que hacer», y por eso no se
+encontraba. Está en la fila de botones de la ficha de la oferta, al final y en
+gris. Borra en cualquier estado, avisa de lo que se pierde y hay que confirmarlo
+dos veces.
+
+**Y los repetidos que ya tengas, marcados.** En la lista de presupuestos, una
+oferta del mismo cliente con el mismo título que otra, y que todavía no haya
+salido de la oficina, lleva una etiqueta **¿repetido?**. Se marca la que sobra,
+nunca la que ya se mandó al cliente. Un rechazado y su sustituto no cuentan como
+repetidos: eso es a propósito.
 
 **Hacer un kit a partir de un material (17 de diciembre de 2026).** Lo pidió
 David así: «lo que yo quería es que desde el mismo producto en el que se comienza
