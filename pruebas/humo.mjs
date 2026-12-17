@@ -58,7 +58,9 @@ const nPest = await pag.locator('#tabs button').count();
 /* Trece desde el 21-10-2026: entraron «Almacén» y «Presupuestos». El número se
    escribe a mano a propósito, para que añadir una pestaña sin querer salte en
    rojo. */
-paso('monta sus trece pestañas', nPest === 13, String(nPest));
+/* Catorce desde el 17-12-2026: entró «Inicio», la portada, que además es la
+   pantalla con la que se abre la aplicación. */
+paso('monta sus catorce pestañas', nPest === 14, String(nPest));
 paso('y reconoce al usuario', /David Ariza Arana/.test(await pag.textContent('#quien')));
 
 await irAPestana(pag, 'puertas'); await pag.waitForTimeout(400);

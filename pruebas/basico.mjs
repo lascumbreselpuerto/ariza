@@ -1248,10 +1248,12 @@ const barra = await T(() => {
            dePresu: g.grupoDeTab('presupuestos').k,
            deEtiquetas: g.grupoDeTab('etiquetas').k };
 });
-paso('arriba hay seis grupos, no trece pestañas',
-  barra.grupos.length === 6, barra.grupos.join(' · '));
+/* Siete desde el 17-12-2026: delante de todos entra «Inicio», la portada, que
+   es con lo que se abre la aplicación. */
+paso('arriba hay siete grupos, no catorce pestañas',
+  barra.grupos.length === 7, barra.grupos.join(' · '));
 paso('con los nombres que se usan hablando',
-  barra.grupos.join('|') === 'Mi trabajo|Clientes y trabajos|Calendario|Almacén|Oficina|Manuales',
+  barra.grupos.join('|') === 'Inicio|Mi trabajo|Clientes y trabajos|Calendario|Almacén|Oficina|Manuales',
   barra.grupos.join('|'));
 paso('gestión y equipo caen en Oficina, que es como se llaman en casa',
   barra.deGestion === 'oficina' && barra.deEquipo === 'oficina');

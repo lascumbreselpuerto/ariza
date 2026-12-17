@@ -541,9 +541,10 @@ const abrirDoc = async (pag, act) => {
        await pag.locator('#login').count() === 0 ||
        !(await pag.locator('#login').isVisible()));
   /* Once desde el 15-10-2026: se añadió «Manual», para que el técnico lleve el
-     manual dentro de la aplicación y pueda leerlo sin cobertura. */
-  paso('B1 · con sus trece pestañas',
-       await pag.locator('#tabs button').count() === 13,
+     manual dentro de la aplicación y pueda leerlo sin cobertura.
+     Catorce desde el 17-12-2026: entró «Inicio», la portada. */
+  paso('B1 · con sus catorce pestañas',
+       await pag.locator('#tabs button').count() === 14,
        String(await pag.locator('#tabs button').count()));
   const t = await pag.textContent('body');
   paso('B1 · y reconoce al usuario', /David Ariza Arana/.test(t));
