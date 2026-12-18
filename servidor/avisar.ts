@@ -942,7 +942,11 @@ Deno.serve(async (req) => {
         medFilas.length ? medFilas.join('\n') : '',
         remate.length ? remate.join('\n') : '',
         a.firma_ruta
-          ? `Firmado por ${escTg(a.firma_nombre || 'el cliente')}`
+          /* Con su documento si lo dio: el aviso a la oficina sirve para saber
+             quién firmó, y un nombre de pila no identifica a nadie.
+             (18-12-2026) */
+          ? `Firmado por ${escTg(a.firma_nombre || 'el cliente')}` +
+            (a.firma_nif ? ` (DNI ${escTg(a.firma_nif)})` : '')
           : `<b>Sin firma del cliente.</b> ${escTg(a.firma_sin || '')}`,
         cobro,
         facturar,

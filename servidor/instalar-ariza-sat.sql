@@ -2327,6 +2327,7 @@ create table if not exists public.avisos (
   cobro_ref text,
   firma_ruta text,
   firma_nombre text,
+  firma_nif text,
   firma_sin text,
   cerrado_por text,
   enviado_cliente boolean not null default false,
