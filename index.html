@@ -108,6 +108,11 @@ html{scroll-padding-top:104px}
 .btn.oscuro{background:var(--negro);border-color:var(--negro);color:#fff}
 .btn.sm{padding:6px 10px;font-size:13px}
 .btn.plana{background:transparent}
+/* Verde solo para lo que confirma algo bueno: dar una oferta por aceptada. No
+   va relleno para no competir con el amarillo de «Enviar», que es la acción
+   principal de esa misma fila. (18-12-2026) */
+.btn.ok{border-color:var(--ok);color:var(--ok)}
+.btn.ok:hover{background:var(--ok-bg)}
 .btn.armado{background:var(--mal);border-color:var(--mal);color:#fff}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px}
@@ -2307,6 +2312,11 @@ async function cargar(){
      y el parte no enseña el apartado ni exige ninguna. */
   const fv = await sb.from('fotos').select('aviso_id, etapa').limit(1);
   S.sinFotoAviso = !!fv.error;
+  /* El DNI de quien firma el parte: servidor/firma-dni.sql. Sin esa columna el
+     parte se firma como hasta el 18-12-2026, solo con el nombre, y no se pide
+     el documento. */
+  const fn = await sb.from('avisos').select('firma_nif').limit(1);
+  S.sinFirmaNif = !!fn.error;
   /* Lo que hay que hacer: servidor/instrucciones-aviso.sql. Sin esas columnas la
      oficina no puede dejarle fotos ni audios al técnico y la aplicación se
      comporta como antes del 17-12-2026: solo las notas escritas. Se mira la
@@ -2635,7 +2645,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.17-9';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.18-1';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -6149,6 +6159,8 @@ const QUE_HACE_FALTA = [
     pierdes:'No se lleva lo pendiente de facturar ni los impagados.' },
   { marca:'sinFotoAviso', fichero:'fotos-aviso.sql', que:'Fotos de antes y después',
     pierdes:'Las fotos de la visita no se separan en antes y después.' },
+  { marca:'sinFirmaNif', fichero:'firma-dni.sql', que:'DNI de quien firma el parte',
+    pierdes:'El parte se firma solo con el nombre, sin el documento de quien lo firma.' },
   { marca:'sinInstrucciones', fichero:'instrucciones-aviso.sql',
     que:'Fotos y audios para el técnico',
     pierdes:'La oficina no puede dejarle fotos ni audios al técnico para que vea a qué va: solo notas escritas.' },
@@ -9025,6 +9037,22 @@ function pintarFichaPresu(){
         '" data-act="pz-enviar" data-id="'+p.id+'" title="Mandárselo al cliente">Enviar</button>')+
     '<button type="button" class="btn sm" data-act="pz-duplicar" data-id="'+p.id+
       '" title="Sacar otra oferta a partir de esta">Duplicar</button>'+
+    /* ---- Aceptar la oferta desde la oficina (18-12-2026) ----
+       DAVID: «ahora las ofertas solo se aceptan desde la oferta que se le envía
+       al cliente, pero tenemos clientes que nos llaman para aceptar la oferta.
+       Necesitamos un botón desde donde la oficina dé por aceptadas las
+       ofertas.»
+
+       El botón existía desde antes, pero metido en el desplegable «Más cosas
+       que hacer», y por eso no se encontraba. Es el tercero al que le pasa lo
+       mismo (antes el de borrar y el de aceptar), así que se queda aprendida la
+       lección: lo que se hace todas las semanas va a la vista, y en el
+       desplegable solo lo que de verdad es raro.
+
+       Va en verde porque es lo mejor que puede pasarle a una oferta, y pide
+       quién llamó y cuándo, que es lo que queda escrito. */
+    (puedeResponder ? '<button type="button" class="btn sm ok" data-act="pz-acepta-mano" data-id="'+p.id+
+      '" title="Lo ha aceptado por teléfono o en persona">Aceptado por teléfono</button>' : '')+
     (puedeResponder ? '<button type="button" class="btn sm" data-act="pz-firmar" data-id="'+p.id+'">Que lo firme aquí</button>' : '')+
     (p.estado === 'aceptado' && !p.convertido_aviso
       ? '<button type="button" class="btn sm pri" data-act="pz-convertir" data-id="'+p.id+'">Abrir el trabajo</button>' : '')+
@@ -9050,7 +9078,6 @@ function pintarFichaPresu(){
     (esBorrador ? '<button type="button" class="btn sm plana" data-act="pz-emitir-ficha" data-id="'+p.id+
       '" title="Cerrarlo y ponerle número, sin mandarlo todavía">Emitir sin mandar</button>' : '')+
     (p.token ? '<button type="button" class="btn sm plana" data-act="pz-enlace" data-id="'+p.id+'">Enlace y QR</button>' : '')+
-    (puedeResponder ? '<button type="button" class="btn sm plana" data-act="pz-acepta-mano" data-id="'+p.id+'">Aceptado por teléfono</button>' : '')+
     (puedeResponder ? '<button type="button" class="btn sm plana" data-act="pz-rechazado" data-id="'+p.id+'">Lo ha rechazado</button>' : '')+
     '</div></details>';
 
@@ -29730,18 +29757,44 @@ function etiquetaObra(o){
    de elegir es trabajo que la aplicación puede hacer sola. Las demás siguen
    estando, porque hay avisos de puertas sin ficha de cliente y porque a veces se
    elige la puerta antes de saber de quién es. */
+/* ---- Qué puerta es, no de quién (18-12-2026) ----
+   DAVID: «al elegir puerta al dar de alta una asistencia, en la lista debe de
+   aparecer qué tipo de puerta es, ya que ahora sale el nombre del cliente y
+   además de ser redundante en muchas ocasiones es muy largo y no deja ver qué
+   puerta es, en qué situación está, etc.»
+
+   Tenía razón en lo de redundante: el cliente se acaba de elegir en el
+   desplegable de arriba, así que repetirlo en cada línea gasta todo el ancho en
+   el dato que ya se sabe. Y «Comunidad de Propietarios Residencial Los
+   Naranjos» deja fuera de la pantalla lo que de verdad distingue una puerta de
+   otra.
+
+   Ahora sale el código, EL TIPO y dónde está. El nombre del cliente solo se
+   mantiene en el grupo de «las demás puertas», que es donde sí hace falta
+   porque son de otros. Y si la puerta no está operativa se dice, que es la
+   «situación» que echaba en falta: mandar a alguien a una puerta que está fuera
+   de servicio cambia lo que hay que llevar en la furgoneta. */
 function opcionesPuertaAviso(clienteId, elegida){
   const orden = (a, b) => String(a.codigo||'').localeCompare(String(b.codigo||''), 'es');
-  const op = p => '<option value="'+p.id+'"'+(elegida === p.id ? ' selected' : '')+'>'+
-    esc([p.codigo || 'sin etiqueta', p.cliente || '', sitioPuerta(p)].filter(Boolean).join(' · '))+'</option>';
+  const situacion = p => {
+    const e = String(p.estado || '').trim();
+    return (!e || e === 'operativa') ? '' : (ESTADOS[e] ? ESTADOS[e].t : e);
+  };
+  const op = (p, conCliente) => '<option value="'+p.id+'"'+(elegida === p.id ? ' selected' : '')+'>'+
+    esc([p.codigo || 'sin etiqueta', p.tipo || 'sin tipo', sitioPuerta(p),
+         situacion(p), conCliente ? (p.cliente || '') : '']
+        .filter(Boolean).join(' · '))+'</option>';
   const todas = (S.puertas || []).slice().sort(orden);
   let h = '<option value="">Sin puerta concreta</option>';
-  if (!clienteId) return h + todas.map(op).join('');
+  /* Sin cliente elegido todavía, el nombre sí hace falta: es lo único que
+     distingue la puerta 12 de un sitio de la puerta 12 de otro. */
+  if (!clienteId) return h + todas.map(p => op(p, true)).join('');
   const suyas = todas.filter(p => p.cliente_id === clienteId);
   const resto = todas.filter(p => p.cliente_id !== clienteId);
-  if (suyas.length) h += '<optgroup label="Puertas de este cliente">'+suyas.map(op).join('')+'</optgroup>';
+  if (suyas.length) h += '<optgroup label="Puertas de este cliente">'+
+    suyas.map(p => op(p, false)).join('')+'</optgroup>';
   if (resto.length) h += '<optgroup label="'+(suyas.length ? 'Las demás puertas' : 'Todas las puertas')+'">'+
-    resto.map(op).join('')+'</optgroup>';
+    resto.map(p => op(p, true)).join('')+'</optgroup>';
   return h;
 }
 /* Al cambiar el cliente se vuelve a pintar el desplegable de puertas. Lo que
@@ -36320,7 +36373,22 @@ function dlgCierre(avisoId, corrigiendo){
     '<canvas id="z-firma" class="firma-caja"></canvas>'+
     '<div class="fila" style="margin-top:8px"><button type="button" class="btn sm plana" data-act="firma-borrar">Borrar firma</button><span class="sp"></span></div>'+
     '<div class="campos" style="margin-top:8px">'+
-    '<div class="campo full"><label for="z-fnom">Nombre de quien firma</label><input id="z-fnom" type="text" maxlength="100" value="'+esc(a.firma_nombre||'')+'"></div>'+
+    '<div class="campo"><label for="z-fnom">Nombre de quien firma</label>'+
+      '<input id="z-fnom" type="text" maxlength="100" value="'+esc(a.firma_nombre||'')+'"></div>'+
+    /* ---- El documento de quien firma (18-12-2026) ----
+       DAVID: «junto al nombre y la firma hace falta un hueco donde se ponga el
+       DNI de quien firma y que ese dato se pase al parte y a donde
+       corresponda». Ya se pedía al firmar una oferta y al firmar el acta de
+       entrega de una instalación, y faltaba justo en el papel que más se firma.
+       No es obligatorio: quien firma puede no querer darlo, y un hueco que hay
+       que rellenar sí o sí acaba con un «00000000X» escrito para poder seguir,
+       que identifica menos que dejarlo en blanco. */
+    (S.sinFirmaNif ? '' :
+      '<div class="campo"><label for="z-fnif">DNI de quien firma</label>'+
+      '<input id="z-fnif" type="text" maxlength="20" value="'+esc(a.firma_nif||'')+'" '+
+      'placeholder="Opcional" autocapitalize="characters">'+
+      '<span class="pista">Sale en el parte junto al nombre. Si no quiere darlo, '+
+      'se deja vacío y se firma igual</span></div>')+
     '<div class="campo full"><label for="z-sin">Si no puede firmar, indica el motivo</label><input id="z-sin" type="text" maxlength="120" value="'+esc(a.firma_sin||'')+'" placeholder="Ej.: no había nadie en la comunidad"></div>'+
     /* El correo sale al cerrar la visita, lo manda el servidor. El correo al que va
        se elige en el mismo orden que usa el servidor (contacto de la asistencia y,
@@ -37561,6 +37629,7 @@ async function guardarCierre(a, cerrando, corrigiendo){
     pendiente: chk('z-pend'), pendiente_texto: val('z-pendt') || null,
     sin_cargo: chk('z-sincargo'), sin_cargo_motivo: val('z-sincargom') || null,
     firma_nombre: val('z-fnom') || null, firma_sin: val('z-sin') || null,
+    ...(S.sinFirmaNif ? {} : { firma_nif: (val('z-fnif') || '').trim().toUpperCase() || null }),
     enviado_cliente: chk('z-enviar'),
     actualizado: new Date().toISOString(),
   };
@@ -38382,7 +38451,12 @@ async function hojaParte(avisoId){
         '</table>'
       : '')+
     '<h2>Conformidad del cliente</h2>'+
-    (firma ? ('<div>'+esc(a.firma_nombre||'')+'</div><img class="firma" src="'+firma+'">')
+    /* El nombre y, si lo dio, su documento: un parte firmado por «Manuel» no
+       dice quién es Manuel, y este papel es el que se enseña cuando meses
+       después alguien discute quién dio el visto bueno. (18-12-2026) */
+    (firma ? ('<div>'+esc([a.firma_nombre || '', a.firma_nif ? 'DNI '+a.firma_nif : '']
+                          .filter(Boolean).join(' · '))+
+              '</div><img class="firma" src="'+firma+'">')
            : ('<div>Sin firma. '+esc(a.firma_sin||'')+'</div>'))+
     /* De Equipo, no escrito aquí: este papel se lo lleva el cliente. (13-12-2026) */
     '<p style="margin-top:26px;color:#8A837D;font-size:11px">'+esc(datosEmpresa().razon_social || '')+' · Instalación, mantenimiento y reparación de puertas automáticas</p>'+
