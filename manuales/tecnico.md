@@ -31,7 +31,7 @@ El buscador no busca solo en los títulos: busca también dentro del texto, y te
 enseña el trozo donde aparece la palabra para que sepas si te sirve antes de
 abrirlo. Escribe «furgoneta», «dintel» o «acta» y lo verás.
 
-> **Versión de la aplicación que describe este manual: 2026.12.17-9**
+> **Versión de la aplicación que describe este manual: 2026.12.18-1**
 > La tuya la tienes arriba del todo de esta misma pantalla. Si no coinciden, la
 > aplicación te lo dice ahí y hay que avisar a la oficina. Cuando salga la barra
 > amarilla diciendo que hay una versión nueva, dale a **Recargar ahora**.
@@ -1963,6 +1963,16 @@ Si al cerrar te sale un aviso de que un kit no tiene piezas dentro, no es cosa
 tuya: avisa a la oficina para que se las ponga. Mientras no las tenga, de ese
 kit no se descuenta nada.
 
+**El DNI de quien firma (18 de diciembre de 2026).** Al cerrar la visita, junto
+al nombre de quien firma hay ahora un hueco para su **DNI**.
+
+**No es obligatorio.** Si quien firma no quiere darlo, lo dejas vacío y se firma
+igual. Pero si lo da, pídelo: un parte firmado por «Manuel» no dice quién es
+Manuel, y ese papel es el que se enseña cuando meses después alguien discute
+quién dio el visto bueno al trabajo.
+
+Sale en el parte impreso junto al nombre.
+
 **Lo que hay que hacer: fotos y audios de la oficina (17 de diciembre de 2026).**
 En el parte, arriba, junto a lo que dijo el cliente, puede salirte un apartado
 **Lo que hay que hacer** con fotos y audios que te ha dejado la oficina: la foto
@@ -2052,4 +2062,4 @@ que mire ahí antes de nada. Puede ser eso.
 
 ---
 
-*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.17-9 de Safe2door*
+*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.18-1 de Safe2door*

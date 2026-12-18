@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.17-9
+Versión 2026.12.18-1
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -1301,6 +1301,37 @@ usuario ahí ni lo va a tener. Ya no sale. Los correos internos no cambian.
 **Descargar el presupuesto**: se abre el documento y su navegador lo guarda en
 PDF o lo imprime. Lleva la razón social, el NIF y el domicilio de la empresa, el
 detalle, los totales, las condiciones y la validez. No lleva coste ni margen.
+
+**Tres retoques del día a día (18 de diciembre de 2026).** Los tres salieron de
+usar la aplicación de verdad.
+
+**1. La lista de puertas al crear una asistencia.** David: «sale el nombre del
+cliente y además de ser redundante en muchas ocasiones es muy largo y no deja ver
+qué puerta es». Ahora cada puerta sale como **código · tipo · dónde está**, y si
+no está operativa se dice. El nombre del cliente solo aparece en el grupo de «las
+demás puertas», que es donde sí hace falta porque son de otros. Si todavía no has
+elegido cliente, el nombre sigue saliendo: ahí es lo único que distingue una
+puerta de otra.
+
+**2. El DNI de quien firma el parte.** Ya se pedía al firmar una oferta y al
+firmar el acta de entrega de una instalación, y faltaba justo en el papel que más
+se firma. Está en el cierre del parte, junto al nombre, y **no es obligatorio**:
+quien firma puede no querer darlo y el parte se firma igual. Si lo da, sale en el
+parte impreso junto al nombre y en el aviso que le llega a la oficina. Se guarda
+en mayúsculas y sin espacios.
+
+Esto necesita cargar `servidor/firma-dni.sql`. Si no se carga, el parte se firma
+como hasta ahora y la aplicación avisa en «Lo que hace falta en el servidor».
+
+**3. Aceptar una oferta desde la oficina.** David: «tenemos clientes que nos
+llaman para aceptar la oferta». El botón **Aceptado por teléfono** ya existía,
+pero estaba dentro del desplegable «Más cosas que hacer» y por eso no se
+encontraba. Ahora está en la fila principal de la ficha de la oferta, en verde.
+Pide quién lo aceptó y cuándo, y eso queda escrito.
+
+Es la tercera vez que pasa lo mismo: un botón que existe pero está recogido y
+nadie lo encuentra. La regla que queda: **lo que se hace todas las semanas va a la
+vista**, y en el desplegable solo lo que de verdad es raro.
 
 **La portada (17 de diciembre de 2026).** Lo pidió David: «una primera página
 tipo portada, donde tengamos una visual de todo lo que se ha ido haciendo».
