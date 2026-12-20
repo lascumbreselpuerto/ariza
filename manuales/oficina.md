@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.20-1
+Versión 2026.12.20-2
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -1301,6 +1301,42 @@ usuario ahí ni lo va a tener. Ya no sale. Los correos internos no cambian.
 **Descargar el presupuesto**: se abre el documento y su navegador lo guarda en
 PDF o lo imprime. Lleva la razón social, el NIF y el domicilio de la empresa, el
 detalle, los totales, las condiciones y la validez. No lleva coste ni margen.
+
+**La cuota de los contratos (20 de diciembre de 2026).** Estaba pendiente desde
+la inspección del 1 de noviembre, donde quedó escrito así: «la cuota de los
+contratos no se factura ni se vigila». Era la única parte del dinero de la casa
+que no pasaba por ningún sitio: el precio anual estaba escrito en el contrato y
+cobrarlo dependía de que alguien se acordara.
+
+**En la ficha del contrato** hay un campo nuevo, **Cada cuánto se cobra**: anual,
+semestral, trimestral o mensual. No es lo mismo que «Revisiones», que está justo
+encima: un contrato puede llevar dos revisiones al año y pagarse por trimestres.
+
+**En Gestión**, encima del cierre del ejercicio, sale **Cuotas de contrato sin
+facturar**: qué cliente, qué periodo, cuánto y un botón para apuntar la factura.
+Las de periodos que ya han terminado van señaladas, porque son las que más
+escuecen: el servicio se dio y no se cobró.
+
+**Se cobra por adelantado.** La cuota del trimestre entra en la lista el día que
+empieza el trimestre, no cuando acaba. En mantenimiento el cliente paga por tener
+el servicio disponible.
+
+**Igual que con las visitas, Safe2door no emite facturas.** La haces con tu
+programa y aquí apuntas su número, su fecha y su vencimiento. A partir de ahí la
+cuota sigue el mismo camino que cualquier factura: si pasa el vencimiento sin
+cobrar, sale en impagados.
+
+Tres cosas pensadas que conviene saber:
+
+- **Lo que falta por facturar no se guarda en ningún sitio**: se calcula con la
+  fecha de alta, la frecuencia y el precio. Por eso, si subes el precio de un
+  contrato, **cambia lo que aún no has cobrado y no toca lo ya facturado**.
+- **Un contrato de baja deja de generar cuotas** el día que se da de baja, sin
+  que haya que ir a limpiar nada.
+- **Un contrato sin precio no genera cuotas**, y el panel te avisa de cuántos
+  están así: sin precio no se puede cobrar ni saber lo que se deja de ingresar.
+
+Esto necesita cargar `servidor/cuota-contrato.sql`.
 
 **Tipos de asistencia propios (20 de diciembre de 2026).** Lo pidió David:
 «echamos de menos una tipo "entrega de mandos programados"».
