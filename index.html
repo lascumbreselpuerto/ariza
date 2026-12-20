@@ -2180,6 +2180,13 @@ async function cargar(){
     sb.from('contratos').select('*').order('fecha_vencimiento').range(0, 19999)
   ]);
   if (!k.error) S.contratos = k.data || [];
+  /* Las cuotas de contrato ya facturadas. Las que faltan NO se guardan: se
+     calculan con la fecha de alta, la frecuencia y el precio. (20-12-2026) */
+  if (esGestion()){
+    const cq = await sb.from('contrato_cuotas').select('*').order('periodo_desde');
+    S.sinCuotas = !!cq.error;
+    S.cuotasContrato = cq.error ? [] : (cq.data || []);
+  } else { S.cuotasContrato = []; }
   // Puertas cubiertas por cada contrato, con su cuota. Solo las deja ver la
   // base de datos al administrador y a la oficina; al técnico le viene vacío.
   const cp = esGestion() ? await sb.from('contrato_puertas').select('*').range(0, 19999)
@@ -2686,7 +2693,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.20-1';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.20-2';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -5257,6 +5264,91 @@ function estadoReal(c){
   if (d <= (c.aviso_dias || 30)) return 'renovar';
   return 'activo';
 }
+/* ================================================================
+   LA CUOTA DE LOS CONTRATOS (20-12-2026)
+
+   Pendiente desde la inspección del 01-11-2026: «la cuota de los contratos no
+   se factura ni se vigila». Era la única parte del dinero de la casa que no
+   pasaba por ningún sitio: el precio anual estaba escrito en el contrato y
+   nadie lo cobraba, o se cobraba de memoria.
+
+   DOS DECISIONES DE DAVID, 20-12-2026:
+     · Cada contrato elige cada cuánto se cobra: anual, semestral, trimestral o
+       mensual. Una comunidad y una nave no pagan igual.
+     · POR ADELANTADO: la cuota del trimestre se factura al empezar el
+       trimestre, porque el cliente paga por tener el servicio disponible.
+
+   Lo que falta por facturar NO se guarda en ninguna tabla: se calcula aquí con
+   la fecha de alta, la frecuencia y el precio. Lo guardado es solo lo ya
+   facturado. Así, cambiar el precio de un contrato cambia lo que todavía no se
+   ha cobrado, que es lo correcto, y una baja no deja cuotas futuras sueltas que
+   alguien tenga que ir a limpiar.
+   ================================================================ */
+const CUOTAS_CADA = [[12, 'Anual'], [6, 'Semestral'], [3, 'Trimestral'], [1, 'Mensual']];
+const cuotaMeses = c => {
+  const n = Number((c || {}).cuota_meses);
+  return [1, 3, 6, 12].includes(n) ? n : 12;
+};
+const nombreCuota = c => (CUOTAS_CADA.find(x => x[0] === cuotaMeses(c)) || CUOTAS_CADA[0])[1];
+/* Lo que se cobra en cada cuota: el precio del año repartido. */
+function importeCuota(c){
+  const anual = Number((c || {}).precio_anual);
+  if (!(anual > 0)) return null;
+  return Math.round(anual * cuotaMeses(c) / 12 * 100) / 100;
+}
+/* Sumar meses a una fecha sin que se tuerza en los meses de 31 días: el 31 de
+   enero más un mes es el 28 de febrero, no el 3 de marzo. */
+function masMeses(iso0, n){
+  const [a, m, d] = String(iso0).slice(0, 10).split('-').map(Number);
+  const total = (a * 12 + (m - 1)) + n;
+  const a2 = Math.floor(total / 12), m2 = total % 12;
+  const ultimo = new Date(a2, m2 + 1, 0).getDate();
+  return a2 + '-' + String(m2 + 1).padStart(2, '0') + '-' +
+         String(Math.min(d, ultimo)).padStart(2, '0');
+}
+const cuotasDe = id => (S.cuotasContrato || []).filter(x => x.contrato_id === id);
+
+/* Los periodos de un contrato desde su alta hasta hoy (o hasta que venza), con
+   la cuota de cada uno y si está facturada. El tope de 400 vueltas es por si
+   alguna vez entra una fecha de alta disparatada: más vale una lista corta que
+   una pantalla colgada. */
+function periodosContrato(c, hastaISO){
+  if (!c || !c.fecha_alta) return [];
+  const hoy = hastaISO || iso(new Date());
+  const paso = cuotaMeses(c);
+  const fin = c.fecha_vencimiento ? String(c.fecha_vencimiento).slice(0, 10) : null;
+  const yaHechas = cuotasDe(c.id);
+  const out = [];
+  let desde = String(c.fecha_alta).slice(0, 10);
+  for (let i = 0; i < 400; i++){
+    /* Por adelantado: el periodo entra en la lista en cuanto empieza. */
+    if (desde > hoy) break;
+    if (fin && desde >= fin) break;
+    let hasta = masMeses(desde, paso);
+    if (fin && hasta > fin) hasta = fin;
+    const hecha = yaHechas.find(x => String(x.periodo_desde).slice(0, 10) === desde) || null;
+    out.push({ contrato_id: c.id, desde, hasta,
+               importe: hecha ? Number(hecha.importe) : importeCuota(c),
+               cuota: hecha });
+    desde = masMeses(desde, paso);
+  }
+  return out;
+}
+/* Las que todavía no se han facturado. Un contrato que no está activo no
+   genera cuotas nuevas: una baja deja de cobrarse el día que se da de baja. */
+function cuotasPendientes(c){
+  if (!c || c.estado !== 'activo') return [];
+  if (!(importeCuota(c) > 0)) return [];
+  return periodosContrato(c).filter(p => !p.cuota);
+}
+/* Todas las de la casa, para la pantalla de Gestión. */
+function todasLasCuotasPendientes(){
+  if (S.sinCuotas) return [];
+  const out = [];
+  (S.contratos || []).forEach(c => cuotasPendientes(c).forEach(p => out.push(p)));
+  return out.sort((x, y) => x.desde < y.desde ? -1 : 1);
+}
+
 function vistaContratos(){
   const q = (S.buscaCon || '').toLowerCase();
   const todos = S.contratos.slice().sort((a,b) => {
@@ -6216,6 +6308,8 @@ const QUE_HACE_FALTA = [
     pierdes:'No se lleva lo pendiente de facturar ni los impagados.' },
   { marca:'sinFotoAviso', fichero:'fotos-aviso.sql', que:'Fotos de antes y después',
     pierdes:'Las fotos de la visita no se separan en antes y después.' },
+  { marca:'sinCuotas', fichero:'cuota-contrato.sql', que:'La cuota de los contratos',
+    pierdes:'La cuota de cada contrato de mantenimiento no se vigila ni sale en pendiente de facturar.' },
   { marca:'sinTiposPropios', fichero:'tipos-propios.sql',
     que:'Tipos de asistencia propios',
     pierdes:'No se pueden crear tipos de asistencia de casa: solo están los ocho de fábrica.' },
@@ -6625,6 +6719,68 @@ function movimientoPorCliente(anio){
     .sort((p, q) => q.total - p.total);
 }
 
+/* ---- Las cuotas de contrato pendientes (20-12-2026) ----
+   Va en Gestión, encima del cierre del ejercicio, porque es dinero que ya se ha
+   ganado y que nadie estaba cobrando. */
+function panelCuotasContrato(){
+  if (S.sinCuotas) return '';
+  const pend = todasLasCuotasPendientes();
+  const sin = (S.contratos || []).filter(c => c.estado === 'activo' && !(importeCuota(c) > 0));
+  if (!pend.length && !sin.length) return '';
+
+  const suma = pend.reduce((t, p) => t + (+p.importe || 0), 0);
+  const hoy = iso(new Date());
+  /* Las de periodos que ya se han consumido enteros son las que más escuecen:
+     el servicio se dio y no se cobró. */
+  const pasadas = pend.filter(p => p.hasta <= hoy);
+
+  let h = '<div class="panel"><div class="panel-h"><h3>Cuotas de contrato sin facturar</h3>'+
+    (pend.length ? '<span class="chip aviso sin">'+pend.length+'</span>' : '')+'</div>';
+
+  if (pend.length){
+    h += '<div class="cifras">'+
+      '<div class="cifra'+(pend.length ? ' mal' : '')+'"><b>'+eur(suma)+'</b>'+
+        '<span>Sin facturar, sin IVA</span></div>'+
+      '<div class="cifra"><b>'+pend.length+'</b><span>Cuota'+(pend.length===1?'':'s')+
+        ' de '+new Set(pend.map(p => p.contrato_id)).size+' contrato'+
+        (new Set(pend.map(p => p.contrato_id)).size===1?'':'s')+'</span></div>'+
+      (pasadas.length ? '<div class="cifra mal"><b>'+pasadas.length+'</b>'+
+        '<span>De periodos ya terminados</span></div>' : '')+
+      '</div>'+
+      '<div class="tabla-wrap" style="margin-top:10px"><table class="tabla"><thead><tr>'+
+      '<th>Cliente</th><th>Periodo</th><th>Cada</th><th class="num">Importe</th>'+
+      '<th style="width:150px"></th></tr></thead><tbody>';
+    pend.slice(0, 80).forEach(p => {
+      const c = (S.contratos || []).find(x => x.id === p.contrato_id) || {};
+      const cli = c.cliente_id ? (clienteDe(c.cliente_id) || {}) : {};
+      h += '<tr><td>'+esc(cli.nombre || 'Sin cliente')+
+        (c.referencia ? ' <span class="chip gris sin">'+esc(c.referencia)+'</span>' : '')+'</td>'+
+        '<td>'+esc(fechaCorta(p.desde))+' a '+esc(fechaCorta(p.hasta))+
+        (p.hasta <= hoy ? ' <span class="chip aviso sin">terminado</span>' : '')+'</td>'+
+        '<td>'+esc(nombreCuota(c))+'</td>'+
+        '<td class="num">'+eur(p.importe)+'</td>'+
+        '<td><button class="btn sm" data-act="cuota-facturar" data-c="'+esc(p.contrato_id)+
+          '" data-desde="'+esc(p.desde)+'">Apuntar factura</button></td></tr>';
+    });
+    h += '</tbody></table></div>'+
+      (pend.length > 80 ? '<p class="mini" style="margin:6px 0 0">Se enseñan 80 de '+
+        pend.length+'.</p>' : '')+
+      '<p class="mini" style="margin:8px 0 0">Se cobra por adelantado: la cuota entra en '+
+      'esta lista el día que empieza su periodo. «Apuntar factura» no emite nada: guarda el '+
+      'número de la factura que hagas en tu programa, como con las visitas.</p>';
+  }
+
+  if (sin.length)
+    h += '<div class="sin-ficha" style="margin-top:'+(pend.length?'12px':'0')+'">'+
+      '<b>'+sin.length+' contrato'+(sin.length===1?'':'s')+' activo'+(sin.length===1?'':'s')+
+      ' sin precio puesto'+(sin.length===1?'':'s')+'.</b> Sin precio no se puede cobrar la '+
+      'cuota ni saber lo que se deja de ingresar: '+
+      esc(sin.slice(0, 3).map(c => (clienteDe(c.cliente_id) || {}).nombre || 'sin cliente').join(', '))+
+      (sin.length > 3 ? ' y '+(sin.length-3)+' más' : '')+'.</div>';
+
+  return h + '</div>';
+}
+
 /* El panel. Tres bloques y tres ficheros: lo que cruza el año, lo cobrado sin
    factura y los clientes del umbral. */
 function panelCierreEjercicio(anio){
@@ -6974,6 +7130,9 @@ function vistaGestion(){
         'Mandarme los partes eliminados</button></div>')+
       '</div>';
   }
+
+  /* ---- Las cuotas de contrato que faltan por facturar (20-12-2026) ---- */
+  h += panelCuotasContrato();
 
   /* ---- El cierre del ejercicio, para la gestoría (17-12-2026) ---- */
   h += panelCierreEjercicio(anio);
@@ -32029,6 +32188,17 @@ function dlgContrato(id, clienteId){
     '<div class="campo"><label for="k-per">Revisiones</label><select id="k-per" data-act="k-cond">'+
       PERIODOS.map(([m,t])=>'<option value="'+m+'"'+((d.periodicidad_meses||12)===m?' selected':'')+'>'+t+'</option>').join('')+'</select>'+
       '<span class="pista">Cada puerta puede llevar otra distinta</span></div>'+
+    /* ---- Cada cuánto se cobra la cuota (20-12-2026) ----
+       No es lo mismo que «Revisiones», que está justo encima: un contrato puede
+       llevar dos revisiones al año y pagarse por trimestres. Son dos cosas y se
+       confunden con facilidad, por eso la pista lo dice. */
+    (S.sinCuotas ? '' :
+      '<div class="campo"><label for="k-cuota">Cada cuánto se cobra</label>'+
+      '<select id="k-cuota">'+
+      CUOTAS_CADA.map(([m, t]) => '<option value="'+m+'"'+
+        (cuotaMeses(d) === m ? ' selected' : '')+'>'+esc(t)+'</option>').join('')+
+      '</select><span class="pista">Se cobra por adelantado. No es lo mismo que '+
+      'las revisiones: se puede revisar dos veces al año y pagar por trimestres</span></div>')+
     '<div class="campo"><label for="k-pago">Forma de pago</label><select id="k-pago"><option value=""></option>'+
       lista('formas_pago', FORMAS_PAGO).map(f=>'<option'+(d.forma_pago===f?' selected':'')+'>'+esc(f)+'</option>').join('')+'</select></div>'+
     '<div class="campo"><label for="k-aviso">Avisar de la renovación con</label><input id="k-aviso" type="number" min="0" max="180" value="'+esc(d.aviso_dias!=null?d.aviso_dias:30)+'"><span class="pista">días de antelación</span></div>'+
@@ -32083,6 +32253,7 @@ function dlgContrato(id, clienteId){
                 duracion_meses: +val('k-dur') || null,
                 a_peticion: val('k-dur') === '0',
                 periodicidad_meses: +val('k-per') || 12,
+                ...(S.sinCuotas ? {} : { cuota_meses: +val('k-cuota') || 12 }),
                 forma_pago: val('k-pago')||null,
                 aviso_dias: val('k-aviso') ? +val('k-aviso') : 30,
                 renovacion_auto: !!(document.getElementById('k-auto')||{}).checked,
@@ -32132,6 +32303,7 @@ function dlgContrato(id, clienteId){
 /* Las condiciones tal y como están ahora en el formulario, para rehacer las cláusulas */
 function condicionesDelForm(){
   return { periodicidad_meses: +val('k-per') || 12,
+    ...(S.sinCuotas ? {} : { cuota_meses: +val('k-cuota') || 12 }),
            mano_obra_incluida: !!(document.getElementById('k-mo')||{}).checked,
            desplazamiento_incluido: !!(document.getElementById('k-dp')||{}).checked,
            descuento_mano_obra: +val('k-dtomo') || 0,
@@ -33980,6 +34152,73 @@ function dlgNoFacturar(avisoId){
     } catch(err){ setErr((err && err.message) || 'No se pudo guardar.'); }
   });
 }
+/* ---- Apuntar la factura de una cuota de contrato (20-12-2026) ----
+   Igual que con una visita: la factura se emite fuera y aquí se guarda su
+   número y sus fechas, que es lo que permite seguir el cobro. La diferencia es
+   que aquí la fila de la cuota no existía todavía: se crea al apuntarla. */
+function dlgCuotaFacturar(contratoId, desde){
+  const c = (S.contratos || []).find(x => x.id === contratoId);
+  if (!c) return;
+  const per = periodosContrato(c).find(p => p.desde === desde);
+  if (!per) return toast('Ese periodo ya no está pendiente.');
+  const cli = c.cliente_id ? clienteDe(c.cliente_id) : null;
+  const pl = plazoDe(cli);
+  const iva = +((S.tarifas || {}).iva) || 0;
+  const conIva = Math.round((+per.importe || 0) * (1 + iva/100) * 100) / 100;
+  const fecha0 = hoy();
+
+  const h = '<h3>Apuntar la factura de la cuota</h3>'+
+    '<p class="mini" style="margin:0 0 12px">'+esc((cli && cli.nombre) || 'Sin cliente')+
+    (c.referencia ? ' · '+esc(c.referencia) : '')+' · '+
+    esc(nombreCuota(c).toLowerCase())+' · '+
+    esc(fechaCorta(per.desde))+' a '+esc(fechaCorta(per.hasta))+'</p>'+
+    '<p style="margin:0 0 12px">'+eur(per.importe)+' sin IVA'+
+    (iva ? ' · '+eur(conIva)+' con el '+iva+' %' : '')+'. '+
+    'La factura la emites con tu programa; aquí se apunta su número y sus fechas, '+
+    'que es lo que hace falta para seguir el cobro.</p>'+
+    '<div class="campos">'+
+    '<div class="campo"><label for="cu-ref">Número de factura</label>'+
+      '<input id="cu-ref" type="text" maxlength="60" placeholder="Ej.: F-2026-0184"></div>'+
+    '<div class="campo"><label for="cu-fecha">Fecha de la factura</label>'+
+      '<input id="cu-fecha" type="date" value="'+esc(fecha0)+'"></div>'+
+    '<div class="campo"><label for="cu-vence">Vence el</label>'+
+      '<input id="cu-vence" type="date" value="'+esc(venceProponer(fecha0, c.cliente_id))+'">'+
+      '<span class="pista">'+(pl ? 'Con los '+pl+' días de plazo de este cliente'
+        : 'Sin plazo puesto en su ficha: se propone al contado')+'</span></div>'+
+    '<div class="campo"><label for="cu-imp">Importe sin IVA</label>'+
+      '<input id="cu-imp" type="number" step="0.01" min="0" value="'+esc(per.importe != null ? per.importe : '')+'">'+
+      '<span class="pista">Sale del precio del contrato. Se puede corregir para esta cuota</span></div>'+
+    '</div>'+
+    '<p class="err"></p><div class="pie"><span class="sp"></span>'+
+    '<button type="button" class="btn plana" data-cerrar>Cancelar</button>'+
+    '<button type="submit" class="btn pri">Guardar</button></div>';
+
+  abrirDlg(h, async () => {
+    const ref = (val('cu-ref') || '').trim();
+    if (!ref) return setErr('Pon el número de la factura: es lo que luego permite encontrarla.');
+    const imp = parseFloat(val('cu-imp'));
+    if (!(imp >= 0)) return setErr('El importe no puede quedar vacío.');
+    try {
+      const { error } = await sb.from('contrato_cuotas').insert({
+        contrato_id: c.id, periodo_desde: per.desde, periodo_hasta: per.hasta,
+        importe: imp, factura_ref: ref,
+        facturado_el: val('cu-fecha') || hoy(),
+        vence_el: val('cu-vence') || null,
+        creado_por: yo(),
+      });
+      if (error) throw error;
+      cerrarDlg(); await cargar(); pintar();
+      toast('Cuota apuntada. Sale en impagados si pasa el vencimiento sin cobrar.');
+    } catch(e){
+      /* El periodo es único por contrato: si dos personas la apuntan a la vez,
+         la segunda se entera en vez de duplicar la factura al cliente. */
+      if (/duplicate|unique|contrato_cuotas_periodo_unico/i.test(e.message || ''))
+        return setErr('Esa cuota ya la ha apuntado alguien. Cierra y vuelve a mirar la lista.');
+      setErr(e.message || 'No se ha podido guardar.');
+    }
+  });
+}
+
 function dlgFacturar(avisoId){
   const a = S.avisos.find(x => x.id === avisoId);
   const v = valoracionDe(avisoId);
@@ -41038,6 +41277,7 @@ dlgForm.addEventListener('click', async e => {
   }
   if (a === 'pz-volver-editor'){ pintarPresupuesto(); return; }
   if (a === 'pz-enlace'){ cerrarDlg(); dlgEnlacePresu(b.dataset.id); return; }
+  if (a === 'cuota-facturar'){ dlgCuotaFacturar(b.dataset.c, b.dataset.desde); return; }
   if (a === 'pz-acepta-mano'){ cerrarDlg(); dlgAceptarAMano(b.dataset.id); return; }
   /* Abrir el trabajo preguntando antes de qué tipo es. Hasta el 02-11-2026 lo
      decidía sola: instalación si había puerta y COMERCIAL si no la había. Y lo
