@@ -1672,10 +1672,46 @@ const encajaAsis = (a, q) => {
    «Correctiva (avería) · Garantía» dice mucho más que «Correctiva». Admite las
    dos cosas a propósito: hay sitios, como el convertir un presupuesto, donde
    solo hay una lista de tipos y ninguna asistencia todavía. */
+/* ---- Los tipos que crea la oficina (20-12-2026) ----
+   DAVID: «en tipos de asistencia valoro que se debería de poder editar como
+   tantos otros desplegables, ya que ayer echamos de menos una tipo "entrega de
+   mandos programados".»
+
+   El tipo de asistencia no es un nombre y ya está: de él cuelga si se cobra, si
+   admite recargo de urgencia, si pide diagnóstico, qué subtipos ofrece y, sobre
+   todo, cómo lo valora el servidor. Noventa sitios de esta aplicación deciden
+   algo mirando el tipo.
+
+   Así que un tipo propio NO es un tipo nuevo por dentro: es un nombre encima de
+   uno de los de siempre. El aviso guarda en «tipo» el de fábrica del que copia
+   (y eso es lo que leen la valoración y los noventa sitios, que no se enteran
+   de nada) y en «tipo_propio» la clave del tipo creado, que solo cambia cómo se
+   llama en las pantallas y en el histórico.
+
+   Entrega de mandos programados: por dentro es una correctiva y se cobra como
+   una correctiva; por fuera tiene su nombre y se puede contar cuántas se hacen
+   al año, que es lo que no se podía hacer metiéndolas como avería. */
+const tiposPropios = () => (lista('tipos_propios', []) || [])
+  .filter(x => x && x.k && x.t && ASISTENCIAS[x.base]);
+const tipoPropioDe = k => tiposPropios().find(x => x.k === k) || null;
+/* El valor del desplegable lleva las dos cosas: «averia» para uno de siempre y
+   «averia|mandos» para uno propio. Estas dos los separan. */
+const baseDelValor = v => String(v || '').split('|')[0];
+const propioDelValor = v => String(v || '').split('|')[1] || null;
+const valorDeTipo = (tipo, propio) => propio ? tipo+'|'+propio : String(tipo || '');
+
 function tipoAsis(x){
   const esObj = !!x && typeof x === 'object';
   const t = esObj ? x.tipo : x;
-  const base = (S.ajustes.etiquetas_tipo && S.ajustes.etiquetas_tipo[t]) || ASISTENCIAS[t] || t;
+  let base = (S.ajustes.etiquetas_tipo && S.ajustes.etiquetas_tipo[t]) || ASISTENCIAS[t] || t;
+  /* Si la asistencia es de un tipo propio, manda su nombre. Y si ese tipo se
+     quitó de la lista después, se dice en vez de enseñar una clave suelta o,
+     peor, el nombre del tipo del que copiaba: la visita se hizo de lo que se
+     hizo. */
+  if (esObj && x.tipo_propio){
+    const pr = tipoPropioDe(x.tipo_propio);
+    base = pr ? pr.t : (x.tipo_propio + ' (tipo retirado)');
+  }
   if (!esObj) return base;
   const ns = nombreSubtipo(t, x.subtipo);
   return ns ? base + ' · ' + ns : base;
@@ -2312,6 +2348,11 @@ async function cargar(){
      y el parte no enseña el apartado ni exige ninguna. */
   const fv = await sb.from('fotos').select('aviso_id, etapa').limit(1);
   S.sinFotoAviso = !!fv.error;
+  /* Los tipos de asistencia propios: servidor/tipos-propios.sql. Sin esa
+     columna no se pueden crear tipos de casa y el desplegable enseña solo los
+     de siempre, como hasta el 20-12-2026. */
+  const tp = await sb.from('avisos').select('tipo_propio').limit(1);
+  S.sinTiposPropios = !!tp.error;
   /* El DNI de quien firma el parte: servidor/firma-dni.sql. Sin esa columna el
      parte se firma como hasta el 18-12-2026, solo con el nombre, y no se pide
      el documento. */
@@ -2645,7 +2686,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.18-1';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.20-1';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -5003,8 +5044,19 @@ function vistaRealizadas(){
   // Un técnico solo ve lo suyo; administración y oficina lo ven todo.
   if (!esGestion()) filas = filas.filter(a => a.tecnico_id === (S.perfil ? S.perfil.id : null));
   if (S.histTec)   filas = filas.filter(a => S.histTec === 'sin' ? !hayAsignado(a) : estaAsignado(a, S.histTec));
-  if (S.histTipo)  filas = filas.filter(a => S.histTipo === 'anuladas' ? a.anulada
-                                           : (!a.anulada && a.tipo === S.histTipo));
+  /* El filtro admite también los tipos de casa, con el valor «propio:clave».
+     Sin esto no se podría contar cuántas entregas de mandos se han hecho en el
+     año, que es justo para lo que David quería el tipo. (20-12-2026) */
+  if (S.histTipo)  filas = filas.filter(a => {
+    if (S.histTipo === 'anuladas') return a.anulada;
+    if (a.anulada) return false;
+    if (String(S.histTipo).startsWith('propio:'))
+      return a.tipo_propio === String(S.histTipo).slice(7);
+    /* Un tipo de siempre no se lleva las de los tipos de casa que copian de él:
+       si se piden las correctivas, no salen las entregas de mandos, que tienen
+       su propio nombre y se cuentan aparte. */
+    return a.tipo === S.histTipo && !a.tipo_propio;
+  });
   if (S.histDesde) filas = filas.filter(a => diaCierre(a) >= S.histDesde);
   if (S.histHasta) filas = filas.filter(a => diaCierre(a) <= S.histHasta);
   /* La misma búsqueda que en Avisos, para que lo que se encuentra abierto se
@@ -5058,6 +5110,11 @@ function vistaRealizadas(){
     '<div class="campo"><label for="h-tipo">Tipo</label><select id="h-tipo" data-act="hist-tipo">'+
       '<option value="">Todos los tipos</option>'+
       tipos.map(t => '<option value="'+esc(t)+'"'+(S.histTipo===t?' selected':'')+'>'+esc(ASISTENCIAS[t]||t)+'</option>').join('')+
+      (S.sinTiposPropios || !tiposPropios().length ? '' :
+        '<optgroup label="Los vuestros">'+
+        tiposPropios().map(x => '<option value="propio:'+esc(x.k)+'"'+
+          (S.histTipo === 'propio:'+x.k ? ' selected' : '')+'>'+esc(x.t)+'</option>').join('')+
+        '</optgroup>')+
       '<option value="anuladas"'+(S.histTipo==='anuladas'?' selected':'')+'>Solo las anuladas</option>'+
       '</select></div>'+
     '<div class="campo"><label for="h-desde">Cerradas desde</label>'+
@@ -6159,6 +6216,9 @@ const QUE_HACE_FALTA = [
     pierdes:'No se lleva lo pendiente de facturar ni los impagados.' },
   { marca:'sinFotoAviso', fichero:'fotos-aviso.sql', que:'Fotos de antes y después',
     pierdes:'Las fotos de la visita no se separan en antes y después.' },
+  { marca:'sinTiposPropios', fichero:'tipos-propios.sql',
+    que:'Tipos de asistencia propios',
+    pierdes:'No se pueden crear tipos de asistencia de casa: solo están los ocho de fábrica.' },
   { marca:'sinFirmaNif', fichero:'firma-dni.sql', que:'DNI de quien firma el parte',
     pierdes:'El parte se firma solo con el nombre, sin el documento de quien lo firma.' },
   { marca:'sinInstrucciones', fichero:'instrucciones-aviso.sql',
@@ -11810,6 +11870,7 @@ function vistaEquipo(){
   /* Las familias del almacén, editables desde aquí (17-12-2026). Antes estaban
      escritas dentro del programa: faltaban «Puertas» y «Servicios» y no había
      forma de añadirlas sin tocar el código. */
+  h += panelTiposPropios();
   h += panelLista('familias_material', 'Familias de material', FAMILIAS_MATERIAL,
     'Desplegable «Familia» de la ficha del material y filtro del almacén. '+
     'Las que ya estén usadas en algún artículo siguen saliendo aunque se quiten de aquí: '+
@@ -13594,6 +13655,62 @@ function panelLista(clave, titulo, defecto, ayuda){
   h += '</div><span class="fila" style="margin-top:10px"><input id="nuevo-'+clave+'" type="text" placeholder="Escribe el elemento nuevo" style="flex:1">'+
        '<button class="btn pri" data-act="lista-anadir" data-clave="'+clave+'">Añadir</button></span>';
   h += '<p class="mini" style="margin:8px 0 0">'+esc(ayuda)+'</p></div>';
+  return h;
+}
+
+/* ---- Los tipos de asistencia de casa (20-12-2026) ----
+   No se puede usar panelLista: ahí cada elemento es una palabra, y aquí cada
+   uno son dos cosas, el nombre y de cuál copia el comportamiento. Esa segunda
+   es la que hace que un tipo nuevo sepa si se cobra, si admite recargo de
+   urgencia y cómo lo valora el servidor. */
+function panelTiposPropios(){
+  if (S.sinTiposPropios)
+    return '<div class="panel"><div class="panel-h"><h3>Tipos de asistencia propios</h3></div>'+
+      '<div class="sin-ficha">Falta ejecutar <b>servidor/tipos-propios.sql</b> en la base. '+
+      'Mientras tanto están los ocho tipos de siempre.</div></div>';
+  const arr = tiposPropios();
+  const usos = {};
+  (S.avisos || []).forEach(a => { if (a.tipo_propio)
+    usos[a.tipo_propio] = (usos[a.tipo_propio] || 0) + 1; });
+
+  let h = '<div class="panel"><div class="panel-h"><h3>Tipos de asistencia propios</h3>'+
+    '<span class="mini">'+arr.length+'</span></div>'+
+    '<p class="mini" style="margin:0 0 10px">Los ocho tipos de siempre no se tocan: '+
+    'de ellos cuelga cómo se cobra cada visita. Lo que se hace aquí es ponerle <b>un '+
+    'nombre de casa</b> a uno de ellos. «Entrega de mandos programados» puede comportarse '+
+    'como una correctiva (se cobran horas y desplazamiento) y aparecer con su nombre en '+
+    'las listas y en el histórico, para poder contarlas al cabo del año.</p>';
+
+  if (arr.length){
+    h += '<div class="tabla-wrap"><table class="tabla"><thead><tr>'+
+      '<th>Cómo se llama</th><th>Se comporta como</th><th class="num">Usos</th>'+
+      '<th style="width:80px"></th></tr></thead><tbody>';
+    arr.forEach((x, i) => {
+      h += '<tr><td><b>'+esc(x.t)+'</b></td>'+
+        '<td>'+esc(ASISTENCIAS[x.base] || x.base)+'</td>'+
+        '<td class="num">'+(usos[x.k] || 0)+'</td>'+
+        '<td><button class="btn sm plana" data-act="tp-quitar" data-k="'+esc(x.k)+'">Quitar</button></td>'+
+        '</tr>';
+    });
+    h += '</tbody></table></div>';
+  } else {
+    h += '<div class="sin-ficha">Todavía no hay ninguno. Los ocho de siempre siguen ahí.</div>';
+  }
+
+  h += '<div class="campos" style="margin-top:12px">'+
+    '<div class="campo"><label for="tp-nom">Cómo se llama</label>'+
+    '<input id="tp-nom" type="text" maxlength="60" placeholder="Ej.: Entrega de mandos programados"></div>'+
+    '<div class="campo"><label for="tp-base">Se comporta como</label><select id="tp-base">'+
+    Object.keys(ASISTENCIAS).filter(k => !ASIST_VIEJOS.includes(k) && !ASIST_NO_SE_CREAN.includes(k))
+      .map(k => '<option value="'+esc(k)+'">'+esc(ASISTENCIAS[k])+'</option>').join('')+
+    '</select><span class="pista">De aquí sale si se cobra, si admite recargo de urgencia '+
+    'y cómo se valora</span></div>'+
+    '</div>'+
+    '<div class="fila" style="margin-top:8px"><span class="sp"></span>'+
+    '<button class="btn pri" data-act="tp-anadir">Añadir el tipo</button></div>'+
+    '<p class="mini" style="margin:10px 0 0">Quitar un tipo de esta lista <b>no cambia las '+
+    'visitas que ya lo usan</b>: esas se hicieron de lo que se hicieron y lo siguen diciendo. '+
+    'Lo único que pasa es que deja de ofrecerse al crear una asistencia nueva.</p></div>';
   return h;
 }
 
@@ -29469,7 +29586,7 @@ function pintarSubtipo(){
   const sel = document.getElementById('a-sub');
   const caja = document.getElementById('a-caja-sub');
   if (!sel || !caja) return;
-  const tipo = (document.getElementById('a-tipo') || {}).value || '';
+  const tipo = baseDelValor((document.getElementById('a-tipo') || {}).value || '');
   const subs = subtiposDe(tipo);
   const antes = sel.value;
   caja.hidden = !subs.length;
@@ -29507,7 +29624,7 @@ function pintarPuertasAviso(avisoId){
   const caja = document.getElementById('a-caja-pts');
   const cont = document.getElementById('a-pts');
   if (!caja || !cont) return;
-  const tipo = (document.getElementById('a-tipo') || {}).value || '';
+  const tipo = baseDelValor((document.getElementById('a-tipo') || {}).value || '');
   caja.hidden = !pideVariasPuertas(tipo);
   if (caja.hidden) return;
   /* El título y la pista cambian con el tipo: en una preventiva las puertas se
@@ -29550,7 +29667,7 @@ function pintarCuentaPuertas(){
   if (!s) return;
   const m = Array.from(document.querySelectorAll('#a-pts .a-pt:checked'));
   if (!m.length){
-    const t = (document.getElementById('a-tipo') || {}).value || '';
+    const t = baseDelValor((document.getElementById('a-tipo') || {}).value || '');
     s.textContent = t === 'mantenimiento'
       ? 'sin marcar: se revisa solo la puerta de arriba'
       : 'sin marcar: la visita es solo de la puerta de arriba';
@@ -29564,7 +29681,7 @@ function pintarCuentaPuertas(){
 }
 function pintarTiposPuerta(){
   const caja = document.getElementById('a-caja-tp');
-  const tipo = (document.getElementById('a-tipo') || {}).value || '';
+  const tipo = baseDelValor((document.getElementById('a-tipo') || {}).value || '');
   const sub = (document.getElementById('a-sub') || {}).value || '';
   const ps = document.getElementById('a-subpista');
   if (ps) ps.textContent = AYUDA_SUBTIPO[sub] || 'De esto depende lo que se le pide al técnico';
@@ -29608,7 +29725,7 @@ function perifMarcados(){
     .filter(esPerifericoValido);
 }
 function pintarPerifericos(){
-  const tipo = (document.getElementById('a-tipo') || {}).value || '';
+  const tipo = baseDelValor((document.getElementById('a-tipo') || {}).value || '');
   const sub = (document.getElementById('a-sub') || {}).value || '';
   const caja = document.getElementById('a-caja-pf');
   if (caja){
@@ -29637,7 +29754,7 @@ function pintarCuentaPerifericos(){
    son de un cliente: ofrecer la obra de otro sería enlazar el remate con una
    obra que no es. */
 function pintarRemate(avisoId){
-  const tipo = (document.getElementById('a-tipo') || {}).value || '';
+  const tipo = baseDelValor((document.getElementById('a-tipo') || {}).value || '');
   const esPS = tipo === 'puesta_servicio';
   ['a-caja-ps','a-caja-psc','a-caja-psd','a-caja-psr'].forEach(id => {
     const c = document.getElementById(id);
@@ -30768,7 +30885,16 @@ function dlgAviso(puertaId, avisoId, clienteId, fecha){
          tipo se siguen pudiendo abrir y editar. (07-11-2026) */
       tipos.filter(t => (!S.sinFalso && ASIST_NO_SE_CREAN.includes(t)) ? d.tipo === t : true)
         .filter(t => !ASIST_VIEJOS.includes(t) || d.tipo === t)
-        .map(t => '<option value="'+esc(t)+'"'+(d.tipo===t?' selected':'')+'>'+esc(ASISTENCIAS[t]||t)+'</option>').join('')+
+        .map(t => '<option value="'+esc(t)+'"'+
+          ((d.tipo===t && !d.tipo_propio)?' selected':'')+'>'+esc(ASISTENCIAS[t]||t)+'</option>').join('')+
+      /* Los que ha creado la oficina, en su propio grupo para que se vea de un
+         vistazo cuáles son de fábrica y cuáles de casa. El valor lleva las dos
+         claves: el tipo del que copia y el propio. (20-12-2026) */
+      (S.sinTiposPropios || !tiposPropios().length ? '' :
+        '<optgroup label="Los vuestros">'+
+        tiposPropios().map(x => '<option value="'+esc(valorDeTipo(x.base, x.k))+'"'+
+          (d.tipo_propio === x.k ? ' selected' : '')+'>'+esc(x.t)+'</option>').join('')+
+        '</optgroup>')+
       '</select>'+
       (ASIST_VIEJOS.includes(d.tipo)
         ? '<span class="pista">Este tipo ya no se usa en las nuevas: ahora es un subtipo. '+
@@ -31051,7 +31177,12 @@ function dlgAviso(puertaId, avisoId, clienteId, fecha){
     const pid = val('a-puerta') || null;
     let cid = val('a-cliente') || null;
     if (pid && !cid){ const pp = puertaDe(pid); if (pp && pp.cliente_id) cid = pp.cliente_id; }
-    const o = { tipo: val('a-tipo'), estado: val('a-estado'), prioridad: val('a-prio'),
+    /* El desplegable puede traer «averia» o «averia|mandos»: se separa, y en
+       «tipo» va siempre uno de los de siempre, que es lo que entienden la
+       valoración del servidor y el resto de la aplicación. (20-12-2026) */
+    const vTipo = val('a-tipo');
+    const o = { tipo: baseDelValor(vTipo), estado: val('a-estado'), prioridad: val('a-prio'),
+      ...(S.sinTiposPropios ? {} : { tipo_propio: propioDelValor(vTipo) }),
                 // el campo se pinta editable, así que lo que se elija es lo que vale
                 origen: val('a-origen') || (a ? a.origen : null),
                 puerta_id: pid, cliente_id: cid, direccion_libre: val('a-dir') || null,
@@ -39614,6 +39745,48 @@ raiz.addEventListener('click', async e => {
     try { await guardarLista(clave, arr); pintar(); toast('Lista guardada.'); }
     catch(err){ fallo(err); }
   }
+  /* ---- Los tipos de asistencia de casa (20-12-2026) ---- */
+  else if (a === 'tp-anadir'){
+    const nom = (val('tp-nom') || '').trim();
+    const base = val('tp-base');
+    if (!nom) return toast('Ponle nombre al tipo.');
+    if (!ASISTENCIAS[base]) return toast('Elige de cuál copia el comportamiento.');
+    const arr = (lista('tipos_propios', []) || []).slice();
+    if (arr.some(x => String(x.t || '').trim().toLowerCase() === nom.toLowerCase()))
+      return toast('Ya tienes un tipo que se llama así.');
+    /* La clave se saca del nombre y se queda fija para siempre: es lo que se
+       guarda en cada asistencia. Si mañana se le cambia el nombre al tipo, las
+       visitas viejas pasan a enseñar el nombre nuevo, que es lo que se quiere;
+       si la clave cambiara, se quedarían huérfanas. */
+    const base36 = () => Math.random().toString(36).slice(2, 6);
+    let k = normTxt(nom).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24);
+    if (!k) k = 'tipo';
+    /* Ni choca con uno de fábrica ni con otro propio */
+    while (ASISTENCIAS[k] || arr.some(x => x.k === k)) k = k.slice(0, 19)+'_'+base36();
+    arr.push({ k, t: nom, base });
+    try {
+      await guardarLista('tipos_propios', arr);
+      const campo = document.getElementById('tp-nom'); if (campo) campo.value = '';
+      pintar();
+      toast('Tipo añadido. Ya se puede elegir al crear una asistencia.');
+    } catch(err){ fallo(err); }
+    return;
+  }
+  else if (a === 'tp-quitar'){
+    if (!armar(b, 'Confirmar')) return;
+    const k = b.dataset.k;
+    const usos = (S.avisos || []).filter(x => x.tipo_propio === k).length;
+    const arr = (lista('tipos_propios', []) || []).filter(x => x.k !== k);
+    try {
+      await guardarLista('tipos_propios', arr);
+      pintar();
+      toast(usos
+        ? 'Quitado de la lista. Las '+usos+' asistencia'+(usos===1?'':'s')+
+          ' que lo usan siguen diciendo lo que son.'
+        : 'Tipo quitado.');
+    } catch(err){ fallo(err); }
+    return;
+  }
   else if (a === 'guardar-proteccion'){
     const o = {};
     document.querySelectorAll('[data-prot]').forEach(x => {
@@ -40563,7 +40736,7 @@ dlgForm.addEventListener('click', async e => {
       setTimeout(() => {
         aplicarFormAviso(borrador);
         const sel = document.getElementById('a-puerta');
-        const esPreventiva = ((document.getElementById('a-tipo') || {}).value || '') === 'mantenimiento';
+        const esPreventiva = (baseDelValor((document.getElementById('a-tipo') || {}).value || '')) === 'mantenimiento';
         if (sel && nuevaId){
           /* La lista se pintó antes de que existiera esta puerta, así que se
              vuelve a pintar; si aun así no estuviera, se añade a mano. */
