@@ -2528,7 +2528,24 @@ create table if not exists public.contratos (
   firmante_nombre text,
   firmante_dni text,
   firmado_el timestamp with time zone,
-  firma_ruta text
+  firma_ruta text,
+  cuota_meses integer
+);
+
+create table if not exists public.contrato_cuotas (
+  id uuid not null default gen_random_uuid(),
+  contrato_id uuid not null,
+  periodo_desde date not null,
+  periodo_hasta date not null,
+  importe numeric(10,2) not null default 0,
+  factura_ref text,
+  facturado_el date,
+  vence_el date,
+  cobrado_el date,
+  cobro_forma text,
+  nota text,
+  creado timestamp with time zone not null default now(),
+  creado_por text default ''::text
 );
 
 create table if not exists public.documentos (
@@ -3668,6 +3685,30 @@ do $$ begin
 end $$;
 
 do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'contratos_cuota_meses_valida' and conrelid = 'public.contratos'::regclass) then
+    alter table public.contratos add constraint contratos_cuota_meses_valida CHECK (((cuota_meses IS NULL) OR (cuota_meses = ANY (ARRAY[1, 3, 6, 12]))));
+  end if;
+end $$;
+
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'contrato_cuotas_pkey' and conrelid = 'public.contrato_cuotas'::regclass) then
+    alter table public.contrato_cuotas add constraint contrato_cuotas_pkey PRIMARY KEY (id);
+  end if;
+end $$;
+
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'contrato_cuotas_periodo_unico' and conrelid = 'public.contrato_cuotas'::regclass) then
+    alter table public.contrato_cuotas add constraint contrato_cuotas_periodo_unico UNIQUE (contrato_id, periodo_desde);
+  end if;
+end $$;
+
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'contrato_cuotas_contrato_fkey' and conrelid = 'public.contrato_cuotas'::regclass) then
+    alter table public.contrato_cuotas add constraint contrato_cuotas_contrato_fkey FOREIGN KEY (contrato_id) REFERENCES contratos(id) ON DELETE CASCADE;
+  end if;
+end $$;
+
+do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'fotos_clase_valida' and conrelid = 'public.fotos'::regclass) then
     alter table public.fotos add constraint fotos_clase_valida CHECK (((clase IS NULL) OR (clase = ANY (ARRAY['foto'::text, 'audio'::text]))));
   end if;
@@ -4189,6 +4230,10 @@ create index if not exists presupuesto_envios_idx ON public.presupuesto_envios U
 create index if not exists presupuesto_lineas_idx ON public.presupuesto_lineas USING btree (presupuesto_id, orden);
 
 create index if not exists presupuesto_visitas_idx ON public.presupuesto_visitas USING btree (presupuesto_id, cuando DESC);
+
+create index if not exists contrato_cuotas_contrato_idx ON public.contrato_cuotas USING btree (contrato_id, periodo_desde DESC);
+
+create index if not exists contrato_cuotas_sin_cobrar_idx ON public.contrato_cuotas USING btree (vence_el) WHERE (cobrado_el IS NULL);
 
 create index if not exists avisos_tipo_propio_idx ON public.avisos USING btree (tipo_propio) WHERE (tipo_propio IS NOT NULL);
 
@@ -4731,6 +4776,8 @@ alter table public.expediente_fotos enable row level security;
 
 alter table public.expedientes enable row level security;
 
+alter table public.contrato_cuotas enable row level security;
+
 alter table public.fotos enable row level security;
 
 alter table public.jornadas enable row level security;
@@ -4888,6 +4935,9 @@ create policy "equipo crea expedientes" on public.expedientes as PERMISSIVE for 
 
 drop policy if exists "equipo ve expedientes" on public.expedientes;
 create policy "equipo ve expedientes" on public.expedientes as PERMISSIVE for SELECT to authenticated using (es_equipo());
+
+drop policy if exists "gestion cuotas contrato" on public.contrato_cuotas;
+create policy "gestion cuotas contrato" on public.contrato_cuotas as PERMISSIVE for ALL to authenticated using (es_gestion()) with check (es_gestion());
 
 drop policy if exists "equipo fotos" on public.fotos;
 create policy "equipo fotos" on public.fotos as PERMISSIVE for ALL to authenticated using (es_equipo()) with check (es_equipo());
@@ -5399,6 +5449,8 @@ grant DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE on public.pr
 grant DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE on public.presupuesto_visitas to service_role;
 
 grant DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE on public.presupuestos to anon;
+
+grant DELETE, INSERT, SELECT, UPDATE on public.contrato_cuotas to authenticated;
 
 grant DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE on public.presupuestos to authenticated;
 
