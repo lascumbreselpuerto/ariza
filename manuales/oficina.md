@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.18-1
+Versión 2026.12.20-1
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -1301,6 +1301,40 @@ usuario ahí ni lo va a tener. Ya no sale. Los correos internos no cambian.
 **Descargar el presupuesto**: se abre el documento y su navegador lo guarda en
 PDF o lo imprime. Lleva la razón social, el NIF y el domicilio de la empresa, el
 detalle, los totales, las condiciones y la validez. No lleva coste ni margen.
+
+**Tipos de asistencia propios (20 de diciembre de 2026).** Lo pidió David:
+«echamos de menos una tipo "entrega de mandos programados"».
+
+Está en **Equipo → Tipos de asistencia propios**. Le pones el nombre y eliges
+**de cuál de los ocho de siempre copia el comportamiento**. A partir de ahí
+aparece en el desplegable al crear una asistencia, en un grupo llamado «Los
+vuestros», y las visitas de ese tipo salen con su nombre en todas las listas.
+
+**Por qué hay que elegir de cuál copia, y no es un capricho.** Las familias de
+material son nombres y ya está. El tipo de asistencia no: de él cuelga si la
+visita se cobra o vale cero, si admite recargo de urgencia, si se puede cobrar en
+obra, si pide diagnóstico, qué subtipos ofrece y **cómo la valora el servidor**.
+Hay noventa sitios en la aplicación que deciden algo mirando el tipo. Un tipo que
+el programa no conociera sería un agujero en los noventa, y en el peor de ellos
+una visita valorada mal, que es dinero.
+
+Así que por dentro no hay un tipo nuevo: hay **un nombre de casa encima de uno de
+los de siempre**. «Entrega de mandos programados» se comporta como una correctiva
+y se cobra como una correctiva, pero se llama como se llama y **se puede contar
+aparte**.
+
+**Y eso último es lo que te interesa:** en Realizadas, el filtro de tipo los
+ofrece. Si pides «Correctiva», **no salen** las entregas de mandos: se cuentan
+por separado, que es justo lo que no se podía hacer metiéndolas como avería. Al
+cabo del año sabrás cuántas has hecho.
+
+**Quitar un tipo de la lista no cambia las visitas que ya lo usan.** Esas se
+hicieron de lo que se hicieron y lo siguen diciendo; lo único que pasa es que
+deja de ofrecerse al crear una asistencia nueva. El panel te dice cuántas lo
+están usando antes de que lo quites.
+
+Esto necesita cargar `servidor/tipos-propios.sql`. Si no se carga, el desplegable
+enseña solo los ocho de siempre y la aplicación lo avisa.
 
 **Tres retoques del día a día (18 de diciembre de 2026).** Los tres salieron de
 usar la aplicación de verdad.
