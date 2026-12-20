@@ -2329,6 +2329,7 @@ create table if not exists public.avisos (
   firma_nombre text,
   firma_nif text,
   firma_sin text,
+  tipo_propio text,
   cerrado_por text,
   enviado_cliente boolean not null default false,
   sin_cargo boolean not null default false,
@@ -4188,6 +4189,8 @@ create index if not exists presupuesto_envios_idx ON public.presupuesto_envios U
 create index if not exists presupuesto_lineas_idx ON public.presupuesto_lineas USING btree (presupuesto_id, orden);
 
 create index if not exists presupuesto_visitas_idx ON public.presupuesto_visitas USING btree (presupuesto_id, cuando DESC);
+
+create index if not exists avisos_tipo_propio_idx ON public.avisos USING btree (tipo_propio) WHERE (tipo_propio IS NOT NULL);
 
 create index if not exists presupuestos_cliente_idx ON public.presupuestos USING btree (cliente_id);
 
