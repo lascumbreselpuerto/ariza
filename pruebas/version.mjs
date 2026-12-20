@@ -254,6 +254,12 @@ const esperado = ['Técnicos con acceso', 'Dar de alta a alguien del equipo',
   'Límites de obra', 'Fechas que deciden', 'Copia de seguridad',
   'Control de producción en fábrica', 'Elementos de seguridad',
   'Tipos de documento', 'Tipos de puerta',
+  /* Y el 20-12-2026, detrás de los tipos de puerta, los tipos de asistencia que
+     crea la oficina. David: «echamos de menos una tipo entrega de mandos
+     programados». Va aquí porque es otra lista que mantiene la oficina, y
+     delante de las familias de material porque un tipo de asistencia se usa
+     todos los días y una familia, de vez en cuando. */
+  'Tipos de asistencia propios',
   /* Y el 17-12-2026, detrás de los tipos de puerta, las familias de material.
      David: «dentro de familia, una familia como puerta, otra como servicio».
      Esa lista estaba escrita dentro del programa y no se podía tocar; va aquí
