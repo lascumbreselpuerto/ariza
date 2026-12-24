@@ -289,7 +289,7 @@ Deno.serve(async (req) => {
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
     const ADMIN_MAIL = Deno.env.get('AVISOS_ADMIN') || 'arizapuertasautomaticas@gmail.com';
     const { tipo, aviso_id, contrato_id, jornada_id, mensaje_id, mes, presupuesto_id,
-            destino, contacto_id, por } = await req.json();
+            destino, contacto_id, por, motivo, tecnico } = await req.json();
 
     /* ========================================================================
        LOS DOS INFORMES MENSUALES AL ADMINISTRADOR            27-11-2026
@@ -758,6 +758,30 @@ Deno.serve(async (req) => {
        parte entero para archivarlo, y esto es para leerlo de un vistazo en el
        móvil. Y va con su propio disparador, no colgado del que manda el correo:
        así uno no se lleva al otro por delante si algún día cambia. */
+    /* ---- Un viaje en balde (24-12-2026) ----
+       Desde hoy, un viaje en balde NO cierra la asistencia, así que el aviso de
+       «parte cerrado» ya no salta. Si no hubiera este, la oficina se enteraría
+       del viaje perdido cuando mirase la pantalla, y eso puede ser mañana.
+       El mensaje dice lo único que hace falta para actuar: dónde fue, quién, qué
+       se encontró y que hay que llamar al cliente.
+
+       No se pasa por yaAvisado con la clave del aviso a secas: una asistencia
+       puede tener varios viajes y cada uno es un aviso distinto. La clave lleva
+       la fecha y el técnico, que es lo que los distingue. */
+    if (tipo === 'balde') {
+      const clave = 'balde:' + a.id + ':' + String(tecnico || '') + ':' + new Date().toISOString().slice(0, 10);
+      if (await yaAvisado(admin, clave)) return ok({ ok: true, repetido: true });
+      const r = await telegram([
+        ...cabecera('VIAJE EN BALDE'),
+        tecnico ? `Ha ido: <b>${escTg(String(tecnico))}</b>` : '',
+        motivo ? `Qué se ha encontrado: ${escTg(String(motivo))}` : 'Sin explicación escrita',
+        '',
+        '<b>La asistencia sigue abierta.</b> Hay que llamar al cliente y poner fecha nueva.',
+        'En Gestión se decide si el viaje se le cobra.',
+      ].filter(Boolean).join('\n') + pieTg);
+      return ok({ ok: true, ...r });
+    }
+
     if (tipo === 'cierre') {
       if (await yaAvisado(admin, 'cierre:' + a.id)) return ok({ ok: true, repetido: true });
       const { data: mats } = await admin.from('materiales')
