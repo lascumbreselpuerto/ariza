@@ -31,7 +31,7 @@ El buscador no busca solo en los títulos: busca también dentro del texto, y te
 enseña el trozo donde aparece la palabra para que sepas si te sirve antes de
 abrirlo. Escribe «furgoneta», «dintel» o «acta» y lo verás.
 
-> **Versión de la aplicación que describe este manual: 2026.12.20-2**
+> **Versión de la aplicación que describe este manual: 2026.12.24-1**
 > La tuya la tienes arriba del todo de esta misma pantalla. Si no coinciden, la
 > aplicación te lo dice ahí y hay que avisar a la oficina. Cuando salga la barra
 > amarilla diciendo que hay una versión nueva, dale a **Recargar ahora**.
@@ -381,6 +381,28 @@ dice que ya está. El trabajo sigue pendiente: lo que ha terminado es el viaje.
 nadie sabe que un viaje va a ser en balde hasta que llega. Ahora lo marcas tú,
 que eres el que está allí.
 
+**Cambiado el 24 de diciembre de 2026: la asistencia ya no se cierra.** Hasta
+ahora, marcar el balde cerraba el parte para siempre y la oficina tenía que
+crear otra asistencia a mano. Eso era trabajo doble por algo que no decidió
+nadie, y además partía el historial de la puerta en visitas sueltas: una avería
+con tres viajes perdidos parecían cuatro cosas distintas.
+
+Desde hoy, al cerrar en balde:
+
+- **El viaje se apunta** con el día, tu nombre, lo que te encontraste y la ruta
+  que hiciste.
+- **La asistencia vuelve a quedar abierta**, sin fecha, esperando que la oficina
+  llame al cliente y ponga una nueva. Es la misma asistencia de siempre.
+- Si vuelves otro día, **al abrir el parte te dice cuántas veces se ha ido ya y
+  qué pasó cada vez**. Míralo antes de salir: a lo mejor con una llave, un
+  teléfono o una hora distinta esta vez no se pierde el viaje.
+- La puerta **no se toca**. Antes, un balde la marcaba como operativa sin que
+  nadie la hubiera visto, y si estaba fuera de servicio dejaba de estarlo. Eso
+  estaba mal y se ha arreglado el mismo día.
+
+Lo que se le cobra al cliente por cada viaje **lo decide la oficina**, no tú y
+tampoco la aplicación. Tú apuntas lo que pasó; ellos deciden si se reclama.
+
 ### Documentar la puerta
 
 **Desde el 5 de noviembre de 2026 este es el primer apartado del parte**, y sale
@@ -413,8 +435,9 @@ tipos de visita, porque no en todos tiene sentido:
 | Firma del cliente | Sí | Sí | Sí | Sí |
 
 Y desde el **7 de noviembre de 2026**, en todas sale lo primero **¿Se ha podido
-trabajar?**: si marcas ahí el desplazamiento en falso, el parte se cierra con
-eso y no se te pide nada más de la tabla.
+trabajar?**: si marcas ahí el desplazamiento en falso, no se te pide nada más de
+la tabla. Desde el **24 de diciembre de 2026** eso tampoco cierra la asistencia:
+se apunta el viaje y ella se queda abierta esperando fecha nueva.
 
 Donde dice **No** no es que falte: es que ese apartado lo rellena la propia
 visita. En una preventiva, el trabajo realizado lo escribe el guión. En una
@@ -2062,4 +2085,4 @@ que mire ahí antes de nada. Puede ser eso.
 
 ---
 
-*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.20-2 de Safe2door*
+*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.24-1 de Safe2door*

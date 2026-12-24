@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.20-2
+Versión 2026.12.24-1
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -356,7 +356,7 @@ Las causas son estas, y son las mismas que aplica la base de datos:
 | **Comercial** | Ir a ofertar no se factura: lo que se cobra es lo que salga del presupuesto |
 | **Garantía** | La paga la casa |
 | **Remate sin repercutir** | Una puesta en servicio no se cobra salvo que la obra se parara por causa del cliente |
-| **Viaje en balde** | Se cobra el desplazamiento y nada más. Si también sale a cero, es que esa ruta no tiene importe en Tarifas |
+| **Viaje en balde** | Se cobra el desplazamiento y nada más, y **desde el 24-12-2026 solo si tú lo marcas** en «Viajes en balde por facturar». Si sale a cero, o está sin marcar, o esa ruta no tiene importe en Tarifas |
 | **Cerrada sin horas** | La mano de obra sale de las horas, y no se apuntó ninguna |
 | **Se cobra en su obra** | Es una visita de una obra de presupuesto: el importe va entero en la última |
 
@@ -1960,6 +1960,30 @@ En **Oficina → Gestión** está lo que no ve nadie más:
 Y arriba del todo, si falta algo por instalar en la base de datos, sale un aviso.
 Si ves que pone menos de lo que debería, avisa: significa que hay funciones de la
 aplicación que no están disponibles.
+
+### Los viajes en balde (24 de diciembre de 2026)
+
+Cuando un técnico llega y no se puede trabajar, **la asistencia ya no se cierra**.
+Antes había que crear otra a mano; ahora es la misma de siempre y se queda
+abierta esperando que llames al cliente y pongas fecha nueva.
+
+En Gestión te salen dos paneles, y hacen cosas distintas:
+
+- **Viajes en balde: hay que volver a quedar.** Las asistencias que están
+  paradas. «Poner fecha nueva» te abre la asistencia para que la programes, y
+  «Ya está gestionada» le quita el aviso cuando ya has hablado con el cliente.
+  Verás también cuántos días lleva esperando: a partir de siete, en rojo.
+- **Viajes en balde por facturar.** Aquí decides, viaje por viaje, si se le
+  cobra el desplazamiento al cliente. **Mientras no lo marques no se cobra**,
+  porque la aplicación no decide esto por ti.
+
+El coste no espera a que decidas: desde el primer día, las horas del técnico y
+la ruta de cada viaje cuentan en el margen de esa asistencia. Así que una avería
+con tres viajes perdidos y dos sin cobrar sale con el margen por los suelos, que
+es exactamente la verdad y lo que hay que ver antes de volver a mandar a nadie.
+
+Un apunte de criterio: el cliente que no abre tres veces y aquel al que se le
+estropeó el acceso por algo ajeno no se tratan igual. Por eso lo decides tú.
 
 ---
 
