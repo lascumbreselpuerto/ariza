@@ -144,6 +144,10 @@ function semilla(){
     jornadas: [],
     entregas_obra: [],
     aviso_puertas: [],
+    /* Los viajes en balde de cada asistencia (servidor/baldes.sql, 24-12-2026).
+       Si esta tabla no estuviera, el cierre en balde fallaría al apuntar el
+       viaje y el parte no se guardaría: así se comporta igual que el servidor. */
+    aviso_baldes: [],
     movimientos_material: [],
     __bajas: [],          /* la vista bajas_material, recalculada al leerla */
     materiales_previstos: [],

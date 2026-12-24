@@ -266,12 +266,25 @@ const balde = await T(async () => {
     ? ((document.querySelector('#dlg-form .err') || {}).textContent || '') : '';
   if (document.getElementById('dlg').open) g.cerrarDlg();
   return { hayApartado, cerrado: !!a.cerrado, err,
+           espera: !!a.espera_fecha,
+           viajes: g.baldesDe('fo-com').length,
            fotos: g.fotosDeAviso('fo-com').length };
 });
 paso('una comercial también trae el apartado de fotos', balde.hayApartado === true);
 /* Si el técnico no ha podido entrar, no hay nada que fotografiar */
-paso('un viaje en balde se cierra sin ninguna foto',
-  balde.cerrado === true && balde.fotos === 0, balde.err);
+/* ---- Cambiada el 24-12-2026, y es un cambio deliberado ----
+   Esta comprobación exigía que el parte quedara CERRADO (a.cerrado relleno).
+   Desde hoy un viaje en balde no cierra la asistencia: la deja abierta y
+   esperando fecha nueva, por decisión de David. Lo que se comprueba sigue
+   siendo lo mismo de fondo (que se puede rematar el parte sin ninguna foto,
+   porque no se ha visto nada), y se le añade lo nuevo: que la asistencia sigue
+   viva y que el viaje queda apuntado. */
+paso('un viaje en balde se remata sin ninguna foto',
+  balde.err === '' && balde.fotos === 0, balde.err);
+paso('Y LA ASISTENCIA NO SE CIERRA: queda abierta esperando fecha',
+  balde.cerrado === false && balde.espera === true,
+  'cerrado: '+balde.cerrado+' · espera: '+balde.espera);
+paso('y el viaje queda apuntado', balde.viajes === 1, balde.viajes);
 
 /* ================================================================
    La galería, no solo la cámara

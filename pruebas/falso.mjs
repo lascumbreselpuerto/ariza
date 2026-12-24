@@ -63,6 +63,18 @@ await ctx.addInitScript(() => {
       tecnico_id:'usuario-admin', cliente_id:cli,
       descripcion:'No había nadie', trabajo:'Viaje en balde', horas:1,
       creado:'2026-10-15T09:00:00.000Z', cerrado:'2026-10-15T10:00:00.000Z' });
+    /* ---- Una cerrada con la marca, de las de antes del 24-12-2026 ----
+       Desde esa fecha un balde ya no cierra la asistencia, pero en producción
+       hay varias cerradas así y el camino viejo (crear la visita nueva, darla
+       por gestionada) tiene que seguir funcionando para ellas. Si no se
+       sembrara una, ese camino se quedaría sin probar el día que cambió todo lo
+       demás, que es justo cuando más falta hace. */
+    db.avisos.push({ id:'fa-antes', tipo:'instalacion', estado:'cerrado', prioridad:'normal',
+      tecnico_id:'usuario-admin', cliente_id:cli,
+      descripcion:'Montar la puerta nueva del muelle', trabajo:'Desplazamiento en falso',
+      falso:true, falso_motivo:'La obra civil no estaba hecha, no había hueco',
+      falso_resuelto:false, horas:1,
+      creado:'2026-12-18T09:00:00.000Z', cerrado:'2026-12-18T10:00:00.000Z' });
     /* ---- Una de cada tipo, para el repaso del 27-11-2026 ----
        El 07-11 se probó el balde en una avería y en una instalación, y así se
        escapó que en una preventiva no se podía cerrar: el guión de 43 puntos lo
@@ -169,13 +181,29 @@ const cerrado = await T(async () => {
   await new Promise(r => setTimeout(r, 2500));
   const abierto = !!document.getElementById('dlg').open;
   const a = g.S.avisos.find(x => x.id === 'fa-1');
-  return { abierto, falso: !!a.falso, motivo: a.falso_motivo || '',
+  const b = g.baldesDe('fa-1');
+  return { abierto, falso: !!a.falso, motivo: (b[0] || {}).motivo || a.falso_motivo || '',
            estado: a.estado, cerrado: !!a.cerrado, trabajo: a.trabajo || '',
-           firmaSin: a.firma_sin || '', resuelto: !!a.falso_resuelto };
+           firmaSin: a.firma_sin || '', resuelto: !!a.falso_resuelto,
+           espera: !!a.espera_fecha, viajes: b.length };
 });
-/* Lo que pidió David: «cerrando el parte». Sin horas, sin firma y sin ficha. */
-paso('con la explicación, el parte se cierra', cerrado.abierto === false && cerrado.cerrado === true);
-paso('queda marcado como viaje en balde', cerrado.falso === true);
+/* ---- Cambiado el 24-12-2026, y es un cambio deliberado ----
+   Hasta hoy esto comprobaba que el parte quedaba CERRADO. David lo cambió:
+   «lo correcto sería que dicho parte vuelva a abrirse igual de nuevo (…) pero
+   que la asistencia siga activa para próxima acción». Así que lo que se
+   comprueba ahora es lo contrario: que el formulario se remata (no se queda
+   atascado pidiendo cosas) y que la asistencia NO se cierra. */
+paso('con la explicación, el parte se remata y el formulario se cierra',
+  cerrado.abierto === false);
+paso('Y LA ASISTENCIA SIGUE ABIERTA, esperando fecha nueva',
+  cerrado.cerrado === false && cerrado.espera === true,
+  'cerrado: '+cerrado.cerrado+' · espera: '+cerrado.espera);
+paso('el viaje queda apuntado aparte', cerrado.viajes === 1, cerrado.viajes);
+/* Y la marca del aviso se limpia a propósito: es de ESTE viaje, ya guardado en
+   su fila. Si se quedara puesta, el intento siguiente vendría marcado de antes
+   y el servidor valoraría la visita buena como si fuera otro balde. */
+paso('y la marca del aviso se limpia para el intento siguiente',
+  cerrado.falso === false, String(cerrado.falso));
 paso('con lo que se encontró el técnico', /Nave cerrada/.test(cerrado.motivo), cerrado.motivo);
 paso('el parte dice lo que pasó, sin que el técnico escriba dos veces',
   /Desplazamiento en falso: Nave cerrada/.test(cerrado.trabajo), cerrado.trabajo);
@@ -202,13 +230,19 @@ const obra = await T(async () => {
     ? ((document.querySelector('#dlg-form .err') || {}).textContent || '') : '';
   const a = g.S.avisos.find(x => x.id === 'fa-obra');
   if (document.getElementById('dlg').open) g.cerrarDlg();
-  return { err, cerrado: !!a.cerrado, falso: !!a.falso };
+  return { err, cerrado: !!a.cerrado, falso: !!a.falso,
+           espera: !!a.espera_fecha, viajes: g.baldesDe('fa-obra').length };
 });
 /* Un bloqueo imposible de cumplir se acaba sorteando: el técnico no ha visto la
    puerta, así que no puede documentarla. */
-paso('una instalación en balde se cierra sin exigir la ficha de la puerta',
-  obra.cerrado === true, obra.err);
-paso('y queda marcada igual', obra.falso === true);
+/* Cambiado el 24-12-2026 por lo mismo que arriba: ya no se cierra, se remata.
+   Lo que importa aquí es que NO HAY BLOQUEO, y eso se ve en que no queda error
+   y el viaje se apunta. */
+paso('una instalación en balde se remata sin exigir la ficha de la puerta',
+  obra.err === '' && obra.viajes === 1, obra.err);
+paso('y queda esperando fecha, como las demás',
+  obra.cerrado === false && obra.espera === true,
+  'cerrado: '+obra.cerrado+' · espera: '+obra.espera);
 
 /* ================================================================
    3. La lista de la oficina
@@ -222,6 +256,10 @@ const lista = await T(() => {
 });
 paso('los dos viajes en balde salen en la lista',
   lista.ids.includes('fa-1') && lista.ids.includes('fa-obra'), lista.ids.join(' · '));
+/* Y las de antes del 24-12-2026, que quedaron cerradas con la marca, siguen
+   saliendo: la lista junta las dos épocas hasta que se vacíe la vieja. */
+paso('y también las cerradas de antes del 24-12', lista.ids.includes('fa-antes'),
+  lista.ids.join(' · '));
 /* La de octubre es del tipo viejo y no tiene la marca: no se la reclama a nadie
    ahora, que es lo correcto. Lo que cuenta es lo que se cierra desde hoy. */
 paso('la de octubre, del tipo viejo, no se cuela en la lista de hoy',
@@ -243,26 +281,41 @@ const gestionada = await T(async () => {
     .filter(p => !p.classList.contains('eq-indice'))
     .find(p => /Viajes en balde/i.test(p.textContent || ''));
   const texto = panel ? panel.textContent : '';
-  const btn = panel ? panel.querySelector('[data-act="falso-ok"]') : null;
+  /* La asistencia abierta se quita de la lista con «Ya está gestionada», que
+     ahora es balde-ok: le quita el «esperando fecha» sin cerrar nada. El botón
+     se busca por su fila, porque en el panel conviven las dos épocas. */
+  const fila = panel ? [...panel.querySelectorAll('.item-plano')]
+    .find(f => f.querySelector('[data-id="fa-1"]')) : null;
+  const btn = fila ? fila.querySelector('[data-act="balde-ok"]') : null;
   if (btn) btn.click();
   await new Promise(r => setTimeout(r, 2000));
   const a = g.S.avisos.find(x => x.id === 'fa-1');
-  return { hayPanel: !!panel, texto, resuelto: !!a.falso_resuelto,
+  return { hayPanel: !!panel, texto, espera: !!a.espera_fecha, cerrado: !!a.cerrado,
            quedan: g.falsosPendientes().map(x => x.id) };
 });
 paso('en Gestión hay un panel con los viajes en balde', gestionada.hayPanel === true);
-paso('y dice lo que se le cobra al cliente',
-  /desplazamiento/i.test(gestionada.texto), gestionada.texto.slice(0, 120));
+/* Cambiado el 24-12-2026: antes el panel decía que se cobra el desplazamiento.
+   Ahora eso lo decide la oficina en el panel de al lado, así que lo que este
+   tiene que decir es que la asistencia sigue abierta y hay que poner fecha. */
+paso('y dice que la asistencia sigue abierta y hay que poner fecha',
+  /sigue abierta/i.test(gestionada.texto) && /fecha nueva/i.test(gestionada.texto),
+  gestionada.texto.slice(0, 140));
 paso('al decir que ya está gestionada, sale de la lista',
-  gestionada.resuelto === true && !gestionada.quedan.includes('fa-1'),
+  gestionada.espera === false && !gestionada.quedan.includes('fa-1'),
   gestionada.quedan.join(' · '));
+paso('Y NO LA CIERRA: el trabajo sigue pendiente', gestionada.cerrado === false);
 
 const nueva = await T(async () => {
   const g = window.__T;
   const panel = [...document.querySelectorAll('#vista .panel')]
     .filter(p => !p.classList.contains('eq-indice'))   /* ver arriba (27-11-2026) */
     .find(p => /Viajes en balde/i.test(p.textContent || ''));
-  const btn = panel ? panel.querySelector('[data-act="falso-nueva"]') : null;
+  /* «Crear la visita nueva» es el camino de las CERRADAS de antes del
+     24-12-2026: las abiertas se arreglan poniéndoles fecha, que es la misma
+     asistencia. Por eso aquí se usa fa-antes y no fa-obra. */
+  const fila = panel ? [...panel.querySelectorAll('.item-plano')]
+    .find(f => f.querySelector('[data-id="fa-antes"]')) : null;
+  const btn = fila ? fila.querySelector('[data-act="falso-nueva"]') : null;
   if (!btn) return { sinBoton: true };
   btn.click();
   await new Promise(r => setTimeout(r, 1200));
@@ -274,7 +327,7 @@ const nueva = await T(async () => {
     if (s && !document.querySelector('.a-tec:checked')) s.checked = true; }
   document.querySelector('#dlg-form button[type="submit"]').click();
   await new Promise(r => setTimeout(r, 2500));
-  const origen = g.S.avisos.find(x => x.id === 'fa-obra');
+  const origen = g.S.avisos.find(x => x.id === 'fa-antes');
   return { desc, notas, cli,
            resuelto: !!origen.falso_resuelto, enlace: origen.falso_nueva_id || null,
            quedan: g.falsosPendientes().map(x => x.id) };
@@ -288,7 +341,11 @@ paso('con su cliente ya puesto', !!nueva.cli);
 paso('al guardarla, la de origen queda gestionada', nueva.resuelto === true);
 /* El rastro: cuántos viajes costó de verdad ese trabajo */
 paso('y enlazada con la que la sustituye', !!nueva.enlace, nueva.enlace);
-paso('la lista se queda vacía', nueva.quedan.length === 0, nueva.quedan.join(' · '));
+/* La de la instalación (fa-obra) se queda: está ABIERTA esperando fecha, y esa
+   se arregla poniéndole fecha, no creando otra. Antes esta comprobación
+   esperaba la lista vacía porque las dos se cerraban. (24-12-2026) */
+paso('y en la lista solo queda la que sigue abierta',
+  nueva.quedan.length === 1 && nueva.quedan[0] === 'fa-obra', nueva.quedan.join(' · '));
 
 /* ================================================================
    El repaso que faltaba: un balde en CADA tipo de visita (27-11-2026)
@@ -340,10 +397,20 @@ for (const [id, comoSeLlama] of TIPOS_BALDE){
     const a = g.S.avisos.find(y => y.id === x) || {};
     g.cerrarDlg();
     return { cerrado: !!a.cerrado, trabajo: a.trabajo || '',
+      espera: !!a.espera_fecha, viajes: g.baldesDe(x).length,
       err: (document.querySelector('#dlg-form .err') || {}).textContent || '' };
   }, id);
-  paso('se cierra marcando solo el balde y el motivo, en '+comoSeLlama,
-    r.cerrado === true, r.sinCasilla ? 'no sale la casilla' : r.err);
+  /* ---- Cambiado el 24-12-2026 ----
+     Antes se comprobaba que quedara cerrado. Desde hoy el balde no cierra la
+     asistencia, así que lo que se comprueba es que SE PUEDE REMATAR sin nada
+     más (ningún error pendiente) y que el viaje queda apuntado. Es lo mismo que
+     se quería probar: que ningún tipo de visita bloquea al técnico. */
+  paso('se remata marcando solo el balde y el motivo, en '+comoSeLlama,
+    !r.sinCasilla && r.err === '' && r.viajes === 1,
+    r.sinCasilla ? 'no sale la casilla' : (r.err || 'viajes: '+r.viajes));
+  paso('  y la asistencia queda abierta esperando fecha, en '+comoSeLlama,
+    r.cerrado === false && r.espera === true,
+    'cerrado: '+r.cerrado+' · espera: '+r.espera);
   paso('  y el parte queda diciendo lo que pasó, en '+comoSeLlama,
     /desplazamiento en falso/i.test(r.trabajo || '') && /cerrado/i.test(r.trabajo || ''),
     (r.trabajo || '').slice(0, 70));

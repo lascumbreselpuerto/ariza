@@ -336,7 +336,18 @@ const bajarCopia = async (pag, act) => {
   /* 38 desde el 12-11-2026: entró «mensajes», el hilo de conversación del
      equipo. Va en la copia porque es lo que se habló de cada puerta y no está
      en ningún otro sitio: perderlo es perder el porqué de media ficha. */
-  paso('se copian las treinta y ocho tablas', R.tablas === 38, String(R.tablas));
+  /* 45 desde el 24-12-2026, y el salto de siete de golpe es la noticia: la
+     inspección del 01-11-2026 arregló 16 tablas que faltaban, y desde entonces
+     habían nacido otras siete sin que ninguna entrara en la lista, porque
+     acordarse a mano no funciona. Entraron «aviso_tecnicos» (quién fue a cada
+     visita, de donde salen las horas), «aviso_baldes» (los viajes perdidos),
+     «medidas» (lo medido en obra, de donde salen los presupuestos),
+     «articulo_kit» (de qué se compone cada kit), «contrato_cuotas» (las cuotas
+     ya facturadas), «peticiones_material» y «presupuesto_cambios».
+     «config_interna» NO entra y no debe entrar: guarda el secreto con el que se
+     llama a la función de avisos, y la copia se descarga como fichero al
+     ordenador de la oficina. */
+  paso('se copian las cuarenta y cinco tablas', R.tablas === 45, String(R.tablas));
   ['presupuestos','presupuesto_lineas','presupuesto_adjuntos','presupuesto_envios',
    'presupuesto_visitas','textos_presu','proveedores','conjuntos','conjunto_lineas',
    'ubicaciones','movimientos_material','materiales_previstos','contactos','jornadas',
