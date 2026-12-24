@@ -2187,6 +2187,14 @@ async function cargar(){
     S.sinCuotas = !!cq.error;
     S.cuotasContrato = cq.error ? [] : (cq.data || []);
   } else { S.cuotasContrato = []; }
+  /* Los viajes en balde de cada asistencia. Los ve todo el equipo: el técnico
+     tiene que poder mirar cuántas veces se ha ido ya a esa puerta antes de
+     volver. Lo que no ve es si se cobran, que eso va con el dinero. (24-12-2026) */
+  {
+    const bl = await sb.from('aviso_baldes').select('*').order('fecha');
+    S.sinBaldes = !!bl.error;
+    S.baldes = bl.error ? [] : (bl.data || []);
+  }
   // Puertas cubiertas por cada contrato, con su cuota. Solo las deja ver la
   // base de datos al administrador y a la oficina; al técnico le viene vacío.
   const cp = esGestion() ? await sb.from('contrato_puertas').select('*').range(0, 19999)
@@ -2693,7 +2701,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.20-2';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.24-1';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -6310,6 +6318,8 @@ const QUE_HACE_FALTA = [
     pierdes:'Las fotos de la visita no se separan en antes y después.' },
   { marca:'sinCuotas', fichero:'cuota-contrato.sql', que:'La cuota de los contratos',
     pierdes:'La cuota de cada contrato de mantenimiento no se vigila ni sale en pendiente de facturar.' },
+  { marca:'sinBaldes', fichero:'baldes.sql', que:'Viajes en balde sin cerrar la asistencia',
+    pierdes:'Un viaje en balde cierra la asistencia y hay que crearla otra vez a mano en la oficina.' },
   { marca:'sinTiposPropios', fichero:'tipos-propios.sql',
     que:'Tipos de asistencia propios',
     pierdes:'No se pueden crear tipos de asistencia de casa: solo están los ocho de fábrica.' },
@@ -7327,28 +7337,82 @@ function vistaGestion(){
       h += '<div class="panel"><div class="panel-h"><h3>Viajes en balde: hay que volver a quedar</h3>'+
         '<span class="mini">'+fals.length+'</span></div>'+
         '<p class="mini" style="margin:0 0 10px">El técnico fue y no se pudo trabajar. El trabajo '+
-        '<b>sigue sin hacerse</b>: hay que hablar con el cliente y poner fecha nueva. Al cliente se '+
-        'le cobra el desplazamiento, y nada más. «Crear la visita nueva» abre un aviso con su '+
-        'cliente y su puerta ya puestos, y al guardarlo esta sale de la lista.</p>'+
+        '<b>sigue sin hacerse</b>: hay que hablar con el cliente y poner fecha nueva. '+
+        'La asistencia <b>sigue abierta</b>, es la misma de siempre: se le pone fecha y ya está. '+
+        'Lo que se le cobre al cliente por cada viaje se decide abajo, en «Viajes en balde por '+
+        'facturar».</p>'+
         '<div class="lista-simple">';
       fals.slice(0, 25).forEach(a => {
         const pu = a.puerta_id ? puertaDe(a.puerta_id) : null;
-        const d = a.cerrado ? Math.max(0, -dias(a.cerrado)) : 0;
+        /* Lo que lleva esperando se cuenta desde el último viaje; en las de
+           antes del 24-12-2026, que están cerradas, desde el cierre. */
+        const ref = ultimoBalde(a) || a.cerrado;
+        const d = ref ? Math.max(0, -dias(ref)) : 0;
+        const nb = baldesDe(a.id).length;
+        /* Una asistencia abierta se arregla poniéndole fecha. Una de las viejas,
+           que quedó cerrada, sigue necesitando una visita nueva. */
+        const abierta = !a.cerrado;
         h += '<div class="item-plano">'+
           '<button class="item sp" data-act="aviso-editar" data-id="'+a.id+'">'+
             '<span><span class="tit">'+esc(nombreCliente(a))+'</span>'+
             '<span class="sub">'+esc([pu ? (pu.codigo || sitioPuerta(pu)) : '',
-              a.falso_motivo || 'sin explicar'].filter(Boolean).join(' · '))+'</span></span>'+
+              (nb ? (baldesDe(a.id)[nb-1].motivo || 'sin explicar') : (a.falso_motivo || 'sin explicar')),
+              nb > 1 ? nb+' viajes ya' : ''].filter(Boolean).join(' · '))+'</span></span>'+
             '<span style="text-align:right"><span class="tit"'+
               (d >= 7 ? ' style="color:var(--mal)"' : '')+'>'+d+'</span>'+
             '<span class="sub">día'+(d===1?'':'s')+' esperando</span></span>'+
           '</button>'+
-          '<button class="btn sm pri" data-act="falso-nueva" data-id="'+a.id+'">Crear la visita nueva</button>'+
-          '<button class="btn sm plana" data-act="falso-ok" data-id="'+a.id+'">Ya está gestionada</button>'+
+          (abierta
+            ? '<button class="btn sm pri" data-act="aviso-editar" data-id="'+a.id+'">Poner fecha nueva</button>'+
+              '<button class="btn sm plana" data-act="balde-ok" data-id="'+a.id+'">Ya está gestionada</button>'
+            : '<button class="btn sm pri" data-act="falso-nueva" data-id="'+a.id+'">Crear la visita nueva</button>'+
+              '<button class="btn sm plana" data-act="falso-ok" data-id="'+a.id+'">Ya está gestionada</button>')+
           '</div>';
       });
       h += '</div>'+
         (fals.length > 25 ? '<p class="mini" style="margin:8px 0 0">Y '+(fals.length-25)+' más.</p>' : '')+
+        '</div>';
+    }
+  }
+
+  /* ---- Qué viaje se le cobra al cliente y cuál no (24-12-2026) ----
+     DAVID, preguntado expresamente qué hacer cuando hay varios viajes en balde
+     en la misma asistencia: «Lo decide la oficina en cada visita.»
+
+     Así que la aplicación no decide: apunta el viaje y lo deja aquí hasta que
+     alguien diga sí o no. Mientras esté sin decidir NO se le cobra al cliente,
+     porque el silencio no puede facturar. El coste, en cambio, ya está contando
+     desde el primer día: el técnico fue y eso se pagó.
+
+     El cliente que no abrió tres veces y el cliente al que se le estropeó el
+     acceso por algo ajeno no se tratan igual, y eso es criterio comercial. */
+  if (!S.sinBaldes){
+    const bsd = baldesSinDecidir();
+    if (bsd.length){
+      h += '<div class="panel"><div class="panel-h"><h3>Viajes en balde por facturar</h3>'+
+        '<span class="mini">'+bsd.length+'</span></div>'+
+        '<p class="mini" style="margin:0 0 10px">El técnico fue y no se pudo trabajar. Decide si '+
+        'el viaje se le cobra al cliente. <b>Mientras no lo marques no se le cobra</b>, y el coste '+
+        'del viaje ya está contando en el margen de esa asistencia.</p>'+
+        '<div class="lista-simple">';
+      bsd.slice(0, 25).forEach(b => {
+        const a = (S.avisos || []).find(x => x.id === b.aviso_id);
+        const pu = a && a.puerta_id ? puertaDe(a.puerta_id) : null;
+        h += '<div class="item-plano">'+
+          '<button class="item sp" data-act="aviso-editar" data-id="'+esc(b.aviso_id)+'">'+
+            '<span><span class="tit">'+esc(a ? nombreCliente(a) : 'Asistencia borrada')+'</span>'+
+            '<span class="sub">'+esc([fechaCorta(b.fecha), b.tecnico || '',
+              pu ? (pu.codigo || sitioPuerta(pu)) : '',
+              b.motivo || 'sin explicar'].filter(Boolean).join(' · '))+'</span></span>'+
+            '<span style="text-align:right"><span class="tit">'+esc(nombreRuta(b.ruta))+'</span>'+
+            '<span class="sub">ruta del viaje</span></span>'+
+          '</button>'+
+          '<button class="btn sm ok" data-act="balde-cobrar" data-id="'+esc(b.id)+'">Se cobra</button>'+
+          '<button class="btn sm plana" data-act="balde-no-cobrar" data-id="'+esc(b.id)+'">No se cobra</button>'+
+          '</div>';
+      });
+      h += '</div>'+
+        (bsd.length > 25 ? '<p class="mini" style="margin:8px 0 0">Y '+(bsd.length-25)+' más.</p>' : '')+
         '</div>';
     }
   }
@@ -8762,8 +8826,12 @@ const rutasValoradas = () => {
 const rutaValorada = k => k === 'km' || rutasValoradas().includes(k);
 const nombreRuta = k => {
   const t = S.tarifas || {};
+  /* Sin ruta apuntada se dice así y no se inventa ninguna. El servidor la valora
+     como ruta 1, pero eso es el cálculo: en pantalla, lo que no está apuntado no
+     se enseña como si lo estuviera. Antes reventaba con null. (24-12-2026) */
+  if (!k) return 'sin ruta';
   if (k === 'km') return 'Por kilómetros';
-  return (t[k + '_nombre'] || '').trim() || ('Ruta ' + k.slice(-1));
+  return (t[k + '_nombre'] || '').trim() || ('Ruta ' + String(k).slice(-1));
 };
 const importeRuta = k => {
   const t = S.tarifas || {};
@@ -12519,6 +12587,27 @@ const TABLAS_COPIA = [
   'contratos', 'contrato_puertas',
   'conjuntos', 'conjunto_lineas',
   'avisos', 'aviso_puertas', 'jornadas',
+  /* ---- Siete tablas que se habían quedado fuera (24-12-2026) ----
+     La inspección del 01-11-2026 encontró 16 tablas sin copiar y se arreglaron.
+     Desde entonces han nacido otras siete y ninguna entró en esta lista, porque
+     acordarse a mano no funciona. Las que faltaban, y lo que se habría perdido:
+
+       · aviso_tecnicos      quién fue a cada visita (de ahí salen las horas)
+       · aviso_baldes        los viajes en balde de cada asistencia
+       · medidas             lo medido en obra, de donde salen los presupuestos
+       · articulo_kit        de qué se compone cada kit del almacén
+       · contrato_cuotas     las cuotas de contrato ya facturadas
+       · peticiones_material lo que los técnicos piden a la oficina
+       · presupuesto_cambios el rastro de cambios de una oferta
+
+     config_interna y telegram_enviados se quedan FUERA a propósito y no se
+     deben añadir: la primera guarda el secreto con el que se llama a la función
+     de avisos, y la copia se descarga como fichero al ordenador de la oficina.
+     Un secreto dentro de un ZIP en la carpeta de descargas es un secreto
+     perdido. La segunda es control interno de mensajes repetidos y no tiene
+     ningún dato que reponer. */
+  'aviso_tecnicos', 'aviso_baldes', 'medidas',
+  'articulo_kit', 'contrato_cuotas', 'peticiones_material', 'presupuesto_cambios',
   'materiales', 'materiales_previstos', 'movimientos_material',
   'revisiones', 'conformidad_visita', 'entregas_obra', 'fotos', 'documentos', 'valoraciones',
   /* La conversación del equipo. Entra en la copia porque es lo que se habló de
@@ -30006,10 +30095,33 @@ function falsosPendientes(){
      07-11-2026 están cerradas desde hace semanas y ya se gestionaron, o no, en
      su día: meterlas aquí llenaría la lista de historia que nadie va a llamar.
      Para valorar sí cuentan las dos, que es otra cosa y está en el SQL. */
-  return (S.avisos || [])
-    .filter(a => a && !a.anulada && !!a.cerrado && !!a.falso && !a.falso_resuelto)
-    .sort((x, y) => String(x.cerrado || '').localeCompare(String(y.cerrado || '')));
+  /* ---- Las dos épocas, a la vez (24-12-2026) ----
+     Desde hoy un viaje en balde NO cierra la asistencia: la deja abierta con
+     espera_fecha. Pero las de antes de hoy siguen cerradas con la marca falso y
+     hay que seguir viéndolas hasta que alguien las dé por gestionadas, así que
+     esta lista junta las dos formas. Las nuevas se ordenan por el último viaje;
+     las viejas, por la fecha de cierre, que es lo que tienen. */
+  const nuevas = S.sinBaldes ? [] : (S.avisos || [])
+    .filter(a => a && !a.anulada && !a.cerrado && !!a.espera_fecha);
+  const viejas = (S.avisos || [])
+    .filter(a => a && !a.anulada && !!a.cerrado && !!a.falso && !a.falso_resuelto);
+  return nuevas.concat(viejas)
+    .sort((x, y) => String(ultimoBalde(x) || x.cerrado || '')
+                      .localeCompare(String(ultimoBalde(y) || y.cerrado || '')));
 }
+/* Los viajes en balde de una asistencia, del primero al último. (24-12-2026) */
+const baldesDe = id => S.sinBaldes ? []
+  : (S.baldes || []).filter(b => b.aviso_id === id)
+      .sort((x, y) => String(x.fecha || '').localeCompare(String(y.fecha || '')));
+/* El día del último viaje en balde, para saber cuánto lleva esperando. */
+function ultimoBalde(a){
+  const b = baldesDe(a && a.id);
+  return b.length ? b[b.length - 1].fecha : null;
+}
+/* Los viajes que la oficina todavía no ha mirado. El silencio no factura, así
+   que mientras estén sin decidir no se le cobran al cliente. */
+const baldesSinDecidir = () => S.sinBaldes || !esGestion() ? []
+  : (S.baldes || []).filter(b => b.cobrar == null);
 function obrasConRematePendiente(){
   const avs = S.avisos || [];
   return avs
@@ -36091,6 +36203,21 @@ function dlgCierre(avisoId, corrigiendo){
      primero que hace el técnico es decirlo, y entonces no tiene que rellenar
      nada más. Puesto abajo, habría que recorrer el parte entero para llegar. */
   if (!S.sinFalso && !larga)
+    /* ---- Lo que ya se intentó, antes de volver a intentarlo (24-12-2026) ----
+       Si el técnico va por segunda vez a la misma puerta tiene que saber qué
+       pasó la primera: a lo mejor fue él, a lo mejor fue un compañero, y a lo
+       mejor con un dato distinto (una llave, un teléfono, una hora) esta vez no
+       se pierde el viaje. Sin esto, cada intento empieza de cero. */
+    if (!S.sinBaldes && baldesDe(a.id).length){
+      const bs = baldesDe(a.id);
+      h += '<div class="sin-ficha" style="margin-bottom:12px;background:var(--aviso-bg);color:var(--aviso)">'+
+        /* «vez» hace «veces», no «vezes»: lo cazó la prueba. (24-12-2026) */
+        '<b>A esta asistencia ya se ha ido '+bs.length+(bs.length===1?' vez':' veces')+' sin poder trabajar.</b>'+
+        '<div class="mini" style="margin-top:6px">'+
+        bs.map(x => '· '+esc(fechaCorta(x.fecha))+(x.tecnico ? ' · '+esc(x.tecnico) : '')+
+                    ': '+esc(x.motivo || 'sin explicar')).join('<br>')+
+        '</div></div>';
+    }
     h += '<div class="grupo"><h3>¿Se ha podido trabajar?</h3><div class="campos">'+
       '<div class="campo full" style="align-content:end">'+
       '<label class="mini" style="display:inline-flex;align-items:center;gap:8px">'+
@@ -36098,15 +36225,22 @@ function dlgCierre(avisoId, corrigiendo){
       ' style="accent-color:var(--amarillo);width:18px;height:18px">'+
       'No, ha sido un <b>desplazamiento en falso</b></label>'+
       '<span class="pista">Márcalo si llegaste y no se pudo trabajar: no había nadie, el acceso '+
-      'estaba cerrado, la puerta no era de este cliente. El parte se cierra con eso, sin pedirte '+
-      'nada más</span></div>'+
+      'estaba cerrado, la puerta no era de este cliente. No te pide nada más'+
+      /* ---- Desde el 24-12-2026 el balde no cierra la asistencia ----
+         Lo que prometía este texto cambió, así que el texto cambia con él. Si
+         el SQL de baldes no está ejecutado, se sigue comportando como antes y
+         se dice lo de antes: una pista que miente es peor que no tenerla. */
+      (S.sinBaldes ? '. El parte se cierra con eso'
+        : ' y <b>la asistencia no se cierra</b>: queda abierta esperando fecha nueva, '+
+          'y el viaje de hoy se apunta aparte')+'</span></div>'+
       '<div class="campo full" id="z-caja-falso"'+(a.falso?'':' hidden')+'>'+
       '<label for="z-falsomot">Qué te has encontrado</label>'+
       '<input id="z-falsomot" type="text" maxlength="300" value="'+esc(a.falso_motivo||'')+'" '+
       'placeholder="Ej.: nave cerrada a las 9:15, nadie contesta al teléfono del contacto">'+
       '<span class="pista">Hace falta. Un viaje en balde sin explicación no se le puede reclamar a '+
       'nadie ni se puede evitar la próxima vez. Con esto, la oficina vuelve a quedar con el '+
-      'cliente y se le cobra el desplazamiento</span></div>'+
+      'cliente'+(S.sinBaldes ? ' y se le cobra el desplazamiento' : ' y decide si se le cobra el viaje')+
+      '</span></div>'+
       '</div></div>';
 
   /* Marcada como obra larga pero todavía sin ningún parte: o se apunta el de
@@ -38055,6 +38189,9 @@ async function guardarCierre(a, cerrando, corrigiendo){
      marcaría la casilla, guardaría el avance y al volver se la encontraría sin
      marcar. */
   let esBalde = false;
+  /* La fila del viaje en balde, si lo hubo: se arma al cerrar y se guarda
+     después del parte. (24-12-2026) */
+  let baldeNuevo = null;
   if (!S.sinFalso && document.getElementById('z-falso')){
     esBalde = chk('z-falso');
     o.falso = esBalde;
@@ -38408,6 +38545,59 @@ async function guardarCierre(a, cerrando, corrigiendo){
       o.corregido_en = new Date().toISOString();
       o.corregido_por = yo();
       o.correcciones = (+a.correcciones || 0) + 1;
+    } else if (!S.sinBaldes && esBalde){
+      /* ---- UN VIAJE EN BALDE NO CIERRA LA ASISTENCIA (24-12-2026) ----
+         DAVID: «Lo correcto sería que, una vez se cierra la asistencia marcando
+         que no se ha podido trabajar, dicho parte vuelva a abrirse igual de
+         nuevo, y esta acción de cerrar el parte lo que haga sea contar con el
+         coste de desplazamiento en los números finales de cálculo de
+         rentabilidad, pero que la asistencia siga activa para próxima acción
+         sobre dicha asistencia.»
+
+         Hasta hoy esto cerraba el parte y la oficina tenía que crear otra
+         asistencia a mano. El trabajo seguía sin hacerse y el historial de la
+         puerta quedaba partido en visitas sueltas.
+
+         Ahora el viaje se apunta en aviso_baldes (eso pasa después de guardar,
+         más abajo) y la asistencia VUELVE A QUEDAR ABIERTA, sin fecha, para que
+         la oficina llame al cliente y ponga una nueva. Tres cosas importantes:
+
+           · No se escribe `cerrado`. Si se escribiera, la visita saldría en lo
+             pendiente de facturar y en los cierres del ejercicio como trabajo
+             hecho, y lo único hecho es un viaje.
+           · Se quita la marca `falso` del aviso. La marca es de ESTE intento y
+             ya queda guardada en su fila; si se dejara puesta, el técnico se
+             encontraría el parte siguiente con la casilla marcada de antes y el
+             servidor valoraría la visita buena como si fuera otro balde.
+           · Se borra la fecha prevista. Esa fecha ya pasó y no se cumplió:
+             dejarla puesta haría que la asistencia pareciese programada cuando
+             lo que necesita es una llamada. */
+      /* La fila del viaje se arma aquí, con el motivo todavía puesto, y se
+         guarda después de que el parte se haya guardado bien. Si se guardara
+         antes y el parte fallara, quedaría un viaje apuntado de una visita que
+         sigue como si nada. */
+      baldeNuevo = {
+        aviso_id: a.id,
+        fecha: dia,
+        perfil_id: (S.user && S.user.id) || (S.perfil && S.perfil.id) || null,
+        tecnico: yo(),
+        motivo: o.falso_motivo,
+        /* La ruta de ESTE viaje, no la que tenga la asistencia dentro de un mes:
+           entre un intento y otro el cliente puede cambiar de centro. */
+        ruta: o.ruta || a.ruta || null,
+        km: o.desplazamiento != null ? o.desplazamiento : (a.desplazamiento || null),
+        horas: o.horas != null ? o.horas : null,
+        num_tecnicos: +o.num_tecnicos || asignadosDe(a).length || 1,
+        urgencia_factor: o.urgencia_factor || a.urgencia_factor || null,
+      };
+      o.espera_fecha = true;
+      o.falso = false;
+      o.falso_motivo = null;
+      o.fecha_prevista = null;
+      /* Vuelve al estado que le corresponda: con técnico asignado sigue siendo
+         suya, y sin nadie vuelve a la bandeja de la oficina. Lo que no puede
+         quedarse es «en curso», que diría que alguien está trabajando en ella. */
+      o.estado = hayAsignado(a) ? 'asignado' : 'recibido';
     } else {
       o.cerrado = new Date().toISOString();
       o.cerrado_por = yo();
@@ -38443,7 +38633,12 @@ async function guardarCierre(a, cerrando, corrigiendo){
     if (pideMateriales(a)) await rehacer('materiales', mats.map(m => ({ ...m, aviso_id: a.id })));
     // lo gastado sale del almacén, y solo al cerrar
     let almacen = null;
-    if (cerrando) almacen = await descontarMaterialDelParte(a, mats);
+    /* En un viaje en balde no se descuenta nada del almacén: no se ha montado
+       nada. Si el técnico dejó apuntado material de un intento anterior, sigue
+       en el parte y se descontará el día que la visita se cierre de verdad.
+       (24-12-2026) */
+    if (cerrando && !(!S.sinBaldes && esBalde))
+      almacen = await descontarMaterialDelParte(a, mats);
     if (revisiones.length) await rehacer('revisiones', revisiones);
     /* ---- Cómo está la puerta de normativa (09-11-2026) ----
        Se rehace siempre que el bloque se ha pintado, también con la lista
@@ -38478,6 +38673,16 @@ async function guardarCierre(a, cerrando, corrigiendo){
       await rehacer('medidas', medidas.map(x => x.m));
     const { error } = await sb.from('avisos').update(o).eq('id', a.id);
     if (error) throw error;
+    /* ---- El viaje en balde, apuntado (24-12-2026) ----
+       Va justo después del parte y DENTRO del try: si esto falla, el técnico ve
+       el error. Un viaje que no se apunta es un desplazamiento que nadie cobra
+       y un coste que no aparece en la cuenta de lo que cuestan los baldes.
+       El servidor no deja que el técnico decida si se cobra: la fila entra
+       siempre sin decidir y eso lo marca luego la oficina. */
+    if (baldeNuevo){
+      const { error: eb } = await sb.from('aviso_baldes').insert(baldeNuevo);
+      if (eb) throw eb;
+    }
     /* ---- Lo de cada puerta, a su fila (24-11-2026) ----
        Va DESPUÉS de guardar el parte, y en su propio try. Si esto fallara, el
        parte ya está guardado con el resumen de las dos puertas dentro: lo que
@@ -38501,7 +38706,14 @@ async function guardarCierre(a, cerrando, corrigiendo){
       }
     }
     // estado de la puerta según cómo queda
-    if (a.puerta_id && cerrando){
+    /* ---- En un balde la puerta no se toca (24-12-2026) ----
+       Esto estaba mal desde antes y lo encontró este cambio: en un viaje en
+       balde no se pregunta cómo queda la puerta, así que `mapa[o.estado_final]`
+       salía vacío y el `|| 'operativa'` de abajo la marcaba OPERATIVA. Una
+       puerta que nadie ha visto pasaba a estar bien, y si estaba fuera de
+       servicio dejaba de estarlo. Lo mismo con la fecha de revisión de una
+       preventiva: se anotaba una revisión que no se hizo. */
+    if (a.puerta_id && cerrando && !(!S.sinBaldes && esBalde)){
       const mapa = { 'Operativa':'operativa', 'Operativa con reservas':'operativa', 'Fuera de servicio':'fuera_servicio', 'Esperando repuesto':'esperando_repuesto' };
       const est = mapa[o.estado_final] || 'operativa';
       const dp = { estado: est, estado_desde: new Date().toISOString() };
@@ -38523,6 +38735,7 @@ async function guardarCierre(a, cerrando, corrigiendo){
     if (cerrando) { try { await sb.rpc('valorar_aviso', { p_aviso: a.id }); } catch(_){} }
     cerrarDlg(); await cargar();
     toast(corrigiendo ? 'Parte corregido. Queda apuntado quién y cuándo.'
+          : baldeNuevo ? 'Viaje apuntado. La asistencia sigue abierta: la oficina pondrá fecha nueva.'
           : (cerrando ? 'Visita cerrada. La oficina ya tiene el parte.' : 'Guardado.'));
     if (almacen && almacen.bajas)
       toast(almacen.bajas+' material'+(almacen.bajas===1?'':'es')+' descontado'+
@@ -39792,6 +40005,38 @@ raiz.addEventListener('click', async e => {
      entera. La primera vez quedaron en el del diálogo, y allí no llegan nunca
      los clics del panel de Gestión: los botones no hacían nada. Lo cazó la
      suite del falso. */
+  /* ---- Los viajes en balde (24-12-2026) ---- */
+  else if (a === 'balde-cobrar' || a === 'balde-no-cobrar'){
+    const cobra = a === 'balde-cobrar';
+    try {
+      const { error } = await sb.from('aviso_baldes').update({
+        cobrar: cobra, decidido_por: yo(), decidido_el: new Date().toISOString(),
+      }).eq('id', b.dataset.id);
+      if (error) throw error;
+      /* Y se vuelve a valorar la asistencia: el importe tiene que cambiar en el
+         momento, no cuando a alguien se le ocurra pulsar «volver a calcular». */
+      const fila = (S.baldes || []).find(x => x.id === b.dataset.id);
+      if (fila) { try { await sb.rpc('valorar_aviso', { p_aviso: fila.aviso_id }); } catch(_){} }
+      await cargar();
+      toast(cobra ? 'El viaje se le cobra al cliente.' : 'El viaje no se le cobra: queda solo como coste.');
+    } catch(e){ toast('No se ha podido guardar: '+e.message); }
+    return;
+  }
+  else if (a === 'balde-ok'){
+    /* La asistencia deja de esperar fecha. No se cierra: lo que se quita es el
+       aviso de «hay que llamar al cliente», porque ya se ha llamado. Si lo que
+       hay que hacer es darla por perdida, eso se hace anulándola, que deja
+       rastro de quién y por qué. */
+    const av = S.avisos.find(x => x.id === b.dataset.id);
+    if (!av) return;
+    try {
+      const { error } = await sb.from('avisos').update({ espera_fecha: false }).eq('id', av.id);
+      if (error) throw error;
+      await cargar();
+      toast('Apuntado: ya se ha vuelto a quedar con el cliente.');
+    } catch(e){ toast('No se ha podido guardar: '+e.message); }
+    return;
+  }
   else if (a === 'falso-ok'){
     const av = S.avisos.find(x => x.id === b.dataset.id);
     if (!av) return;
