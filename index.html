@@ -2637,6 +2637,10 @@ async function cargar(){
     const mp = await sb.from('aviso_puertas').select('id,diagnostico').limit(1);
     S.sinMultiPuerta = !!mp.error;
     S.sinAvisoPuertas = !!ap.error;
+    /* Cómo queda cada puerta del parte. Misma idea: se pregunta por la columna,
+       porque la tabla ya existía antes de que ella naciera. (26-12-2026) */
+    const ep = await sb.from('aviso_puertas').select('id,estado_final').limit(1);
+    S.sinEstadoPuerta = !!ep.error;
     /* Las jornadas y las entregas son de esta entrega: si todavía no se ha
        ejecutado su SQL, la aplicación sigue funcionando sin ellas. */
     S.jornadas = jo.error ? [] : (jo.data || []);
@@ -2733,7 +2737,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.24-2';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.26-1';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -6366,6 +6370,8 @@ const QUE_HACE_FALTA = [
     pierdes:'La cuota de cada contrato de mantenimiento no se vigila ni sale en pendiente de facturar.' },
   { marca:'sinBaldes', fichero:'baldes.sql', que:'Viajes en balde sin cerrar la asistencia',
     pierdes:'Un viaje en balde cierra la asistencia y hay que crearla otra vez a mano en la oficina.' },
+  { marca:'sinEstadoPuerta', fichero:'estado-por-puerta.sql', que:'Cómo queda cada puerta del parte',
+    pierdes:'En un parte de varias puertas solo cambia de estado la primera: las demás se quedan con el estado que tuvieran, aunque se hayan arreglado.' },
   { marca:'sinPapelera', fichero:'papelera.sql', que:'Papelera y archivado de puertas',
     pierdes:'Lo que se borra no deja copia ni rastro, cualquier técnico puede borrar una puerta, y borrarla se lleva sus asistencias, fotos y expediente.' },
   { marca:'sinTiposPropios', fichero:'tipos-propios.sql',
@@ -36478,6 +36484,35 @@ function dlgCierre(avisoId, corrigiendo){
         '<div class="campo full"><label for="zp-trab-'+pu.id+'">Trabajo realizado</label>'+
         '<textarea id="zp-trab-'+pu.id+'" class="zp-trab" data-puerta="'+pu.id+'" rows="2" '+
         'placeholder="Qué le has hecho a esta puerta.">'+esc(fila.trabajo||'')+'</textarea></div>'+
+        /* ---- CÓMO QUEDA CADA UNA (26-12-2026) ----
+           DAVID: «el estado de esa primera puerta es la única que cambia su
+           estado, mientras que las demás que elegimos sí están en el parte pero
+           sin modificar su estado».
+
+           Hasta hoy «Cómo queda» era un solo campo para toda la visita y solo
+           llegaba a la puerta principal. Con tres puertas, las otras dos se
+           quedaban con el estado de antes aunque se hubieran arreglado, y si
+           una quedaba con riesgo había que marcar fuera de servicio LAS TRES.
+
+           Nace vacío a propósito, no en «Operativa»: lo que no se dice no se
+           cambia. Una puerta que el técnico no llegó a mirar tiene que
+           conservar el estado que tenía, y no pasar a estar bien porque el
+           desplegable venía puesto. */
+        (pideComoQueda(a)
+          ? '<div class="campo"><label for="zp-est-'+pu.id+'">Cómo queda</label>'+
+            '<select id="zp-est-'+pu.id+'" class="zp-est" data-puerta="'+pu.id+'">'+
+            '<option value="">Sin tocar su estado</option>'+
+            opts(lista('estados_final', EST_FINAL), fila.estado_final || '')+'</select></div>'+
+            '<div class="campo" style="align-content:end">'+
+            '<label class="mini" style="display:inline-flex;align-items:center;gap:8px">'+
+            '<input type="checkbox" class="zp-pend" id="zp-pend-'+pu.id+'" data-puerta="'+pu.id+'"'+
+            (fila.pendiente?' checked':'')+' style="accent-color:var(--amarillo);width:18px;height:18px">'+
+            'Queda algo pendiente en esta puerta</label></div>'+
+            '<div class="campo full"><label for="zp-pendt-'+pu.id+'">Qué queda pendiente</label>'+
+            '<input id="zp-pendt-'+pu.id+'" class="zp-pendt" data-puerta="'+pu.id+'" type="text" '+
+            'maxlength="200" value="'+esc(fila.pendiente_texto||'')+'" '+
+            'placeholder="Ej.: pedir cuadro de maniobra, volver a montarlo"></div>'
+          : '')+
         '</div></div>';
     });
     /* Los de siempre siguen existiendo, ocultos: el resto del parte los lee. */
@@ -36934,12 +36969,26 @@ function dlgCierre(avisoId, corrigiendo){
      manera. Y la casilla de «no se cobra» no se le ofrece a los tipos que ya
      valen cero por su naturaleza, porque sería no cobrar lo que no se cobra. */
   if (pideComoQueda(a)){
+    /* ---- Con varias puertas, «cómo queda» va en cada una (26-12-2026) ----
+       Si no, el técnico vería dos veces la misma pregunta: una por puerta y
+       otra general, y la general ganaría sin que se note. Los campos siguen
+       existiendo ocultos porque los lee media aplicación, y se rellenan al
+       guardar con lo de la PUERTA PRINCIPAL, que es lo que avisos.estado_final
+       ha significado siempre. */
+    const comoQuedaAparte = multi && !S.sinEstadoPuerta;
     h += '<div class="grupo"><h3>Cómo queda</h3><div class="campos">'+
-      '<div class="campo"><label for="z-estado">Estado de la puerta</label><select id="z-estado">'+
+      (comoQuedaAparte
+        ? '<p class="mini full" style="margin:0">Cómo queda cada puerta se dice arriba, '+
+          'en su apartado: son '+puertasParte.length+' y cada una puede quedar de una manera.</p>'+
+          '<div hidden><select id="z-estado">'+
+          opts(lista('estados_final', EST_FINAL), a.estado_final || 'Operativa')+'</select>'+
+          '<input type="checkbox" id="z-pend"'+(a.pendiente?' checked':'')+'>'+
+          '<input id="z-pendt" value="'+esc(a.pendiente_texto||'')+'"></div>'
+        : '<div class="campo"><label for="z-estado">Estado de la puerta</label><select id="z-estado">'+
         opts(lista('estados_final', EST_FINAL), a.estado_final || 'Operativa')+'</select></div>'+
       '<div class="campo" style="align-content:end"><label class="mini" style="display:inline-flex;align-items:center;gap:8px">'+
         '<input type="checkbox" id="z-pend"'+(a.pendiente?' checked':'')+' style="accent-color:var(--amarillo);width:18px;height:18px">Queda algo pendiente</label></div>'+
-      '<div class="campo full"><label for="z-pendt">Qué queda pendiente</label><input id="z-pendt" type="text" maxlength="200" value="'+esc(a.pendiente_texto||'')+'" placeholder="Ej.: pedir cuadro de maniobra, volver a montarlo"></div>'+
+      '<div class="campo full"><label for="z-pendt">Qué queda pendiente</label><input id="z-pendt" type="text" maxlength="200" value="'+esc(a.pendiente_texto||'')+'" placeholder="Ej.: pedir cuadro de maniobra, volver a montarlo"></div>')+
       (pideSinCargo(a)
         ? '<div class="campo full" style="align-content:end"><label class="mini" style="display:inline-flex;align-items:center;gap:8px">'+
           '<input type="checkbox" id="z-sincargo"'+(a.sin_cargo?' checked':'')+' style="accent-color:var(--amarillo);width:18px;height:18px">Esta visita no se cobra</label>'+
@@ -38232,6 +38281,26 @@ async function guardarCierre(a, cerrando, corrigiendo){
     const dg = document.getElementById('z-diag'), tb = document.getElementById('z-trab');
     if (dg && resDiag) dg.value = resDiag;
     if (tb && resTrab) tb.value = resTrab;
+    /* ---- Y el «cómo queda» del resumen (26-12-2026) ----
+       Desde hoy cada puerta dice cómo queda ella, y el campo general del parte
+       pasa a estar oculto. Pero lo lee media aplicación (el parte impreso, el
+       histórico, el correo al cliente), así que no puede quedarse vacío: se
+       rellena con el de la PUERTA PRINCIPAL, que es lo que avisos.estado_final
+       ha significado desde el primer día.
+       Si la principal no está entre las del parte, se coge la primera: el campo
+       tiene que decir algo cierto de alguna puerta, no quedarse en blanco. */
+    if (!S.sinEstadoPuerta){
+      const cual = trozosParte.includes(a.puerta_id) ? a.puerta_id : trozosParte[0];
+      const es = document.getElementById('zp-est-'+cual);
+      const pn = document.getElementById('zp-pend-'+cual);
+      const pt = document.getElementById('zp-pendt-'+cual);
+      const sel = document.getElementById('z-estado');
+      if (sel && es && es.value) sel.value = es.value;
+      const cPend = document.getElementById('z-pend');
+      if (cPend && pn) cPend.checked = pn.checked;
+      const cTxt = document.getElementById('z-pendt');
+      if (cTxt && pt) cTxt.value = pt.value;
+    }
   }
   const o = {
     diagnostico: val('z-diag') || null,
@@ -38259,6 +38328,7 @@ async function guardarCierre(a, cerrando, corrigiendo){
     estado_final: val('z-estado') || null,
     /* La ruta se guarda aparte, abajo, solo si la base la tiene */
     pendiente: chk('z-pend'), pendiente_texto: val('z-pendt') || null,
+    /* Lo de la puerta principal manda en el resumen de la visita, más abajo */
     sin_cargo: chk('z-sincargo'), sin_cargo_motivo: val('z-sincargom') || null,
     firma_nombre: val('z-fnom') || null, firma_sin: val('z-sin') || null,
     ...(S.sinFirmaNif ? {} : { firma_nif: (val('z-fnif') || '').trim().toUpperCase() || null }),
@@ -38402,9 +38472,24 @@ async function guardarCierre(a, cerrando, corrigiendo){
     if (!defic && malos.length)
       defic = malos.map(x => '· ' + x.t + (x.nota ? ' (' + x.nota + ')' : '') + (x.v != null ? ' [' + x.v + ']' : '')).join('\n');
     const riesgo = !!g.riesgo;
-    if (cerrando && riesgo && o.estado_final !== 'Fuera de servicio')
+    /* ---- El riesgo es de UNA puerta, no del parte entero (26-12-2026) ----
+       Hasta hoy esto miraba el «cómo queda» general, que era uno para toda la
+       visita. En un parte de tres puertas, marcar riesgo en la tercera obligaba
+       a poner «Fuera de servicio» en ese campo único, y eso dejaba fuera de
+       servicio LAS TRES, incluidas dos que estaban perfectamente.
+
+       Ahora se mira el estado de la puerta de ESA revisión. Si el guion no dice
+       de qué puerta es (una visita de una sola), se sigue mirando el general,
+       que es exactamente lo de antes. */
+    const estadoDeEsta = (() => {
+      if (S.sinEstadoPuerta || !g.puerta_id) return o.estado_final;
+      const es = document.getElementById('zp-est-'+g.puerta_id);
+      return es ? es.value : o.estado_final;
+    })();
+    if (cerrando && riesgo && estadoDeEsta !== 'Fuera de servicio')
       return setErr('Has marcado riesgo para las personas'+(gs.length > 1 ? ' en '+cual : '')+
-        ': pon «Fuera de servicio» en cómo queda la puerta, o quita la marca.');
+        ': pon «Fuera de servicio» en cómo queda '+
+        (gs.length > 1 ? 'esa puerta' : 'la puerta')+', o quita la marca.');
     revisiones.push({
       aviso_id: a.id,
       /* La puerta de cada revisión es la suya. Con un solo guion y sin ficha se
@@ -38823,9 +38908,21 @@ async function guardarCierre(a, cerrando, corrigiendo){
         for (const pid of trozosParte){
           const dg = document.getElementById('zp-diag-'+pid);
           const tb = document.getElementById('zp-trab-'+pid);
+          /* Cómo queda cada puerta (26-12-2026). Si la base todavía no tiene
+             esas columnas se guardan solo el diagnóstico y el trabajo, como
+             hasta ahora: media aplicación no puede dejar de funcionar porque
+             falte un SQL por ejecutar. */
+          const es = document.getElementById('zp-est-'+pid);
+          const pn = document.getElementById('zp-pend-'+pid);
+          const pt = document.getElementById('zp-pendt-'+pid);
           await sb.from('aviso_puertas')
-            .update({ diagnostico: (dg && dg.value || '').trim() || null,
-                      trabajo:     (tb && tb.value || '').trim() || null })
+            .update(Object.assign({
+                      diagnostico: (dg && dg.value || '').trim() || null,
+                      trabajo:     (tb && tb.value || '').trim() || null },
+                    S.sinEstadoPuerta ? {} : {
+                      estado_final: (es && es.value) || null,
+                      pendiente: !!(pn && pn.checked),
+                      pendiente_texto: (pt && pt.value || '').trim() || null }))
             .eq('aviso_id', a.id).eq('puerta_id', pid);
         }
       } catch(err){
@@ -38858,6 +38955,46 @@ async function guardarCierre(a, cerrando, corrigiendo){
           dp.proxima_revision = iso(sumaMesesDia(deIso(dia), periodicidadDe(pu)));
       }
       await sb.from('puertas').update(dp).eq('id', a.puerta_id);
+    }
+    /* ---- Y LAS DEMÁS PUERTAS DEL PARTE (26-12-2026) ----
+       Lo de arriba es la puerta principal, que es lo único que se tocaba hasta
+       hoy. Aquí van las otras, cada una con lo que haya dicho el técnico de
+       ella. Tres reglas, y las tres importan:
+
+         · La que no lleva estado elegido NO SE TOCA. «Sin tocar su estado» es
+           una respuesta, no un hueco sin rellenar: una puerta que no se miró
+           tiene que conservar el suyo.
+         · En una preventiva, la fecha de revisión se anota en TODAS las que se
+           revisaron, no solo en la principal. Si no, las demás seguirían
+           pidiendo una revisión que ya se les hizo.
+         · Va en su propio try. Si esto fallara, el parte ya está guardado: se
+           pierde la actualización de los estados, no el trabajo del técnico. */
+    if (cerrando && !S.sinEstadoPuerta && trozosParte.length && !(!S.sinBaldes && esBalde)){
+      try {
+        const mapa = { 'Operativa':'operativa', 'Operativa con reservas':'operativa',
+                       'Fuera de servicio':'fuera_servicio', 'Esperando repuesto':'esperando_repuesto' };
+        for (const pid of trozosParte){
+          if (pid === a.puerta_id) continue;        // esa ya se ha hecho arriba
+          const es = document.getElementById('zp-est-'+pid);
+          const elegido = (es && es.value) || '';
+          const pu = puertaDe(pid);
+          const dp2 = {};
+          if (elegido && mapa[elegido]){
+            dp2.estado = mapa[elegido];
+            dp2.estado_desde = new Date().toISOString();
+          }
+          if (a.tipo === 'mantenimiento'){
+            dp2.ultima_revision = dia;
+            if (pu && !pu.sin_mantenimiento)
+              dp2.proxima_revision = iso(sumaMesesDia(deIso(dia), periodicidadDe(pu)));
+          }
+          if (Object.keys(dp2).length)
+            await sb.from('puertas').update(dp2).eq('id', pid);
+        }
+      } catch(err){
+        console.error('Safe2door · no se han podido actualizar los estados de las puertas:', err);
+        toast('El parte se ha guardado, pero el estado de alguna puerta no se ha podido cambiar.');
+      }
     }
     // la base de datos valora la visita: el técnico no ve tarifas ni costes
     if (cerrando) { try { await sb.rpc('valorar_aviso', { p_aviso: a.id }); } catch(_){} }
@@ -40807,6 +40944,13 @@ function aceptaFichero(f, accept){
    el que acepte estos ficheros: es lo que distingue la foto del papel. */
 function zonaDeSoltar(destino, ficheros){
   let n = destino && destino.nodeType === 1 ? destino : (destino && destino.parentElement);
+  /* Soltar JUSTO ENCIMA de un campo de ficheros visible: ese manda, sin mirar
+     en qué recuadro está metido. Hasta el 26-12-2026 esto lo resolvía el
+     navegador por su cuenta, pero desde hoy la aplicación se queda con todos
+     los sueltos (para que una foto soltada en el aire no abra el fichero y te
+     eche de la aplicación), así que este caso hay que atenderlo aquí. */
+  if (n && n.matches && n.matches('input[type="file"]'))
+    return { zona: n, input: n, inputs: [n] };
   let rechazo = null;          // el primer recuadro que tenía campo y no le valía
   while (n && n !== document.body){
     if (n.matches && n.matches(ZONAS_SOLTAR)){
@@ -40877,10 +41021,27 @@ document.addEventListener('scroll', quitarTipGrafico, { passive:true });
 
 document.addEventListener('dragover', e => {
   if (!arrastraFicheros(e)) return;
-  const z = zonaDeSoltar(e.target, arrastrados(e));
-  if (!z || !z.input){ pintarZonaSoltar(null); return; }
-  /* Sin esto el navegador abre el fichero y se pierde lo que haya en pantalla */
+  /* ---- La aplicación se queda con TODOS los sueltos (26-12-2026) ----
+     DAVID, 26-12-2026: «arrastro una foto desde el ordenador y no hace nada».
+
+     Y lo que pasaba no era «nada»: hasta hoy, este preventDefault solo se hacía
+     cuando el ratón estaba encima de un recuadro bueno. Soltando en cualquier
+     otro sitio de la pantalla, el navegador hacía lo suyo: ABRIR el fichero,
+     saliéndose de la aplicación y perdiendo el parte a medio escribir. Para
+     quien lo sufre, eso se cuenta como «no hace nada», porque vuelve atrás y
+     la foto no está.
+
+     Desde hoy se cancela siempre que lo arrastrado sean ficheros. Así nunca se
+     abre nada, y si cae fuera de sitio se dice dónde tenía que caer. El
+     recuadro se sigue marcando SOLO cuando el sitio es bueno: la marca es una
+     promesa y no se promete lo que no va a pasar. */
   e.preventDefault();
+  const z = zonaDeSoltar(e.target, arrastrados(e));
+  if (!z || !z.input){
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+    pintarZonaSoltar(null);
+    return;
+  }
   if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
   pintarZonaSoltar(z.zona);
 });
@@ -40891,11 +41052,20 @@ document.addEventListener('dragleave', e => {
 });
 document.addEventListener('drop', e => {
   if (!arrastraFicheros(e)) return;
+  /* Se cancela SIEMPRE, igual que en el dragover de arriba: si no, una foto
+     soltada en un hueco de la pantalla la abre el navegador y se pierde lo que
+     hubiera a medio escribir. (26-12-2026) */
+  e.preventDefault();
   const fs = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
   const z = zonaDeSoltar(e.target, fs);
   pintarZonaSoltar(null);
-  if (!z) return;
-  e.preventDefault();
+  if (!z){
+    /* Cayó fuera de sitio. Decir dónde tenía que caer, en vez de tragárselo en
+       silencio: el que lo intenta cree que la aplicación está rota. */
+    if (fs.length) toast('Suéltala encima del recuadro de fotos o del botón de subir, '+
+                         'no en cualquier sitio de la pantalla.');
+    return;
+  }
   if (!fs.length) return;
 
   /* Recuadro que sí recibe ficheros, pero no de esta clase */
