@@ -1368,7 +1368,9 @@ const S = { user:null, perfil:null, tab:'inicio', puertas:[], avisos:[], etiquet
             peticiones:[], sinBarras:false, sinPeticiones:false, sinQRbarras:false,
             /* Los almacenes que gobierna la oficina y el rastro de las bajas:
                servidor/almacenes.sql (08-11-2026) */
-            bajas:[], resumenBajas:[], sinAlmacenesOfi:false, mesBajas:'' };
+            bajas:[], resumenBajas:[], sinAlmacenesOfi:false, mesBajas:'',
+            /* Las puertas archivadas y lo que se ha borrado (24-12-2026) */
+            verArchivadas:false, papelera:[], sinPapelera:false };
 /* Importes: solo existen para el administrador. Si no hay tarifas cargadas, no se enseña nada. */
 const valoracionDe = id => S.valoraciones[id] || null;
 const eur = n => (n == null || isNaN(n)) ? '—' :
@@ -2195,6 +2197,20 @@ async function cargar(){
     S.sinBaldes = !!bl.error;
     S.baldes = bl.error ? [] : (bl.data || []);
   }
+  /* La papelera: lo que se ha borrado y todavía se puede reponer. Solo la ve la
+     gestión, porque ahí dentro hay importes y datos de clientes. Se piden las
+     200 últimas: es una red para los días siguientes a un borrado, no un
+     archivo histórico que haya que traerse entero cada vez. (24-12-2026) */
+  if (esGestion()){
+    const pl = await sb.from('papelera').select('*')
+      .is('repuesto_el', null).order('borrado_el', { ascending:false }).limit(200);
+    S.sinPapelera = !!pl.error;
+    S.papelera = pl.error ? [] : (pl.data || []);
+  } else {
+    /* Al técnico ni se le pide: no la puede ver. Y la marca se deja puesta para
+       que los botones de archivar, que son de gestión, no le aparezcan. */
+    S.papelera = []; S.sinPapelera = true;
+  }
   // Puertas cubiertas por cada contrato, con su cuota. Solo las deja ver la
   // base de datos al administrador y a la oficina; al técnico le viene vacío.
   const cp = esGestion() ? await sb.from('contrato_puertas').select('*').range(0, 19999)
@@ -2680,6 +2696,22 @@ async function sembrarGuiones(){
   faltan.forEach(x => { S.ajustes[x.clave] = x.valor; });
 }
 const puertaDe = id => S.puertas.find(x => x.id === id);
+/* ---- Si una puerta tiene historial (24-12-2026) ----
+   Lo mismo que comprueba el servidor antes de dejar borrarla, pero aquí, para
+   no enseñar un botón que va a dar un error.
+
+   EL SERVIDOR MANDA: esto es cortesía, no seguridad. Mira solo lo que la
+   aplicación tiene cargado en memoria (asistencias, componentes, expedientes);
+   las fotos y los documentos de una puerta se piden a la base cuando se abre su
+   ficha, así que aquí no siempre están. Si por eso el botón de borrar aparece
+   en una puerta que solo tiene fotos, el servidor lo rechaza igual y el técnico
+   lee por qué. Al revés sería lo grave: esconder el botón no protege nada. */
+function puertaConHistorial(id){
+  if (!id) return false;
+  return (S.avisos || []).some(x => x.puerta_id === id)
+      || (S.componentes || []).some(x => x.puerta_id === id)
+      || (S.expedientes || []).some(x => x.puerta_id === id);
+}
 /* Las asistencias de una puerta. Cuenta también las obras donde esa puerta no
    era la principal: si se montó en una instalación de tres puertas, esa obra es
    parte de su historia igual que si hubiera ido sola. */
@@ -2701,7 +2733,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.24-1';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.24-2';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -3473,8 +3505,15 @@ function vistaPuertas(){
   const q = S.busca.toLowerCase();
   /* El nombre del centro también busca: con los centros puestos, «portal 3» o
      «nave 7» es lo que de verdad se teclea para encontrar una puerta. */
-  const lista = S.puertas.filter(p => !q || [p.codigo,p.cliente,p.direccion,p.ubicacion,p.marca,p.modelo,p.tipo,
+  /* ---- Las archivadas, fuera (24-12-2026) ----
+     Una puerta archivada es una que ya no está en servicio: se retiró, se
+     cambió por otra o el cliente se fue. No se borra porque su historial tiene
+     que seguir ahí, pero estorba en el día a día, así que sale de la lista.
+     Con «Ver las archivadas» vuelven, por si hay que consultar una. */
+  const lista = S.puertas.filter(p => (S.verArchivadas ? !!p.archivada : !p.archivada))
+    .filter(p => !q || [p.codigo,p.cliente,p.direccion,p.ubicacion,p.marca,p.modelo,p.tipo,
     (centroDePuerta(p)||{}).nombre].join(' ').toLowerCase().includes(q));
+  const archivadas = S.puertas.filter(p => p.archivada).length;
   let h = '<div class="stack">';
   h += '<div class="fila"><div class="buscador sp"><input id="busca" type="search" placeholder="Buscar por código, cliente, dirección o marca" value="'+esc(S.busca)+'" data-act="busca"></div>'+
        '<button class="btn" data-act="puerta-leer">Leer etiqueta</button>'+
@@ -3482,8 +3521,15 @@ function vistaPuertas(){
        '<button class="btn pri" data-act="puerta-nueva">Nueva puerta</button></div>'+
        CAJA_LECTOR_PUERTA;
   const libres = etiquetasLibres().length;
-  const sinFicha = S.puertas.filter(p => !p.cliente_id).length;
-  h += '<p class="mini" style="margin:0">'+S.puertas.length+' puertas dadas de alta · '+libres+' etiquetas libres en la furgoneta</p>';
+  const sinFicha = S.puertas.filter(p => !p.cliente_id && !p.archivada).length;
+  h += '<p class="mini" style="margin:0">'+(S.puertas.length - archivadas)+' puertas en servicio · '+
+    libres+' etiquetas libres en la furgoneta'+
+    (archivadas ? ' · <button class="enlace" data-act="ver-archivadas">'+
+       (S.verArchivadas ? 'volver a las de servicio' : archivadas+' archivada'+(archivadas===1?'':'s'))+
+       '</button>' : '')+'</p>';
+  if (S.verArchivadas)
+    h += '<div class="sin-ficha">Estás viendo las puertas <b>archivadas</b>: ya no están en servicio, '+
+      'pero conservan su historial entero. Se pueden consultar y volver a poner en servicio desde su ficha.</div>';
   if (sinFicha) h += '<div class="sin-ficha">'+sinFicha+' puerta'+(sinFicha===1?'':'s')+' sin ficha de cliente: '+
     'ábrela y engánchala, o no saldrá en el cliente ni en sus contratos.</div>';
   if (!lista.length) h += '<div class="panel"><p class="muted" style="margin:0">'+(S.puertas.length?'Ninguna puerta coincide con la búsqueda.':'Todavía no hay puertas. Genera etiquetas y da de alta la primera.')+'</p></div>';
@@ -6320,6 +6366,8 @@ const QUE_HACE_FALTA = [
     pierdes:'La cuota de cada contrato de mantenimiento no se vigila ni sale en pendiente de facturar.' },
   { marca:'sinBaldes', fichero:'baldes.sql', que:'Viajes en balde sin cerrar la asistencia',
     pierdes:'Un viaje en balde cierra la asistencia y hay que crearla otra vez a mano en la oficina.' },
+  { marca:'sinPapelera', fichero:'papelera.sql', que:'Papelera y archivado de puertas',
+    pierdes:'Lo que se borra no deja copia ni rastro, cualquier técnico puede borrar una puerta, y borrarla se lleva sus asistencias, fotos y expediente.' },
   { marca:'sinTiposPropios', fichero:'tipos-propios.sql',
     que:'Tipos de asistencia propios',
     pierdes:'No se pueden crear tipos de asistencia de casa: solo están los ocho de fábrica.' },
@@ -12112,7 +12160,70 @@ function vistaEquipo(){
     'como habláis, menos hay que escribir encima.');
   h += panelFestivos();
   h += panelGuiones();
+  h += panelPapelera();
   h += '</div>';
+  return h;
+}
+
+/* ---- La papelera (24-12-2026) ----
+   DE DÓNDE SALE: el 24-12-2026 desapareció una oferta aceptada y no hubo manera
+   de saber quién la borró ni de recuperarla, porque un borrado no dejaba rastro
+   en ninguna parte. Desde hoy lo que se borra se guarda aquí con quién y
+   cuándo, y el administrador puede devolverlo a su sitio.
+
+   Va en Equipo y no en Gestión a propósito: no es un número del negocio, es una
+   herramienta de administración, y se entra en ella el día que pasa algo. */
+const NOMBRE_TABLA = {
+  puertas:'Puerta', avisos:'Asistencia', clientes:'Cliente', contratos:'Contrato',
+  presupuestos:'Oferta', presupuesto_lineas:'Línea de oferta',
+  componentes:'Componente', documentos:'Documento',
+};
+/* Cómo se reconoce una fila borrada sin tener su ficha delante: cada tabla
+   tiene su campo que de verdad la identifica para una persona. */
+function tituloBorrado(x){
+  const d = x.datos || {};
+  const prim = ({
+    puertas: d.codigo, avisos: d.descripcion, clientes: d.nombre,
+    contratos: d.referencia, presupuestos: d.referencia || d.titulo,
+    presupuesto_lineas: d.descripcion, componentes: d.nombre || d.tipo,
+    documentos: d.nombre,
+  })[x.tabla];
+  return String(prim || '').trim() || 'sin nombre';
+}
+function panelPapelera(){
+  if (!esGestion()) return '';
+  if (S.sinPapelera)
+    return '<div class="panel"><div class="panel-h"><h3>Papelera</h3></div>'+
+      '<div class="sin-ficha">Falta ejecutar en la base de datos servidor/papelera.sql. '+
+      'Mientras tanto, lo que se borra no deja copia ni rastro de quién lo hizo.</div></div>';
+  const xs = S.papelera || [];
+  let h = '<div class="panel"><div class="panel-h"><h3>Papelera</h3>'+
+    '<span class="mini">'+xs.length+'</span></div>'+
+    '<p class="mini" style="margin:0 0 10px">Lo que se ha borrado, con quién lo borró y cuándo. '+
+    'Se puede devolver a su sitio mientras nadie haya vuelto a crear esa ficha a mano. '+
+    '<b>Reponer es cosa del administrador.</b> Lo que lleve más de un año aquí se puede quitar '+
+    'para no ocupar sitio.</p>';
+  if (!xs.length)
+    return h + '<p class="muted" style="margin:0">No se ha borrado nada. Así da gusto.</p></div>';
+  h += '<div class="lista-simple">';
+  xs.slice(0, 50).forEach(x => {
+    const d = Math.max(0, -dias(String(x.borrado_el || '').slice(0, 10)));
+    h += '<div class="item-plano">'+
+      '<span class="item sp" style="cursor:default">'+
+        '<span><span class="tit">'+esc(NOMBRE_TABLA[x.tabla] || x.tabla)+': '+esc(tituloBorrado(x))+'</span>'+
+        '<span class="sub">'+esc(x.quien || 'sin identificar')+' · '+
+          esc(fechaHora(x.borrado_el))+' · hace '+d+' día'+(d===1?'':'s')+'</span></span>'+
+      '</span>'+
+      (esAdmin()
+        ? '<button class="btn sm pri" data-act="papelera-reponer" data-id="'+esc(x.id)+'">Reponer</button>'
+        : '')+
+      '</div>';
+  });
+  h += '</div>'+
+    (xs.length > 50 ? '<p class="mini" style="margin:8px 0 0">Y '+(xs.length-50)+' más.</p>' : '')+
+    (esAdmin() ? '<div class="fila" style="margin-top:10px"><span class="sp"></span>'+
+      '<button class="btn sm plana" data-act="papelera-vaciar">Quitar lo de hace más de un año</button></div>' : '')+
+    '</div>';
   return h;
 }
 
@@ -12608,6 +12719,9 @@ const TABLAS_COPIA = [
      ningún dato que reponer. */
   'aviso_tecnicos', 'aviso_baldes', 'medidas',
   'articulo_kit', 'contrato_cuotas', 'peticiones_material', 'presupuesto_cambios',
+  /* La papelera entra en la copia a propósito: el día que haya que restaurar,
+     lo que se borró por error es justo lo que hará falta mirar. (24-12-2026) */
+  'papelera',
   'materiales', 'materiales_previstos', 'movimientos_material',
   'revisiones', 'conformidad_visita', 'entregas_obra', 'fotos', 'documentos', 'valoraciones',
   /* La conversación del equipo. Entra en la copia porque es lo que se habló de
@@ -30904,7 +31018,21 @@ function dlgPuerta(id, avisoId, molde){
     '<div class="campo full"><label for="f-notas">Observaciones</label><textarea id="f-notas" rows="3">'+esc(d.notas||'')+'</textarea></div>'+
     '</div></div>';
   h += '<p class="err" role="alert"></p><div class="pie">'+
-    (p ? '<button type="button" class="btn" data-act="puerta-borrar" data-id="'+p.id+'">Borrar puerta</button>' : '')+
+    /* ---- Archivar, no borrar (24-12-2026) ----
+       Una puerta con historial ya no se borra: el servidor lo rechaza, porque
+       borrarla se llevaría por delante sus asistencias, sus fotos y su
+       expediente. Lo que se ofrece aquí es archivarla, que es lo que de verdad
+       se quiere hacer el 99 % de las veces: esa puerta ya no está en servicio.
+       El botón de borrar se queda SOLO para una ficha recién creada y vacía,
+       que es el caso legítimo: un alta mal hecha hace cinco minutos. */
+    (p && !S.sinPapelera && p.archivada
+      ? '<button type="button" class="btn ok" data-act="puerta-desarchivar" data-id="'+p.id+'">Volver a ponerla en servicio</button>'
+      : '')+
+    (p && !S.sinPapelera && !p.archivada
+      ? '<button type="button" class="btn" data-act="puerta-archivar" data-id="'+p.id+'">Archivar puerta</button>'
+      : '')+
+    (p && (S.sinPapelera || !puertaConHistorial(p.id))
+      ? '<button type="button" class="btn" data-act="puerta-borrar" data-id="'+p.id+'">Borrar puerta</button>' : '')+
     '<span class="sp"></span><button type="button" class="btn plana" data-cerrar>Cancelar</button><button type="submit" class="btn pri">Guardar</button></div>';
   setTimeout(() => { pintarCentros(d.centro_id || ''); aplicarBorradorPuerta(); estadoCliente();
     /* Qué elementos tienen ya su foto. Se pide después de dibujar, no antes:
@@ -41808,10 +41936,82 @@ dlgForm.addEventListener('click', async e => {
     }
     return;
   }
+  /* ---- La papelera (24-12-2026) ---- */
+  if (a === 'papelera-reponer'){
+    if (!armar(b, 'Sí, reponerlo')) return;
+    try {
+      const { data, error } = await sb.rpc('reponer_de_papelera', { p_id: b.dataset.id });
+      if (error) throw error;
+      const r = data || {};
+      if (!r.ok){
+        /* Cada motivo quiere una explicación distinta: «no se ha podido» a
+           secas deja a quien lo lee sin saber si insistir o no. */
+        toast(({
+          solo_admin: 'Reponer lo hace el administrador.',
+          ya_repuesto: 'Esto ya se repuso antes.',
+          ya_existe: 'No se repone: esa ficha ya existe otra vez. Alguien la ha vuelto a crear a mano.',
+          tabla_no_permitida: 'Esa tabla no se puede reponer desde aquí.',
+          no_existe: 'Ya no está en la papelera.',
+        })[r.motivo] || 'No se ha podido reponer.');
+        return;
+      }
+      await cargar(); pintar();
+      toast('Repuesto. Está otra vez donde estaba.');
+    } catch(e){ toast('No se ha podido reponer: '+e.message); }
+    return;
+  }
+  if (a === 'papelera-vaciar'){
+    if (!armar(b, 'Sí, quitarlo')) return;
+    try {
+      const { data, error } = await sb.rpc('vaciar_papelera', { p_meses: 12 });
+      if (error) throw error;
+      await cargar(); pintar();
+      toast((data || 0) + ' cosa'+((data||0)===1?'':'s')+' quitada'+((data||0)===1?'':'s')+' de la papelera.');
+    } catch(e){ toast('No se ha podido vaciar: '+e.message); }
+    return;
+  }
+  /* ---- Archivar una puerta (24-12-2026) ---- */
+  if (a === 'puerta-archivar'){
+    const pu = puertaDe(b.dataset.id);
+    if (!pu) return;
+    abrirDlg('<h3>Archivar la puerta '+esc(pu.codigo || '')+'</h3>'+
+      '<p class="mini">Sale de las listas y deja de pedir revisiones, pero <b>no se pierde nada</b>: '+
+      'sus asistencias, sus fotos, su expediente y sus documentos se quedan como están, y la puerta '+
+      'se puede consultar y volver a poner en servicio cuando quieras.</p>'+
+      '<div class="campos"><div class="campo full"><label for="pa-mot">Por qué se archiva</label>'+
+      '<input id="pa-mot" type="text" maxlength="200" placeholder="Ej.: se retiró y se puso una seccional nueva">'+
+      '<span class="pista">Dentro de un año, esto es lo que explica por qué esa puerta ya no está</span>'+
+      '</div></div><p class="err" role="alert"></p>'+
+      '<div class="pie"><button type="button" class="btn plana" data-cerrar>Cancelar</button>'+
+      '<button type="submit" class="btn pri">Archivar</button></div>', async () => {
+      try {
+        const { error } = await sb.from('puertas').update({
+          archivada: true, archivada_el: new Date().toISOString(),
+          archivada_por: yo(), archivada_motivo: (val('pa-mot') || '').trim() || null,
+        }).eq('id', pu.id);
+        if (error) throw error;
+        cerrarDlg(); S.ficha = null; await cargar(); pintar();
+        toast('Puerta archivada. Su historial se conserva entero.');
+      } catch(e){ setErr(e.message); }
+    });
+    return;
+  }
+  if (a === 'puerta-desarchivar'){
+    try {
+      const { error } = await sb.from('puertas').update({
+        archivada: false, archivada_el: null, archivada_por: null, archivada_motivo: null,
+      }).eq('id', b.dataset.id);
+      if (error) throw error;
+      cerrarDlg(); await cargar(); pintar();
+      toast('La puerta vuelve a estar en servicio.');
+    } catch(e){ toast('No se ha podido guardar: '+e.message); }
+    return;
+  }
+  if (a === 'ver-archivadas'){ S.verArchivadas = !S.verArchivadas; pintar(); return; }
   if (a === 'puerta-borrar'){
     if (!armar(b, 'Confirmar borrado')) return;
     try {
-      /* Antes de borrar la puerta se limpian sus ficheros del almacén. Si no, las
+      /* Antes de borrar la puerta se apuntan sus ficheros del almacén. Si no, las
          fotos y los PDF se quedaban ahí para siempre ocupando sitio, y los que
          estaban marcados como visibles para el cliente seguían descargables con su
          enlace público, de una puerta que ya no existe y que nadie puede limpiar
@@ -41825,13 +42025,24 @@ dlgForm.addEventListener('click', async e => {
       (fts || []).forEach(f => { (porBucket.fotos = porBucket.fotos || []).push(f.ruta); });
       (dcs || []).forEach(d => { const bk = d.bucket || (d.publico ? 'publicos' : 'documentos');
                                  (porBucket[bk] = porBucket[bk] || []).push(d.ruta); });
+      /* ---- PRIMERO LA FILA, DESPUÉS LOS FICHEROS (24-12-2026) ----
+         Hasta hoy era al revés: se vaciaba el almacén y luego se borraba la
+         puerta. Si el borrado de la fila fallaba por lo que fuera (la red, un
+         permiso), las fotos ya se habían ido y la puerta se quedaba viva y
+         vacía, sin que nadie pudiera deshacerlo.
+
+         Desde hoy falla más a menudo a propósito: una puerta con historial ya
+         no se borra, se archiva, y el servidor lo rechaza. Con el orden viejo,
+         cada intento de borrar una puerta con fotos se las habría llevado por
+         delante antes de decir que no. Las rutas se leen antes, que para eso se
+         guardan aquí, y el almacén se limpia solo si la fila se ha ido. */
+      const { error } = await sb.from('puertas').delete().eq('id', pid);
+      if (error) throw error;
       let sinBorrar = 0;
       for (const bk of Object.keys(porBucket)){
         const { error: eb } = await sb.storage.from(bk).remove(porBucket[bk]);
         if (eb) sinBorrar += porBucket[bk].length;
       }
-      const { error } = await sb.from('puertas').delete().eq('id', pid);
-      if (error) throw error;
       cerrarDlg(); S.ficha = null; await cargar();
       toast(sinBorrar
         ? 'Puerta borrada, pero han quedado '+sinBorrar+' ficheros en el almacén que no se han podido borrar.'
