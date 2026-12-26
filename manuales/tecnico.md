@@ -31,7 +31,7 @@ El buscador no busca solo en los títulos: busca también dentro del texto, y te
 enseña el trozo donde aparece la palabra para que sepas si te sirve antes de
 abrirlo. Escribe «furgoneta», «dintel» o «acta» y lo verás.
 
-> **Versión de la aplicación que describe este manual: 2026.12.24-1**
+> **Versión de la aplicación que describe este manual: 2026.12.24-2**
 > La tuya la tienes arriba del todo de esta misma pantalla. Si no coinciden, la
 > aplicación te lo dice ahí y hay que avisar a la oficina. Cuando salga la barra
 > amarilla diciendo que hay una versión nueva, dale a **Recargar ahora**.
@@ -402,6 +402,17 @@ Desde hoy, al cerrar en balde:
 
 Lo que se le cobra al cliente por cada viaje **lo decide la oficina**, no tú y
 tampoco la aplicación. Tú apuntas lo que pasó; ellos deciden si se reclama.
+
+### Si das un alta mal (24 de diciembre de 2026)
+
+Desde hoy, **los técnicos ya no podéis borrar puertas**. No es desconfianza: es
+que borrar una puerta se llevaba por delante, sin avisar, todas sus asistencias,
+sus fotos, sus componentes y su expediente. Un clic de más y se iba el historial
+entero de esa puerta.
+
+Si te equivocas al dar un alta, díselo a la oficina y lo quitan ellos. Y si la
+puerta ya tiene trabajo hecho encima, ni ellos la borran: la **archivan**, que
+la saca de las listas y conserva todo.
 
 ### Documentar la puerta
 
@@ -2085,4 +2096,4 @@ que mire ahí antes de nada. Puede ser eso.
 
 ---
 
-*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.24-1 de Safe2door*
+*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.24-2 de Safe2door*

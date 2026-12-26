@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.24-1
+Versión 2026.12.24-2
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -1960,6 +1960,39 @@ En **Oficina → Gestión** está lo que no ve nadie más:
 Y arriba del todo, si falta algo por instalar en la base de datos, sale un aviso.
 Si ves que pone menos de lo que debería, avisa: significa que hay funciones de la
 aplicación que no están disponibles.
+
+### La papelera y el archivado de puertas (24 de diciembre de 2026)
+
+**De dónde sale esto.** Ese día desapareció una oferta aceptada. No había
+cambiado de estado: la fila ya no estaba, y no hubo manera de saber quién la
+borró porque un borrado no dejaba rastro en ninguna parte.
+
+Buscando por dónde se pudo ir apareció algo peor: las asistencias y los clientes
+solo los podía borrar el administrador, pero **las puertas las podía borrar
+cualquier técnico**, y borrar una puerta se lleva por delante, en cascada, sus
+asistencias, sus fotos, sus componentes, sus documentos y su expediente. La
+protección de las asistencias se saltaba entera por ese camino.
+
+Lo que hay desde hoy:
+
+- **Puertas y ofertas las borráis tú y la oficina.** Los técnicos ya no pueden.
+- **Una puerta con historial no se borra: se archiva.** Si lo intentas, el
+  programa te dice qué tiene dentro (cuántas asistencias, cuántas fotas) y te
+  manda a archivarla. Solo se puede borrar un alta recién hecha y vacía, que es
+  el caso de verdad: equivocarse al darla de alta y querer deshacerlo.
+- **Archivar** la saca de las listas y deja de pedirle revisiones, pero conserva
+  todo. Se ve con el enlace «archivadas» de la pantalla de puertas, y desde su
+  ficha se puede volver a poner en servicio.
+- **Papelera**, en Equipo: lo que se borra se guarda ahí con quién lo borró y
+  cuándo. La ves tú y la oficina; **reponer lo haces solo tú**.
+
+Dos cosas que conviene tener claras:
+
+La papelera empieza a guardar **desde el día que se instala**. Lo que se fuera
+antes no está ahí, y solo se puede recuperar de una copia de seguridad.
+
+Y si alguien vuelve a crear a mano la ficha que se borró, **ya no se repone**:
+el programa no machaca lo que hay. Primero se mira, y luego se decide.
 
 ### Los viajes en balde (24 de diciembre de 2026)
 
