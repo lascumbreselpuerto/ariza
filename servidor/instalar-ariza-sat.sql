@@ -2299,7 +2299,10 @@ create table if not exists public.aviso_puertas (
   creado timestamp with time zone not null default now(),
   creado_por text default ''::text,
   diagnostico text,
-  trabajo text
+  trabajo text,
+  estado_final text,
+  pendiente boolean not null default false,
+  pendiente_texto text
 );
 
 create table if not exists public.aviso_tecnicos (
@@ -4195,6 +4198,8 @@ create index if not exists papelera_tabla_idx ON public.papelera USING btree (ta
 create index if not exists papelera_fila_idx ON public.papelera USING btree (fila_id);
 create index if not exists papelera_sin_reponer ON public.papelera USING btree (borrado_el DESC) WHERE (repuesto_el IS NULL);
 create index if not exists puertas_archivada_idx ON public.puertas USING btree (archivada) WHERE archivada;
+
+create index if not exists aviso_puertas_pendiente ON public.aviso_puertas USING btree (aviso_id) WHERE pendiente;
 
 create index if not exists aviso_baldes_aviso ON public.aviso_baldes USING btree (aviso_id);
 create index if not exists aviso_baldes_sin_decidir ON public.aviso_baldes USING btree (aviso_id) WHERE (cobrar IS NULL);
