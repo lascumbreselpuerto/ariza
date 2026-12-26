@@ -1044,6 +1044,8 @@ begin
     select pu.id, pu.codigo, pu.cliente_id, pu.proxima_revision
       from public.puertas pu
      where pu.sin_mantenimiento = false
+       -- Añadido el 24-12-2026: una puerta archivada ya no está en la calle
+       and coalesce(pu.archivada, false) = false
        and pu.proxima_revision is not null
        and pu.proxima_revision <= current_date + p_dias
        and not exists (
@@ -2760,6 +2762,18 @@ create table if not exists public.movimientos_material (
   creado_por_id uuid
 );
 
+create table if not exists public.papelera (
+  id uuid not null default gen_random_uuid(),
+  tabla text not null,
+  fila_id uuid,
+  datos jsonb not null,
+  quien text,
+  perfil_id uuid,
+  borrado_el timestamp with time zone not null default now(),
+  repuesto_el timestamp with time zone,
+  repuesto_por text
+);
+
 create table if not exists public.perfiles (
   id uuid not null,
   nombre text not null default ''::text,
@@ -2960,7 +2974,11 @@ create table if not exists public.puertas (
   vueltas_muelle numeric,
   otros_elementos text,
   anio_desconocido boolean not null default false,
-  instalador_desconocido boolean not null default false
+  instalador_desconocido boolean not null default false,
+  archivada boolean not null default false,
+  archivada_el timestamp with time zone,
+  archivada_por text,
+  archivada_motivo text
 );
 
 create table if not exists public.revisiones (
@@ -4166,6 +4184,17 @@ do $$ begin
     alter table public.avisos add constraint avisos_parte_lo_lleva_fk FOREIGN KEY (parte_lo_lleva) REFERENCES perfiles(id) ON DELETE SET NULL;
   end if;
 end $$;
+
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'papelera_pkey' and conrelid = 'public.papelera'::regclass) then
+    alter table public.papelera add constraint papelera_pkey PRIMARY KEY (id);
+  end if;
+end $$;
+
+create index if not exists papelera_tabla_idx ON public.papelera USING btree (tabla, borrado_el DESC);
+create index if not exists papelera_fila_idx ON public.papelera USING btree (fila_id);
+create index if not exists papelera_sin_reponer ON public.papelera USING btree (borrado_el DESC) WHERE (repuesto_el IS NULL);
+create index if not exists puertas_archivada_idx ON public.puertas USING btree (archivada) WHERE archivada;
 
 create index if not exists aviso_baldes_aviso ON public.aviso_baldes USING btree (aviso_id);
 create index if not exists aviso_baldes_sin_decidir ON public.aviso_baldes USING btree (aviso_id) WHERE (cobrar IS NULL);
@@ -7563,6 +7592,219 @@ drop trigger if exists aviso_baldes_avisar on public.aviso_baldes;
 create trigger aviso_baldes_avisar
   after insert on public.aviso_baldes
   for each row execute function public.avisar_balde();
+
+-- ---- Papelera y archivado de puertas (24-12-2026) --------------------------
+-- El fichero suelto es servidor/papelera.sql y lleva explicado el caso entero:
+-- el 24-12-2026 desapareció una oferta y no había rastro de quién la borró, y
+-- al buscar por dónde se fue apareció que cualquier técnico podía borrar una
+-- puerta y llevarse en cascada sus asistencias, fotos y expediente.
+create or replace function public.a_la_papelera()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public', 'auth'
+as $function$
+declare
+  v_quien text;
+begin
+  begin
+    select p.nombre into v_quien from public.perfiles p where p.id = auth.uid();
+    insert into public.papelera (tabla, fila_id, datos, quien, perfil_id)
+    values (tg_table_name,
+            (to_jsonb(old) ->> 'id')::uuid,
+            to_jsonb(old),
+            coalesce(nullif(btrim(coalesce(v_quien, '')), ''),
+                     case when auth.uid() is null then 'script de administración'
+                          else 'sin nombre en Equipo' end),
+            auth.uid());
+  exception when others then
+    /* Ni una papelera llena ni un fallo tonto pueden bloquear un borrado
+       legítimo. Se pierde el rastro de ESE borrado, no el trabajo del día. */
+    null;
+  end;
+  return old;
+end $function$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['puertas','avisos','clientes','contratos',
+                           'presupuestos','presupuesto_lineas',
+                           'componentes','documentos']
+  loop
+    /* Si la tabla todavía no existe se pasa de largo en vez de reventar: este
+       fichero se ejecuta también sobre bases a medio montar (el banco de
+       pruebas monta los ficheros de servidor/ en orden, y algunas tablas solo
+       nacen en el instalador). Lo encontró el banco el 24-12-2026 con
+       «documentos». */
+    if to_regclass('public.'||t) is null then continue; end if;
+    execute format('drop trigger if exists %I on public.%I', 'tr_papelera_'||t, t);
+    execute format(
+      'create trigger %I before delete on public.%I for each row execute function public.a_la_papelera()',
+      'tr_papelera_'||t, t);
+  end loop;
+end $$;
+
+create or replace function public.puerta_con_historial()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public', 'auth'
+as $function$
+declare
+  /* tabla, cómo se llama en singular, y el plural */
+  cuales text[][] := array[
+    ['avisos',      'asistencia', 'asistencias'],
+    ['fotos',       'foto',       'fotos'],
+    ['componentes', 'componente', 'componentes'],
+    ['documentos',  'documento',  'documentos'],
+    ['expedientes', 'expediente', 'expedientes']
+  ];
+  i int; n int; partes text[] := '{}';
+begin
+  /* Se cuenta con SQL dinámico y mirando antes si la tabla existe. Parece un
+     rodeo, pero una función que nombra una tabla directamente REVIENTA si esa
+     tabla no está, y entonces no se puede borrar ninguna puerta aunque todo lo
+     demás esté bien. Lo encontró el banco de pruebas el 24-12-2026, donde
+     «documentos» solo la monta el instalador: el borrado de una puerta de otra
+     prueba falló con «relation public.documentos does not exist». En
+     producción están todas, pero una base a medio montar no puede quedarse sin
+     poder borrar. */
+  for i in 1 .. array_length(cuales, 1) loop
+    if to_regclass('public.'||cuales[i][1]) is null then continue; end if;
+    execute format('select count(*) from public.%I where puerta_id = $1', cuales[i][1])
+      into n using old.id;
+    if n > 0 then
+      partes := partes || (n || ' ' || case when n = 1 then cuales[i][2] else cuales[i][3] end);
+    end if;
+  end loop;
+
+  if array_length(partes, 1) is null then
+    return old;   -- un alta recién hecha y mal: esa sí se borra
+  end if;
+
+  raise exception
+    'Esta puerta tiene historial (%) y borrarla se lo llevaría todo por delante. Archívala: sale de las listas y se conserva entero.',
+    array_to_string(partes, ', ')
+    using errcode = '42501';
+end $function$;
+
+drop trigger if exists tr_puerta_con_historial on public.puertas;
+create trigger tr_puerta_con_historial
+  before delete on public.puertas
+  for each row execute function public.puerta_con_historial();
+
+drop policy if exists "equipo puertas" on public.puertas;
+
+drop policy if exists puertas_ver on public.puertas;
+create policy puertas_ver on public.puertas
+  for select to authenticated using (public.es_equipo());
+
+drop policy if exists puertas_alta on public.puertas;
+create policy puertas_alta on public.puertas
+  for insert to authenticated with check (public.es_equipo());
+
+drop policy if exists puertas_cambiar on public.puertas;
+create policy puertas_cambiar on public.puertas
+  for update to authenticated using (public.es_equipo()) with check (public.es_equipo());
+
+-- Lo único que cambia de manos: el borrado
+drop policy if exists puertas_borrar on public.puertas;
+create policy puertas_borrar on public.puertas
+  for delete to authenticated using (public.es_gestion());
+
+alter table public.papelera enable row level security;
+
+drop policy if exists papelera_ver on public.papelera;
+create policy papelera_ver on public.papelera
+  for select to authenticated using (public.es_gestion());
+
+grant select on public.papelera to authenticated;
+
+create or replace function public.reponer_de_papelera(p_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public', 'auth'
+as $function$
+declare
+  r public.papelera%rowtype;
+  v_quien text;
+  v_existe boolean;
+  v_cols text;
+begin
+  if not public.es_admin() then
+    return jsonb_build_object('ok', false, 'motivo', 'solo_admin');
+  end if;
+  select * into r from public.papelera where id = p_id;
+  if not found then
+    return jsonb_build_object('ok', false, 'motivo', 'no_existe');
+  end if;
+  if r.repuesto_el is not null then
+    return jsonb_build_object('ok', false, 'motivo', 'ya_repuesto');
+  end if;
+
+  /* Que la tabla sea una de las nuestras y no un nombre venido de fuera: esto
+     construye SQL con texto, así que el nombre no puede salir de ningún sitio
+     que no sea esta lista. */
+  if r.tabla not in ('puertas','avisos','clientes','contratos',
+                     'presupuestos','presupuesto_lineas',
+                     'componentes','documentos') then
+    return jsonb_build_object('ok', false, 'motivo', 'tabla_no_permitida');
+  end if;
+
+  execute format('select exists (select 1 from public.%I where id = $1)', r.tabla)
+    into v_existe using r.fila_id;
+  if v_existe then
+    return jsonb_build_object('ok', false, 'motivo', 'ya_existe');
+  end if;
+
+  /* Solo las columnas que esa tabla tiene HOY: si la fila se borró antes de un
+     cambio de estructura, las columnas que ya no existen se dejan fuera en vez
+     de reventar. */
+  select string_agg(quote_ident(c.column_name), ', ')
+    into v_cols
+    from information_schema.columns c
+   where c.table_schema = 'public' and c.table_name = r.tabla
+     and r.datos ? c.column_name;
+
+  if v_cols is null then
+    return jsonb_build_object('ok', false, 'motivo', 'sin_columnas');
+  end if;
+
+  execute format('insert into public.%I (%s) select %s from jsonb_populate_record(null::public.%I, $1)',
+                 r.tabla, v_cols, v_cols, r.tabla)
+    using r.datos;
+
+  select p.nombre into v_quien from public.perfiles p where p.id = auth.uid();
+  update public.papelera
+     set repuesto_el = now(),
+         repuesto_por = coalesce(nullif(btrim(coalesce(v_quien, '')), ''), 'administrador')
+   where id = p_id;
+
+  return jsonb_build_object('ok', true, 'tabla', r.tabla, 'fila_id', r.fila_id);
+end $function$;
+
+revoke all on function public.reponer_de_papelera(uuid) from public, anon;
+grant execute on function public.reponer_de_papelera(uuid) to authenticated;
+
+create or replace function public.vaciar_papelera(p_meses int default 12)
+returns int
+language plpgsql
+security definer
+set search_path to 'public', 'auth'
+as $function$
+declare n int;
+begin
+  if not public.es_admin() then return 0; end if;
+  delete from public.papelera
+   where borrado_el < now() - make_interval(months => greatest(p_meses, 1));
+  get diagnostics n = row_count;
+  return n;
+end $function$;
+
+revoke all on function public.vaciar_papelera(int) from public, anon;
+grant execute on function public.vaciar_papelera(int) to authenticated;
 -- ============================================================================
 -- QUIÉN PUEDE PEDIRLE QUÉ AL SERVIDOR (13-12-2026)
 -- ============================================================================
