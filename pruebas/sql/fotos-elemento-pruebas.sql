@@ -115,13 +115,35 @@ begin
   end if;
   raise notice 'y queda escrito quién corrigió un componente';
 
-  -- ---- Al borrar la puerta, sus fotos se van con ella ------------
+  -- ---- Esta puerta ya NO se puede borrar (24-12-2026) ------------
+  -- Cambio deliberado de ese día: una puerta con historial no se borra, se
+  -- archiva, porque borrarla se lleva en cascada sus avisos, fotos,
+  -- componentes, documentos y expediente. Aquí la puerta tiene tres fotos y un
+  -- componente, así que el servidor tiene que decir que no.
+  begin
+    delete from public.puertas where id = v_pu;
+    raise exception 'FALLA: se ha borrado una puerta con fotos y componentes';
+  exception when others then
+    if sqlerrm like 'FALLA:%' then raise; end if;
+    if sqlerrm not like '%istorial%' then
+      raise exception 'el error no dice qué historial tiene → %', sqlerrm;
+    end if;
+  end;
+  raise notice 'una puerta con fotos y componentes no se borra: hay que archivarla';
+
+  -- ---- Y la cascada sigue bien montada ---------------------------
+  -- Lo de arriba comprueba que no se llega a borrar. Esto comprueba que, si
+  -- algún día se borra de verdad (un alta vacía, o desde el servidor), las
+  -- fotos no se quedan sueltas apuntando a una puerta que ya no existe. El
+  -- disparador se quita un momento para poder llegar al borrado.
+  alter table public.puertas disable trigger tr_puerta_con_historial;
   delete from public.puertas where id = v_pu;
+  alter table public.puertas enable trigger tr_puerta_con_historial;
   select count(*) into v_n from public.fotos where ruta like 'PRUEBA-FE/%';
   if v_n <> 0 then
     raise exception 'quedan % fotos sueltas de una puerta borrada', v_n;
   end if;
-  raise notice 'borrada la puerta, sus fotos se van con ella y no quedan sueltas';
+  raise notice 'y si se borra, sus fotos se van con ella y no quedan sueltas';
 
   delete from public.componentes where nombre = 'PRUEBA-FE';
   delete from public.clientes where id = v_cli;

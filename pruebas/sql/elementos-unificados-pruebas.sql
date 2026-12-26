@@ -40,7 +40,15 @@ declare
 begin
   -- ---- Datos de partida ------------------------------------------
   delete from public.expedientes where referencia like 'EXP-%' and notas = 'PRUEBA-EU';
+  /* ---- Limpieza: el disparador se quita un momento (24-12-2026) ----
+     Desde ese día una puerta con historial no se borra, se archiva. Esta
+     prueba crea historial a propósito, así que para dejar la base limpia
+     hay que apartar el disparador. Lo que comprueba la prueba no cambia:
+     quien vigila ese borrado es sql/papelera-pruebas.sql. */
+  alter table public.puertas disable trigger tr_puerta_con_historial;
   delete from public.puertas where codigo = 'EU-1';
+  alter table public.puertas enable trigger tr_puerta_con_historial;
+
 
   insert into public.clientes (nombre) values ('Cliente de prueba EU')
     returning id into v_cli;

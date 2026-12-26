@@ -16,7 +16,15 @@ insert into public.clientes (id, nombre) values
 delete from public.aviso_puertas where aviso_id::text like 'cccccccc-0000-0000-0000-00000000000%';
 delete from public.valoraciones  where aviso_id::text like 'cccccccc-0000-0000-0000-00000000000%';
 delete from public.avisos        where id::text      like 'cccccccc-0000-0000-0000-00000000000%';
+/* ---- Limpieza: el disparador se quita un momento (24-12-2026) ----
+   Desde ese día una puerta con historial no se borra, se archiva. Esta
+   prueba crea historial a propósito, así que para dejar la base limpia
+   hay que apartar el disparador. Lo que comprueba la prueba no cambia:
+   quien vigila ese borrado es sql/papelera-pruebas.sql. */
+alter table public.puertas disable trigger tr_puerta_con_historial;
 delete from public.puertas       where id::text      like 'cccccccc-1111-0000-0000-00000000000%';
+alter table public.puertas enable trigger tr_puerta_con_historial;
+
 
 insert into public.puertas (id, codigo, cliente_id, tipo) values
   ('cccccccc-1111-0000-0000-000000000001','AR-7001','cccccccc-0000-0000-0000-000000000001','Seccional');

@@ -353,3 +353,15 @@ create or replace function public.es_gestion() returns boolean
                     where p.id = auth.uid() and p.rol in ('admin','oficina')
                       and coalesce(p.activo, true));
   end $$;
+/* Añadida el 24-12-2026, con la papelera: reponer una fila borrada es cosa del
+   administrador, y sin esta función el banco no podía comprobarlo. Igual que
+   las dos de arriba: sin sesión simulada dice que sí, porque un script de
+   administración entra sin sesión. */
+create or replace function public.es_admin() returns boolean
+  language plpgsql stable as $$
+  begin
+    if auth.uid() is null then return true; end if;
+    return exists (select 1 from public.perfiles p
+                    where p.id = auth.uid() and p.rol = 'admin'
+                      and coalesce(p.activo, true));
+  end $$;

@@ -85,7 +85,15 @@ begin
   raise notice 'OK 6: al borrar la visita se va su comprobación';
 
   -- --- 7. Y si se borra la puerta, también ---
+  /* ---- Limpieza: el disparador se quita un momento (24-12-2026) ----
+     Desde ese día una puerta con historial no se borra, se archiva. Esta
+     prueba crea historial a propósito, así que para dejar la base limpia
+     hay que apartar el disparador. Lo que comprueba la prueba no cambia:
+     quien vigila ese borrado es sql/papelera-pruebas.sql. */
+  alter table public.puertas disable trigger tr_puerta_con_historial;
   delete from public.puertas where id = v_pu;
+  alter table public.puertas enable trigger tr_puerta_con_historial;
+
   select count(*) into v_n from public.conformidad_visita where puerta_id = v_pu;
   if v_n <> 0 then raise exception 'FALLA 7: la comprobación sobrevive a su puerta (%)', v_n; end if;
   raise notice 'OK 7: al borrar la puerta se va su comprobación';

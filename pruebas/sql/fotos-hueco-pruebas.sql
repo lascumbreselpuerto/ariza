@@ -79,5 +79,13 @@ begin
   -- Se deja limpio
   delete from public.fotos where aviso_id = v_av;
   delete from public.avisos where id = v_av;
+  /* ---- Limpieza: el disparador se quita un momento (24-12-2026) ----
+     Desde ese día una puerta con historial no se borra, se archiva. Esta
+     prueba crea historial a propósito, así que para dejar la base limpia
+     hay que apartar el disparador. Lo que comprueba la prueba no cambia:
+     quien vigila ese borrado es sql/papelera-pruebas.sql. */
+  alter table public.puertas disable trigger tr_puerta_con_historial;
   delete from public.puertas where id = v_pta;
+  alter table public.puertas enable trigger tr_puerta_con_historial;
+
 end $$;
