@@ -51,7 +51,7 @@ medidas.sql puesta-servicio.sql alta-puerta.sql comercial2.sql perifericos.sql f
 alta-por-bloques.sql elementos-unificados.sql fotos-elemento.sql fotos-hueco.sql \
 cobro-en-obra.sql corregir-parte.sql precio-a-mano.sql revisar-y-cobrar.sql informes-mensuales.sql obra-presupuestada.sql tarifa-cliente.sql \
 presupuesto-por-correo.sql coste-producto.sql sin-dueno-automatico.sql \
-presupuesto-cambios.sql presupuesto-pdf.sql kits.sql marca-propia.sql primer-usuario.sql presupuesto-varios.sql kits-anidados.sql instrucciones-aviso.sql firma-dni.sql tipos-propios.sql cuota-contrato.sql baldes.sql permisos.sql"
+presupuesto-cambios.sql presupuesto-pdf.sql kits.sql marca-propia.sql primer-usuario.sql presupuesto-varios.sql kits-anidados.sql instrucciones-aviso.sql firma-dni.sql tipos-propios.sql cuota-contrato.sql baldes.sql papelera.sql permisos.sql"
 
 echo "── Levantando Postgres ─────────────────────────"
 su postgres -s /bin/bash -c "$PGBIN/pg_ctl -D $PGD stop -m immediate" >/dev/null 2>&1
@@ -449,6 +449,25 @@ if [ "$fallos" -eq 0 ] && [ -f "$AQUI/sql/baldes-pruebas.sql" ]; then
     fallos=$((fallos+1))
     echo " FALLA los viajes en balde:"
     grep -a -m3 -E "ERROR|EXCEPTION" /tmp/baldes.log | sed 's/^/         /'
+  fi
+fi
+
+# La papelera y quien puede borrar. Lo que se vigila: que un tecnico no pueda
+# borrar una puerta, que una puerta con historial no se borre (la cascada se
+# llevaria sus avisos, fotos y expediente saltandose la proteccion de esas
+# tablas), que un alta vacia si se borre, que lo borrado quede guardado con
+# quien y cuando, que una oferta se lleve sus lineas, que solo el administrador
+# reponga y no dos veces, y que una puerta archivada deje de pedir revisiones.
+# Se anade el 24-12-2026, el dia que desaparecio una oferta y no habia rastro.
+if [ "$fallos" -eq 0 ] && [ -f "$AQUI/sql/papelera-pruebas.sql" ]; then
+  echo ""
+  echo "-- La papelera y quien borra -----------------"
+  if $PSQL -f "$AQUI/sql/papelera-pruebas.sql" > /tmp/papelera.log 2>&1; then
+    grep -a "NOTICE" /tmp/papelera.log | sed 's/^psql:[^ ]* //; s/^NOTICE:  /  /'
+  else
+    fallos=$((fallos+1))
+    echo " FALLA la papelera:"
+    grep -a -m3 -E "ERROR|EXCEPTION" /tmp/papelera.log | sed 's/^/         /'
   fi
 fi
 

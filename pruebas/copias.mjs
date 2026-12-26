@@ -347,7 +347,10 @@ const bajarCopia = async (pag, act) => {
      «config_interna» NO entra y no debe entrar: guarda el secreto con el que se
      llama a la función de avisos, y la copia se descarga como fichero al
      ordenador de la oficina. */
-  paso('se copian las cuarenta y cinco tablas', R.tablas === 45, String(R.tablas));
+  /* 46 desde el 24-12-2026 por la tarde: entró «papelera». Va en la copia
+     porque el día que haya que restaurar, lo que se borró por error es justo lo
+     que hará falta mirar. */
+  paso('se copian las cuarenta y seis tablas', R.tablas === 46, String(R.tablas));
   ['presupuestos','presupuesto_lineas','presupuesto_adjuntos','presupuesto_envios',
    'presupuesto_visitas','textos_presu','proveedores','conjuntos','conjunto_lineas',
    'ubicaciones','movimientos_material','materiales_previstos','contactos','jornadas',

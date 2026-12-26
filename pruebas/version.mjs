@@ -275,7 +275,12 @@ const esperado = ['Técnicos con acceso', 'Dar de alta a alguien del equipo',
      depende que una urgencia se cobre por dos o por tres, así que no es un
      ajuste más: es dinero, y va donde la oficina lo vea. */
   'Días festivos',
-  'Guiones de revisión'];
+  'Guiones de revisión',
+  /* Y el 24-12-2026, la última: la papelera. Va al final a propósito, porque no
+     es un ajuste que se toque al montar la casa: es la herramienta a la que se
+     entra el día que algo desaparece. Ese día nació, cuando una oferta aceptada
+     se borró sin dejar rastro de quién la borró. */
+  'Papelera'];
 paso('los paneles de Equipo salen en el orden documentado',
   JSON.stringify(enEquipo.titulos) === JSON.stringify(esperado),
   enEquipo.titulos.join(' | '));
