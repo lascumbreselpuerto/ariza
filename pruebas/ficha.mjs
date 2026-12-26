@@ -611,7 +611,29 @@ const soltar = await T(async () => {
   panelFotos.dispatchEvent(new DragEvent('dragover', { bubbles:true, dataTransfer: dt3 }));
   const marcadoTexto = !!document.querySelector('.soltar-aqui');
 
-  return { acepta,
+  /* ---- Soltar FUERA de sitio (26-12-2026) ----
+     Lo contó David: «arrastro una foto desde el ordenador y no hace nada».
+     Lo que pasaba era peor que nada: el navegador abría el fichero y te sacaba
+     de la aplicación, perdiendo lo que hubiera a medio escribir. Aquí se
+     comprueba que el suelto se cancela SIEMPRE (eso es lo que impide que el
+     navegador se lo lleve) y que se dice dónde tenía que caer. */
+  const tst2 = document.getElementById('toast');
+  for (let i = 0; i < 60 && tst2 && !tst2.hidden; i++) await new Promise(r => setTimeout(r, 100));
+  const fuera = document.querySelector('h1, header, body');
+  const dt4 = new DataTransfer();
+  dt4.items.add(img('perdida.jpg'));
+  const evFuera = new DragEvent('drop', { bubbles:true, cancelable:true, dataTransfer: dt4 });
+  fuera.dispatchEvent(evFuera);
+  await new Promise(r => setTimeout(r, 700));
+  const cancelado = evFuera.defaultPrevented;
+  const avisoFuera = (tst2 && !tst2.hidden) ? (tst2.textContent || '') : '(sin aviso)';
+  /* Y arrastrar por encima de un sitio que no vale tampoco deja que el
+     navegador se quede con ello */
+  const evEncima = new DragEvent('dragover', { bubbles:true, cancelable:true, dataTransfer: dt4 });
+  fuera.dispatchEvent(evEncima);
+  const encimaCancelado = evEncima.defaultPrevented;
+
+  return { acepta, cancelado, avisoFuera, encimaCancelado,
     zFotos: zFotos ? (zFotos.input.dataset.act || '') : '(ninguna)',
     zPdf: zPdf ? (zPdf.input.dataset.act || '') : '(ninguna)',
     nAntes, nDespues, nTrasPdf, marcado, marcadoDespues, marcadoTexto,
@@ -637,6 +659,12 @@ paso('un PDF soltado en las fotos no se cuela',
   soltar.nTrasPdf === soltar.nDespues, soltar.nTrasPdf);
 paso('y se dice por qué, en vez de no hacer nada en silencio',
   /solo se pueden soltar fotos/i.test(soltar.avisoPdf), soltar.avisoPdf);
+paso('SOLTAR FUERA DE SITIO NO ABRE EL FICHERO: el navegador no se lo lleva',
+  soltar.cancelado === true);
+paso('ni arrastrarlo por encima de un sitio que no vale',
+  soltar.encimaCancelado === true);
+paso('y se dice dónde había que soltarla, en vez de no pasar nada',
+  /recuadro de fotos/i.test(soltar.avisoFuera), soltar.avisoFuera);
 paso('arrastrar texto no abre ninguna zona: ahí no hay nada que subir',
   soltar.marcadoTexto === false);
 paso('ni arrastrar un PDF por encima de las fotos: no se promete un sitio donde no cae',

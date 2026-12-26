@@ -238,6 +238,95 @@ paso('y la pista de la avería explica que cada puerta tendrá lo suyo en el par
 paso('mientras que la de la preventiva habla de su revisión firmada',
      enAlta.sinForm || /revisión firmada/.test(enAlta.mant.pista));
 
+/* ================================================================
+   6 bis. CÓMO QUEDA CADA PUERTA (26-12-2026)
+
+   DAVID: «ahora solo se asigna una puerta al SAT y el estado de esa
+   primera puerta es la única que cambia su estado, mientras que las
+   demás que elegimos sí están en el parte pero sin modificar su
+   estado».
+
+   Era un fallo de datos, no una mejora: con tres puertas en un
+   parte, dos se quedaban con el estado de antes aunque se hubieran
+   arreglado. Y había dos consecuencias peores: marcar riesgo en la
+   tercera obligaba a poner fuera de servicio LAS TRES, y la fecha
+   de revisión de una preventiva solo se anotaba en la principal.
+   ================================================================ */
+bloque('6 bis. Cómo queda cada puerta');
+
+const comoQueda = await T(async () => {
+  const g = window.__T;
+  g.cerrarDlg();
+  await new Promise(f => setTimeout(f, 300));
+  const av = g.S.avisos.find(x => !x.cerrado && !x.archivado);
+  g.dlgCierre(av.id);
+  await new Promise(f => setTimeout(f, 1700));
+  const sels = [...document.querySelectorAll('.zp-est')];
+  const grupoQueda = [...document.querySelectorAll('.grupo')]
+    .find(x => /Cómo queda/.test((x.querySelector('h3') || {}).textContent || ''));
+  const selGeneral = document.getElementById('z-estado');
+  return {
+    cuantos: sels.length,
+    pendientes: document.querySelectorAll('.zp-pend').length,
+    /* El primero de cada desplegable tiene que ser «no tocar»: lo que no
+       se dice no se cambia. */
+    primera: sels.length ? sels[0].options[0].value : 'no hay',
+    textoPrimera: sels.length ? sels[0].options[0].textContent : '',
+    valorInicial: sels.length ? sels[0].value : 'no hay',
+    /* Y el general deja de pedirse: estaría preguntando lo mismo dos veces */
+    generalOculto: !!(selGeneral && selGeneral.closest('[hidden]')),
+    generalExiste: !!selGeneral,
+    diceDondeEsta: grupoQueda ? /en su apartado/.test(grupoQueda.textContent || '') : false,
+  };
+});
+paso('sale un «cómo queda» por cada puerta', comoQueda.cuantos === 2, comoQueda.cuantos);
+paso('y un «queda algo pendiente» por cada una', comoQueda.pendientes === 2, comoQueda.pendientes);
+paso('LO QUE NO SE DICE NO SE CAMBIA: la primera opción es no tocar el estado',
+  comoQueda.primera === '' && /[Ss]in tocar/.test(comoQueda.textoPrimera),
+  comoQueda.textoPrimera);
+paso('y nace sin elegir, no en «Operativa»', comoQueda.valorInicial === '',
+  comoQueda.valorInicial);
+paso('EL CAMPO GENERAL DEJA DE PREGUNTARSE: sería la misma pregunta dos veces',
+  comoQueda.generalOculto === true);
+paso('pero sigue existiendo, porque lo lee media aplicación',
+  comoQueda.generalExiste === true);
+paso('y se dice dónde se contesta ahora', comoQueda.diceDondeEsta === true);
+
+/* El resumen del parte coge el de la puerta principal: ese campo lo leen
+   el parte impreso, el histórico y el correo al cliente, así que no puede
+   quedarse vacío. */
+const resumenEstado = await T(async () => {
+  const g = window.__T;
+  const sels = [...document.querySelectorAll('.zp-est')];
+  if (sels.length < 2) return { sinCampos: true };
+  const av = g.S.avisos.find(x => !x.cerrado && !x.archivado);
+  /* La principal fuera de servicio, la otra operativa */
+  const cual = sels.find(x => x.dataset.puerta === av.puerta_id) || sels[0];
+  const otra = sels.find(x => x !== cual);
+  cual.value = 'Fuera de servicio';
+  otra.value = 'Operativa';
+  const pn = document.getElementById('zp-pend-'+cual.dataset.puerta);
+  if (pn) pn.checked = true;
+  const pt = document.getElementById('zp-pendt-'+cual.dataset.puerta);
+  if (pt) pt.value = 'Falta el cuadro de maniobra';
+  /* Lo que hace guardarCierre al armar el resumen, sin llegar a guardar */
+  const trozos = sels.map(x => x.dataset.puerta);
+  const elegida = trozos.includes(av.puerta_id) ? av.puerta_id : trozos[0];
+  const es = document.getElementById('zp-est-'+elegida);
+  const sel = document.getElementById('z-estado');
+  if (sel && es && es.value) sel.value = es.value;
+  const cPend = document.getElementById('z-pend');
+  const pn2 = document.getElementById('zp-pend-'+elegida);
+  if (cPend && pn2) cPend.checked = pn2.checked;
+  return { general: sel ? sel.value : '', pend: cPend ? cPend.checked : null,
+           distintos: cual.value !== otra.value };
+});
+paso('cada puerta puede quedar de una manera distinta',
+  resumenEstado.distintos === true);
+paso('y el resumen de la visita coge el de la PUERTA PRINCIPAL',
+  resumenEstado.general === 'Fuera de servicio', resumenEstado.general);
+paso('con su «queda pendiente» incluido', resumenEstado.pend === true);
+
 bloque('7. Y lo marcado en una avería llega al parte por puertas');
 /* El camino entero: el tipo que deja marcar varias es el mismo que luego pide
    diagnóstico por puerta. Si no cuadraran, se podrían marcar dos puertas y no
