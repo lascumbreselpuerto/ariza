@@ -31,7 +31,7 @@ El buscador no busca solo en los títulos: busca también dentro del texto, y te
 enseña el trozo donde aparece la palabra para que sepas si te sirve antes de
 abrirlo. Escribe «furgoneta», «dintel» o «acta» y lo verás.
 
-> **Versión de la aplicación que describe este manual: 2026.12.24-2**
+> **Versión de la aplicación que describe este manual: 2026.12.26-1**
 > La tuya la tienes arriba del todo de esta misma pantalla. Si no coinciden, la
 > aplicación te lo dice ahí y hay que avisar a la oficina. Cuando salga la barra
 > amarilla diciendo que hay una versión nueva, dale a **Recargar ahora**.
@@ -808,6 +808,20 @@ querer.
 
 - **Estado de la puerta:** cómo la dejas. Es lo que ve cualquiera que escanee el QR.
 - **Queda algo pendiente** → escribe qué queda. No lo dejes en blanco: eso es lo que la oficina usa para volver.
+
+**Con varias puertas, cada una la suya (26 de diciembre de 2026).** Si la visita
+lleva dos o más puertas, esta pregunta **ya no sale aquí**: la tienes arriba,
+dentro del apartado de cada puerta, junto a su diagnóstico y su trabajo. Cada
+puerta queda como quede ella.
+
+Eso arregla un fallo que venía de antes: hasta hoy solo cambiaba de estado la
+primera puerta de la lista, y las demás se quedaban con el estado que tuvieran
+aunque las hubieras arreglado. Y si marcabas riesgo en una, te obligaba a poner
+«Fuera de servicio» para **todas**, incluidas las que estaban bien.
+
+En cada puerta, el desplegable empieza en **«Sin tocar su estado»**. Déjalo así
+si esa puerta no la has mirado: lo que no se dice no se cambia. Si la has
+tocado, dile cómo queda.
 
 ### Cobro en obra
 
@@ -2096,4 +2110,4 @@ que mire ahí antes de nada. Puede ser eso.
 
 ---
 
-*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.24-2 de Safe2door*
+*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.26-1 de Safe2door*
