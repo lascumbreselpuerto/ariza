@@ -459,7 +459,9 @@ const nuevaFicha = await T(async () => {
   const g = window.__T;
   /* Una seccional y una corredera, para ver qué campo sale en cada una */
   await g.sb.from('puertas').update({ tipo:'Seccional' }).eq('id','pu-3');
-  await g.sb.from('puertas').update({ tipo:'Corredera', peso_kg:320 }).eq('id','pu-4');
+  /* El arrastre sembrado a propósito: desde el 26-12-2026 ya no se pide, y hay
+     que comprobar que guardar la ficha no se lo lleva por delante. */
+  await g.sb.from('puertas').update({ tipo:'Corredera', peso_kg:320, arrastre_kg:1200 }).eq('id','pu-4');
   await g.cargar();
 
   const abre = async id => {
@@ -473,6 +475,9 @@ const nuevaFicha = await T(async () => {
     const out = { arrastre: hay('f-arrastre'), muelle: hay('f-muelle'),
                   muelleVisible: visible('f-muelle'), otros: hay('f-otros'),
                   peso: hay('f-peso'),
+                  /* El dato del motor desde el 26-12-2026: la potencia con su
+                     unidad, que es lo que viene en la placa. */
+                  potencia: hay('f-potencia'), potenciaU: hay('f-potencia-u'),
                   texto: document.getElementById('dlg-form').innerText };
     return out;
   };
@@ -480,8 +485,10 @@ const nuevaFicha = await T(async () => {
   g.cerrarDlg(); await new Promise(r => setTimeout(r, 200));
   const corredera = await abre('pu-4');
 
-  /* Se rellena la corredera y se guarda */
-  document.getElementById('f-arrastre').value = '400';
+  /* Se rellena la corredera y se guarda. Desde el 26-12-2026 el dato del motor
+     es la potencia con su unidad: el arrastre en kg ya no tiene campo editable. */
+  document.getElementById('f-potencia').value = '650';
+  document.getElementById('f-potencia-u').value = 'W';
   document.getElementById('f-otros').value = 'Muelles Alpine 2019, cable de 4 mm, tambores altos.';
   /* 09-12-2026: al crear hay que decir quien va */
   { const s = document.getElementById('a-sinasignar');
@@ -502,7 +509,8 @@ const nuevaFicha = await T(async () => {
   const p3 = g.puertaDe('pu-3') || {};
 
   return { seccional, corredera,
-    p4: { arrastre: p4.arrastre_kg, otros: p4.otros_elementos, peso: p4.peso_kg },
+    p4: { arrastre: p4.arrastre_kg, otros: p4.otros_elementos, peso: p4.peso_kg,
+          potencia: p4.potencia, potenciaU: p4.potencia_unidad },
     p3: { muelle: p3.vueltas_muelle },
     rec3: g.recomendadoObra(g.puertaDe('pu-3')),
     rec4: g.recomendadoObra(g.puertaDe('pu-4')),
@@ -510,11 +518,20 @@ const nuevaFicha = await T(async () => {
 });
 paso('el peso de la hoja ya no se pide',
   nuevaFicha.seccional.peso === false && nuevaFicha.corredera.peso === false);
-paso('en su lugar se pide el arrastre máximo del motor',
-  nuevaFicha.seccional.arrastre === true &&
-  /[Aa]rrastre máximo del motor/.test(nuevaFicha.seccional.texto));
-paso('y se dice de dónde se copia, que es de la placa',
-  /placa o la ficha del motor/.test(nuevaFicha.seccional.texto));
+/* ---- Cambiado el 26-12-2026, y es un cambio deliberado ----
+   DAVID: «los fabricantes dan ese valor en Newton o en Vatios. Y ahora lo pide
+   en kg». El arrastre en kg deja de pedirse y en su lugar se pide la POTENCIA
+   con su unidad. El campo editable del arrastre desaparece; lo anotado antes se
+   sigue enseñando, pero eso lo vigila retoques2.mjs. */
+paso('en su lugar se pide la potencia del motor, con su unidad',
+  nuevaFicha.seccional.potencia === true && nuevaFicha.seccional.potenciaU === true);
+paso('y el arrastre en kg ya no tiene campo que rellenar',
+  nuevaFicha.seccional.arrastre === false);
+paso('se dice que se copia de la placa, sin convertir',
+  /sin convertir/.test(nuevaFicha.seccional.texto));
+paso('y la potencia se guarda con su unidad',
+  nuevaFicha.p4.potencia === 650 && nuevaFicha.p4.potenciaU === 'W',
+  nuevaFicha.p4.potencia+' '+nuevaFicha.p4.potenciaU);
 paso('las vueltas de muelle salen en una seccional',
   nuevaFicha.seccional.muelleVisible === true);
 paso('y NO en una corredera: ahí no decide nada',
@@ -524,9 +541,13 @@ paso('admiten media vuelta, que es como se trabaja',
 paso('hay un apartado libre para lo demás, en vez de desglosar herrajes',
   nuevaFicha.corredera.otros === true &&
   /Más elementos a identificar/.test(nuevaFicha.corredera.texto));
-paso('el arrastre y los elementos se guardan',
-  nuevaFicha.p4.arrastre === 400 && /Alpine/.test(nuevaFicha.p4.otros || ''),
-  nuevaFicha.p4.arrastre+' · '+(nuevaFicha.p4.otros||''));
+/* Cambiado el 26-12-2026: el arrastre ya no se escribe desde el formulario.
+   Lo que se comprueba es que los elementos siguen guardándose y que el arrastre
+   que hubiera NO se ha borrado al guardar, que es lo que de verdad importa. */
+paso('los elementos se guardan', /Alpine/.test(nuevaFicha.p4.otros || ''),
+  nuevaFicha.p4.otros || '');
+paso('y el arrastre que ya estuviera anotado NO se borra al guardar',
+  nuevaFicha.p4.arrastre === 1200, nuevaFicha.p4.arrastre);
 /* Lo que más importa de todo este cambio: no se destruye nada. */
 paso('el peso que ya estuviera anotado NO se borra al guardar',
   nuevaFicha.p4.peso === 320, nuevaFicha.p4.peso);

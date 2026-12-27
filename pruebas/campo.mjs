@@ -354,6 +354,7 @@ const molde = await T(async () => {
   await g.sb.from('puertas').update({
     tipo:'Seccional', uso:'Industrial', marca:'Hörmann', modelo:'SPU F42', anio:2019,
     instalador:'ARIZA', ancho_mm:4000, alto_mm:4500, dintel_mm:600, arrastre_kg:1200,
+    potencia:650, potencia_unidad:'W',
     matricula:'Hörmann SPU F42, nº 4471-2019', sin_matricula:null,
     ubicacion:'muelle 2', notas:'La del fondo, la que da al patio',
     peso_kg:320, vueltas_muelle:7.5, modo:'pulsador', usuarios:'formados',
@@ -403,8 +404,11 @@ const alta = await T(async () => {
   await new Promise(r => setTimeout(r, 900));
   const v = id => { const e = document.getElementById(id); return e ? e.value : null; };
   const texto = document.getElementById('dlg-form').innerText;
+  const selCod = document.getElementById('f-cod');
   const r = { tipo: v('f-tipo'), marca: v('f-marca'), modelo: v('f-modelo'),
     ancho: v('f-ancho'), alto: v('f-alto'), arrastre: v('f-arrastre'),
+    potencia: v('f-potencia'), potenciaU: v('f-potencia-u'),
+    codOpciones: selCod ? selCod.options.length : 0,
     cod: v('f-cod'), matricula: v('f-matricula'), sinmat: v('f-sinmat'),
     ubi: v('f-ubi'), notas: v('f-notas'), ult: v('f-ult'), prox: v('f-prox'),
     muelle: v('f-muelle'), cli: v('f-cbusca'),
@@ -416,13 +420,29 @@ const alta = await T(async () => {
   g.cerrarDlg();
   return r;
 });
+/* ---- Cambiado el 26-12-2026, y es un cambio deliberado ----
+   El arrastre en kg dejó de pedirse ese día: en la placa de un motor viene la
+   potencia en vatios o la fuerza en newton, no kilos. El campo editable
+   «f-arrastre» ya no existe (lo anotado se enseña en gris y no se toca), así
+   que lo que se comprueba ahora es que viaja la POTENCIA, que es el dato que
+   sustituye al otro y que también sale de la placa del mismo motor. */
 paso('el formulario sale relleno con lo del modelo',
-  alta.tipo === 'Seccional' && alta.marca === 'Hörmann' && alta.ancho === '4000' &&
-  alta.arrastre === '1200', JSON.stringify([alta.tipo, alta.marca, alta.ancho, alta.arrastre]));
+  alta.tipo === 'Seccional' && alta.marca === 'Hörmann' && alta.ancho === '4000',
+  JSON.stringify([alta.tipo, alta.marca, alta.ancho]));
+paso('y el dato del motor viaja con él: es el mismo motor',
+  alta.potencia === '650' && alta.potenciaU === 'W',
+  JSON.stringify([alta.potencia, alta.potenciaU]));
 paso('con el cliente de la obra ya puesto', !!alta.cli, alta.cli);
 paso('y con la seguridad instalada marcada', alta.segs.length === 2, alta.segs.join(' · '));
-paso('la etiqueta sale sin elegir: la pega el técnico y la elige él',
-  !alta.cod || alta.cod === '', JSON.stringify(alta.cod));
+/* ---- Cambiado el 26-12-2026, y es un cambio deliberado ----
+   DAVID: «debe de ser siempre automático, asignándose el siguiente número
+   libre». Antes el alta completa te hacía elegir la etiqueta y el alta rápida
+   desde una asistencia ya ponía la primera libre: dos sitios para lo mismo y
+   dos comportamientos. Ahora viene puesta en los dos, y se puede cambiar,
+   porque las pegatinas son físicas y se pega la que se lleva encima. */
+paso('la etiqueta viene puesta con la primera libre, y se puede cambiar',
+  !!alta.cod && alta.codOpciones > 1,
+  JSON.stringify(alta.cod)+' · '+alta.codOpciones+' opciones');
 paso('la matrícula sale en blanco', alta.matricula === '' && alta.sinmat === '');
 paso('la ubicación, las observaciones y las revisiones, en blanco',
   alta.ubi === '' && alta.notas === '' && alta.ult === '' && alta.prox === '');
@@ -506,7 +526,9 @@ paso('y se llega al alta de puerta, no se queda el parte cerrado y en blanco',
   camino.enAlta === true);
 paso('el alta llega con el molde puesto y lo dice',
   camino.copiado === true && camino.tipo === 'Seccional', camino.tipo);
-paso('y sin etiqueta elegida', camino.cod === '', JSON.stringify(camino.cod));
+/* Cambiado el 26-12-2026 por lo mismo de arriba: la etiqueta viene puesta con
+   la primera libre en todas las altas, y se puede cambiar. */
+paso('y con la primera etiqueta libre ya puesta', !!camino.cod, JSON.stringify(camino.cod));
 
 
 /* ================================================================

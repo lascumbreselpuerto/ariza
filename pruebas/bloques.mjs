@@ -126,8 +126,11 @@ paso('ningún campo tiene la clave repetida', tabla.repes.length === 0, tabla.re
    de otros 24. Se unificaron en una de 47, y de ella viven las dos pantallas.
    De los 47, 23 se preguntan en la ficha y 24 solo al documentar: eso lo
    vigila pruebas/elementos.mjs. */
-paso('son 16 medidas y 47 elementos, los de su hoja repasada',
-     tabla.nMed === 16 && tabla.nEle === 47, tabla.nMed+' y '+tabla.nEle);
+/* 17 desde el 26-12-2026: entró la POTENCIA DEL MOTOR, que es lo que viene en
+   la placa (vatios o newton). El arrastre en kg sigue en la lista pero ya no se
+   pregunta: se queda en solo lectura para no borrar lo que alguien anotó. */
+paso('son 17 medidas y 47 elementos, los de su hoja repasada',
+     tabla.nMed === 17 && tabla.nEle === 47, tabla.nMed+' y '+tabla.nEle);
 paso('y once familias', tabla.nFam === 11, tabla.nFam);
 
 /* ================================================================
@@ -192,8 +195,10 @@ const cuentas = await T(() => {
 });
 paso('a una barrera el alta le pregunta 22 de 39, no 39',
      cuentas.barrera === 22, cuentas.barrera+' de '+cuentas.total);
-paso('a una seccional, 34: sigue siendo la que más lleva',
-     cuentas.seccional === 34, cuentas.seccional);
+/* 35 desde el 26-12-2026, por la potencia del motor: se pregunta en las mismas
+   familias donde se preguntaba el arrastre. */
+paso('a una seccional, 35: sigue siendo la que más lleva',
+     cuentas.seccional === 35, cuentas.seccional);
 paso('y a una puerta que no se reconoce no se le esconde NADA',
      cuentas.sinReconocer === cuentas.total, cuentas.sinReconocer);
 

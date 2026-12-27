@@ -617,8 +617,14 @@ paso('el manual explica las tres maneras de tomar la matrícula',
    partido en líneas de 80, así que una frase larga nunca casa aunque esté. */
 paso('el manual explica que el peso de la hoja ya no se pide',
   /peso de la hoja ya no se pide/i.test(M) && /no hay báscula/.test(M));
-paso('y qué se pide en su lugar: el arrastre del motor',
-  /arrastre máximo del motor/i.test(M) && /sobrado o justo/.test(M));
+/* ---- Cambiado el 26-12-2026 ----
+   Lo que se pide en lugar del peso ya no es el arrastre en kg: es la POTENCIA
+   del motor, en vatios o newton, que es lo que viene en su placa. El manual
+   tiene que explicar eso y, sobre todo, que no hay que convertir nada. */
+paso('y qué se pide en su lugar: la potencia del motor, con su unidad',
+  /potencia del motor/i.test(M) && /vatios/i.test(M) && /newton/i.test(M));
+paso('y que no hay que convertir de cabeza, que era el problema',
+  /No conviertas nada/i.test(M));
 paso('y que lo que ya estuviera anotado no se ha borrado',
   /no se ha borrado/.test(M));
 paso('las vueltas de muelle se explican, con la precisión con la que se trabaja',
