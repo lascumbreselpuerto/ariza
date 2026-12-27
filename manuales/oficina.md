@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.26-2
+Versión 2026.12.27-1
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -2017,6 +2017,69 @@ es exactamente la verdad y lo que hay que ver antes de volver a mandar a nadie.
 
 Un apunte de criterio: el cliente que no abre tres veces y aquel al que se le
 estropeó el acceso por algo ajeno no se tratan igual. Por eso lo decides tú.
+
+---
+
+## 10 bis. Vender la inspección (27 de diciembre de 2026)
+
+El informe de situación es un producto. No es la documentación de normativa: es
+una inspección que el cliente nos compra para saber cómo están sus puertas, por
+escrito y con fotos. De ahí sale después, si quiere, la oferta de adecuación; y
+cuando esa adecuación se haya hecho, la documentación obligatoria. Tres cosas
+distintas, en este orden, y cada una se cobra aparte.
+
+### Cómo se vende
+
+Se crea una visita del tipo **Inspección (informe de situación)**, como quien
+crea una avería. A partir de ahí es una visita normal: se agenda, se asigna, el
+técnico va, tarda un rato y se cobra.
+
+En el alta se marcan **las puertas que el cliente haya pedido**. Esa lista es lo
+que se le factura, así que mírala dos veces antes de guardar.
+
+### Qué se le cobra
+
+Se cobra **por puerta inspeccionada**. El precio lo pones tú en **Equipo →
+Tarifas → Inspección: € por puerta**. Cuatro puertas, cuatro veces el precio.
+
+- El **desplazamiento** se cobra una vez, como en cualquier visita.
+- La **mano de obra no se cobra aparte**: el precio por puerta ya la incluye. Si
+  se cobraran las dos cosas, se estaría cobrando dos veces lo mismo.
+- El **coste** sí cuenta las horas de verdad. Si inspeccionar cuatro puertas se
+  lleva toda la mañana y el precio por puerta es bajo, el margen te lo va a
+  decir. Para eso está.
+- Se puede **no cobrar**, con la casilla de siempre, cuando la inspección es el
+  gancho comercial. El coste se sigue apuntando: regalarla cuesta dinero.
+
+Si no has puesto precio en Tarifas, la inspección vale **cero** y se queda en la
+lista de lo que falta por valorar. Es a propósito: más vale que cante a que la
+aplicación se invente un importe.
+
+### Del parte al informe
+
+Con el parte **ya cerrado**, en la tarjeta de la asistencia aparece el botón
+**Informe de situación**, uno por cada puerta inspeccionada. Al pulsarlo se abre
+el expediente de esa puerta con:
+
+- Lo que **escribió el técnico** en el guión: su resultado, sus deficiencias, sus
+  recomendaciones y los valores que midió, con su unidad, su nombre y la fecha.
+  Sale en un apartado propio del informe, tal cual, sin reescribir.
+- Las **comprobaciones del expediente sin marcar**. Esto es a propósito y es
+  importante: el guión del parte y las comprobaciones del informe son dos listas
+  distintas, con textos distintos, y pasar de una a otra automáticamente sería
+  hacer que el informe afirme algo que en realidad se dedujo. Las marcas las
+  pones tú, teniendo delante lo que trajo el técnico. **El informe lo firma quien
+  lo emite.**
+
+De ese informe sale después la **propuesta de actuaciones de adecuación**, y de
+ahí la oferta. Ese camino ya existía y no cambia.
+
+### Lo que NO hace una inspección
+
+Una inspección **no mueve la fecha de revisión de ninguna puerta**. Una
+preventiva es del contrato de mantenimiento y deja apuntada la siguiente; una
+inspección se vende suelta. Si un cliente con contrato compra una inspección, su
+mantenimiento sigue tocando cuando tocaba.
 
 ---
 

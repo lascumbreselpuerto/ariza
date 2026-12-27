@@ -31,7 +31,7 @@ El buscador no busca solo en los títulos: busca también dentro del texto, y te
 enseña el trozo donde aparece la palabra para que sepas si te sirve antes de
 abrirlo. Escribe «furgoneta», «dintel» o «acta» y lo verás.
 
-> **Versión de la aplicación que describe este manual: 2026.12.26-2**
+> **Versión de la aplicación que describe este manual: 2026.12.27-1**
 > La tuya la tienes arriba del todo de esta misma pantalla. Si no coinciden, la
 > aplicación te lo dice ahí y hay que avisar a la oficina. Cuando salga la barra
 > amarilla diciendo que hay una versión nueva, dale a **Recargar ahora**.
@@ -92,6 +92,34 @@ Lo que te interesa de eso:
 
 Si la etiqueta no cuadra con lo que te encuentras, díselo a la oficina antes de
 ponerte: el tipo decide lo que se cobra.
+
+### La inspección: un tipo nuevo (27 de diciembre de 2026)
+
+Hay un tipo de visita más: **Inspección (informe de situación)**. Es un trabajo
+que el cliente nos ha comprado: pagar para que vayamos a mirar sus puertas y le
+digamos por escrito cómo están. No se va a arreglar nada, se va a mirar.
+
+Cómo funciona para ti:
+
+- **Lleva el mismo guión de revisión que una preventiva**, puerta por puerta y
+  según el tipo de cada una. Es lo que ya sabes hacer.
+- **No se te pide «qué has encontrado y qué has hecho»** al final. El guión ya
+  lleva tu resultado, tus deficiencias y tus recomendaciones, y preguntarlo dos
+  veces solo lía.
+- **Sí se te pide la ficha de la puerta**, como en casi todas. Sin ficha no hay
+  informe que entregar.
+- **Pueden ser varias puertas en la misma visita.** Están todas marcadas en el
+  parte y cada una lleva su guión.
+
+Lo que cambia respecto a una preventiva, y conviene que lo sepas: una preventiva
+es del contrato de mantenimiento y **deja apuntada la siguiente revisión**; una
+inspección se vende suelta y **no mueve la fecha de revisión de nadie**. Son dos
+cosas distintas aunque el guión que rellenas sea el mismo.
+
+Y una cosa importante: lo que escribas en el guión de una inspección **va al
+informe que se le entrega al cliente**, con tu nombre y la fecha de la visita.
+Sale en un apartado propio, tal como lo escribiste, sin que nadie lo reescriba.
+Así que escribe pensando en que lo va a leer el cliente, no solo la oficina.
 
 ### Los trabajos que no son una puerta entera (6 de noviembre de 2026)
 
@@ -2130,4 +2158,4 @@ que mire ahí antes de nada. Puede ser eso.
 
 ---
 
-*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.26-2 de Safe2door*
+*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.27-1 de Safe2door*
