@@ -322,6 +322,53 @@ if (!tarifa.sin){
     /cero|0/i.test(tarifa.pista));
 }
 
+/* ================================================================
+   11. El tipo nuevo tiene que LLEGAR al desplegable
+   ================================================================
+   La lección cara del 27-12-2026. Se añadió el tipo, se publicó la
+   aplicación, se ejecutó el SQL, se comprobó que la base lo admitía,
+   y en el desplegable seguían saliendo los seis de siempre: una
+   lista guardada en ajustes tapaba la de fábrica entera y el tipo
+   nuevo no aparecía por ningún lado. Todo en verde y el producto sin
+   poder venderse.
+
+   Esto es lo que lo habría cazado. */
+bloque('Que el tipo llegue de verdad al desplegable');
+
+const tapado = await T(() => {
+  const g = window.__T;
+  const antes = g.S.ajustes.tipos_asistencia;
+  /* La situación real de Ariza: una lista guardada de antes del tipo nuevo */
+  g.S.ajustes.tipos_asistencia = ['averia','mantenimiento','comercial','instalacion',
+                                  'puesta_servicio','normativa','garantia','falso','urgencia'];
+  const faltan = g.tiposDeFabricaQueFaltan();
+  const aviso  = g.avisoTiposQueFaltan();
+  const panel  = g.panelTiposPropios();
+  /* Y sin lista guardada no hay nada que avisar */
+  g.S.ajustes.tipos_asistencia = undefined;
+  const sinLista = g.tiposDeFabricaQueFaltan().length;
+  const avisoSin = g.avisoTiposQueFaltan();
+  /* Ni cuando la lista ya está completa */
+  g.S.ajustes.tipos_asistencia = Object.keys(g.ASISTENCIAS);
+  const completa = g.tiposDeFabricaQueFaltan().length;
+  g.S.ajustes.tipos_asistencia = antes;
+  return { faltan, aviso, panel, sinLista, avisoSin, completa };
+});
+paso('con una lista guardada vieja, se detecta que falta «inspeccion»',
+  tapado.faltan.includes('inspeccion'), tapado.faltan.join(', ') || '(ninguno)');
+paso('y se avisa con su nombre de verdad, no con la clave',
+  /Inspección \(informe de situación\)/.test(tapado.aviso));
+paso('diciendo lo que importa: que no sale en el desplegable aunque exista',
+  /no salen en el desplegable/.test(tapado.aviso));
+paso('con un botón para añadirlos', /data-act="tipos-fabrica-faltan"/.test(tapado.aviso));
+paso('que avisa de que no toca el orden ni los nombres de casa',
+  /No se toca el orden/.test(tapado.aviso));
+paso('el aviso sale en la pantalla de los tipos, que es donde se mira',
+  /data-act="tipos-fabrica-faltan"/.test(tapado.panel));
+paso('SIN lista guardada no se avisa de nada: manda la de fábrica',
+  tapado.sinLista === 0 && tapado.avisoSin === '');
+paso('y con la lista completa tampoco', tapado.completa === 0);
+
 /* ---------------------------------------------------------------- */
 console.log('\n'+(errores.length ? 'ERRORES DE LA PÁGINA:\n  '+errores.join('\n  ')
                                  : 'sin errores de página'));

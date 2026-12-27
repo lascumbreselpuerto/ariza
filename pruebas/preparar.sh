@@ -281,6 +281,7 @@ cargar POSICIONES sitioActual
 filaAvisoPuerta puertasDeAviso
 informeDeInspeccion pideGuionRevision tituloPuertasAviso pistaPuertasAviso
 pideDiagnostico ASISTENCIAS nPuertasDeAviso tarjetaAviso dlgTarifas esGestion
+tiposDeFabricaQueFaltan avisoTiposQueFaltan panelTiposPropios lista
 """.split()
 
 # ---- Agujero tapado el 05-11-2026 ----
