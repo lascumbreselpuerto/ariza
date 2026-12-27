@@ -31,7 +31,7 @@ El buscador no busca solo en los títulos: busca también dentro del texto, y te
 enseña el trozo donde aparece la palabra para que sepas si te sirve antes de
 abrirlo. Escribe «furgoneta», «dintel» o «acta» y lo verás.
 
-> **Versión de la aplicación que describe este manual: 2026.12.26-1**
+> **Versión de la aplicación que describe este manual: 2026.12.26-2**
 > La tuya la tienes arriba del todo de esta misma pantalla. Si no coinciden, la
 > aplicación te lo dice ahí y hay que avisar a la oficina. Cuando salga la barra
 > amarilla diciendo que hay una versión nueva, dale a **Recargar ahora**.
@@ -1126,8 +1126,14 @@ apartado **Puertas de esta obra** aparece el botón **Otra igual que AR-0012** (
 el código de la última que diste de alta). Abre un alta nueva con la ficha de esa
 puerta ya copiada.
 
+**Desde el 26 de diciembre de 2026, también fuera de una obra.** Antes esto solo
+estaba dentro del parte y copiando de la última puerta de esa obra. Ahora, al
+abrir la ficha de **cualquier** puerta, abajo tienes **«Otra igual que esta»**.
+Sirve para el cliente que tiene seis puertas iguales repartidas por la nave y
+que no se dieron de alta el mismo día.
+
 **Lo que se copia:** cliente, centro, dirección, tipo, uso, marca, modelo, año,
-quién la instaló, ancho, alto, dintel, arrastre del motor, marca y modelo del
+quién la instaló, ancho, alto, dintel, la potencia del motor, marca y modelo del
 motor y del cuadro, modo de accionamiento, tipo de usuario y los elementos de
 seguridad instalados.
 
@@ -1598,12 +1604,26 @@ nada, y el campo no sale.
 Desde el 1 de noviembre de 2026 no está en la ficha, y por la razón obvia: en
 obra no hay báscula, no es fácil de saber y no se rellenaba nunca.
 
-En su lugar la ficha pide el **arrastre máximo del motor**, que viene en su placa
-o en su ficha. Sirve para lo mismo que se quería el peso: saber si el motor va
-sobrado o justo para esa hoja. Es un dato que se copia, no que se mide.
+En su lugar se pide un dato del motor, que viene en su placa y se copia, no se
+mide.
 
 > Si en alguna puerta ya había un peso anotado, **no se ha borrado**. Sigue
 > saliendo en la ficha y en los documentos, en gris, diciendo que ya no se pide.
+
+**Corregido el 26 de diciembre de 2026, y era un fallo mío.** Lo que se pedía
+era el **arrastre máximo en kilos**, y en la placa de un motor eso no suele
+venir: viene la **potencia en vatios** o la **fuerza en newton**, según el
+fabricante. Así que para rellenarlo había que convertir de cabeza, y lo que hay
+que convertir de cabeza se queda en blanco.
+
+Desde hoy la ficha pide la **potencia del motor** con un desplegable al lado
+para decir si son **W** o **N**. Pon el número tal y como esté en la placa y
+elige la unidad. No conviertas nada.
+
+> El arrastre en kilos **ya no se pide**, pero lo que hubiera anotado sigue ahí,
+> en gris, igual que el peso de la hoja. No se ha convertido a la unidad nueva
+> a propósito: pasar de kilos a newton necesita datos que no tenemos, y hacer la
+> cuenta a ojo sería inventarse la placa de un motor.
 
 ### Las vueltas de los muelles, y su diámetro
 
@@ -2110,4 +2130,4 @@ que mire ahí antes de nada. Puede ser eso.
 
 ---
 
-*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.26-1 de Safe2door*
+*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.26-2 de Safe2door*
