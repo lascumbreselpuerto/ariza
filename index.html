@@ -950,6 +950,23 @@ const ASISTENCIAS = {
      tranquilamente es fuera de horario y no urgente. Son dos cosas, y se cobran
      distinto. */
   urgencia:        'Urgencia / fuera de horario',
+  /* ---- La inspección, que es un producto (27-12-2026) ----
+     DAVID: «El informe de situación es un producto que debemos y podemos
+     vender, y ahora sale a través de la creación de documentación, cuando es un
+     producto diferente al de documentación completa para el cumplimiento de la
+     normativa. Necesito un crear o realizar informe de situación, con el cual
+     vendemos una inspección de la o las puertas que el cliente solicite.»
+
+     El documento ya existía y es bueno. Lo que faltaba era la puerta de entrada
+     comercial: una inspección se vende, se agenda, va un técnico, se tarda un
+     rato y se cobra. Todo eso lo sabe hacer la aplicación con las visitas, así
+     que esto es una visita más y no un camino aparte.
+
+     Se parece a la preventiva en que lleva el guion de revisión de cada puerta,
+     y se diferencia en lo que cuenta: una preventiva es del contrato y reprograma
+     la siguiente revisión; una inspección se vende suelta y NO toca el calendario
+     de mantenimiento de nadie. */
+  inspeccion:      'Inspección (informe de situación)',
 };
 /* ---- Los subtipos (04-11-2026) ----
    David: «Al crear aviso deberíamos diferenciar cada tipo de avisos en función
@@ -2741,7 +2758,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.26-2';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.27-1';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -4459,6 +4476,23 @@ function accionesAsis(a, firmada){
     const hay = (S.presupuestos || []).filter(x => x.aviso_id === a.id).length;
     b.push('<button class="btn sm plana" data-act="presu-desde-aviso" data-id="'+a.id+'">'+
       (hay ? 'Presupuestos de esta visita ('+hay+')' : 'Hacer presupuesto')+'</button>');
+  }
+  /* ---- De la inspección al informe (27-12-2026) ----
+     Un botón por puerta inspeccionada, y solo con el parte cerrado: el informe
+     dice lo que se vio, así que primero hay que haber terminado de verlo. Si la
+     inspección fue de cuatro puertas, salen cuatro botones, porque son cuatro
+     informes: uno por puerta, como pidió David. */
+  if (a.tipo === 'inspeccion' && a.cerrado && !a.anulada && esGestion()){
+    puertasDeAviso(a.id).forEach(pu => {
+      const hecho = (S.expedientes || []).find(e => e.puerta_id === pu.id
+                                                 && e.aviso_id === a.id
+                                                 && e.situacion === 'adecuacion');
+      b.push('<button class="btn sm '+(hecho ? 'plana' : 'pri')+'" data-act="insp-informe" '+
+        'data-id="'+a.id+'" data-p="'+pu.id+'">'+
+        (hecho ? 'Ver informe de ' + esc(pu.codigo || 'la puerta')
+               : 'Informe de situación' + (nPuertasDeAviso(a.id) > 1 ? ': ' + esc(pu.codigo || '') : ''))+
+        '</button>');
+    });
   }
   b.push('<button class="btn sm plana" data-act="aviso-duplicar" data-id="'+a.id+'">Duplicar</button>');
   if (!a.cerrado && esGestion())
@@ -17788,7 +17822,17 @@ const visitaSinPuerta = a => !!a && !!a.sin_puerta && !!String(a.sin_puerta_moti
    Lo que se rellena solo no se pierde al quitar el apartado: en la preventiva
    el trabajo y el diagnóstico salen del guion, y en la comercial, de los huecos
    medidos. */
-const pideDiagnostico = a => !!a && !['mantenimiento','comercial','puesta_servicio'].includes(a.tipo);
+/* La inspección entra en la misma regla que la preventiva, y por lo mismo: su
+   guion ya lleva, puerta por puerta, el resultado, las deficiencias y las
+   recomendaciones. Preguntarlo otra vez al final sería pedir dos veces lo
+   mismo. (27-12-2026) */
+const pideDiagnostico = a => !!a && !['mantenimiento','comercial','puesta_servicio','inspeccion'].includes(a.tipo);
+/* ---- Qué visitas llevan el guion de revisión (27-12-2026) ----
+   Dos: la preventiva del contrato y la inspección que se vende. Es el mismo
+   guion por tipo de puerta, y lo que cambia es lo que pasa después: la
+   preventiva reprograma la siguiente revisión y la inspección no, porque una
+   inspección suelta no es el mantenimiento de nadie. */
+const pideGuionRevision = a => !!a && ['mantenimiento','inspeccion'].includes(a.tipo);
 /* ---- El sitio para contar el remate (26-11-2026) ----
    David: «En "puesta en servicio" echo en falta un sitio donde anotar algo como
    una explicación de lo que se ha hecho.»
@@ -22699,6 +22743,99 @@ async function cargarFotosExp(id){
   S.expFotos = error ? [] : (data || []);
 }
 
+/* ---- Del parte de inspección al informe (27-12-2026) --------------------
+   DAVID, 26-12-2026: «Se realiza informe de situación, de ese informe sale una
+   oferta de adecuación para cumplimiento de normativa con temas técnicos y/o
+   documentativos, y una vez que eso se cumpla, poder hacer la documentación
+   obligatoria.»
+
+   Esta es la primera flecha de esa cadena: la inspección ya hecha en campo se
+   convierte en el expediente del que sale el informe, sin volver a teclear nada.
+
+   QUÉ SE VUELCA Y QUÉ NO
+   Se vuelca lo que el técnico ESCRIBIÓ: su resultado, sus deficiencias, sus
+   recomendaciones y los valores que midió, con su texto y su unidad tal cual,
+   atribuidos a quien los puso y con la fecha de la visita.
+
+   NO se traducen los puntos del guion a las comprobaciones del expediente. Son
+   dos listas distintas, con textos distintos, y emparejarlas sería inventar
+   correspondencias que nadie ha decidido: el informe diría que se ha comprobado
+   algo que en realidad se dedujo. Las comprobaciones se quedan sin marcar, que
+   es lo que son, y quien emite el informe las rellena teniendo delante lo que
+   trajo el técnico. Más vale un hueco que un dato que no se sostiene.
+
+   La familia se propone igual que en el alta manual y la situación es siempre
+   «adecuación»: una inspección se hace sobre una puerta que ya está puesta. */
+async function informeDeInspeccion(avisoId, puertaId){
+  const a = S.avisos.find(x => x.id === avisoId);
+  const p = puertaDe(puertaId);
+  if (!a || !p) return;
+  /* Si esa puerta ya tiene un expediente de adecuación abierto de esta misma
+     visita, se abre ese en vez de crear otro: dos informes de la misma
+     inspección es el camino recto a entregar el que no toca. */
+  const ya = (S.expedientes || []).find(e => e.puerta_id === puertaId
+                                          && e.aviso_id === avisoId
+                                          && e.situacion === 'adecuacion');
+  if (ya){
+    S.exp = ya.id; S.expPaso = 'intervencion'; S.ficha = null;
+    await cargarFotosExp(ya.id); await cargarDocsExp(ya.id);
+    pintar(); window.scrollTo({top:0});
+    return toast('Ya había un informe abierto de esta inspección: '+(ya.referencia||''));
+  }
+  const fam = /peatonal/i.test(p.tipo||'') ? 'peatonal'
+            : /barrera/i.test(p.tipo||'')  ? 'barrera' : 'industrial';
+  if (fam === 'industrial' && /cortafuego|ei\s*\d/i.test(String(p.tipo||'')+' '+String(p.denominacion||'')))
+    return toast('Esta puerta parece resistente al fuego: ábrele la documentación a mano para '+
+                 'elegir bien la familia.');
+  try {
+    const { data, error } = await sb.rpc('crear_expediente', {
+      p_puerta: puertaId, p_situacion: 'adecuacion', p_familia: fam, p_aviso: avisoId });
+    if (error) throw error;
+    if (!data || !data.ok) return toast(textoFallo(data));
+
+    /* Lo que trajo el técnico, leído del servidor y no de la pantalla: el
+       informe es un documento y tiene que decir lo que está guardado. */
+    let rev = null;
+    try {
+      const { data: rs } = await sb.from('revisiones').select('*')
+        .eq('aviso_id', avisoId).eq('puerta_id', puertaId);
+      rev = (rs || [])[0] || null;
+    } catch(_){ /* sin revisión, el expediente nace vacío y se rellena a mano */ }
+
+    try {
+      const { data: ex } = await sb.from('expedientes').select('datos').eq('id', data.id).maybeSingle();
+      const dd = (ex && ex.datos) || {};
+      if (p.modo && p.usuarios)
+        dd.puerta = Object.assign({}, dd.puerta || {}, { modo: p.modo, usuarios: p.usuarios });
+      dd.alta = {
+        situacion: 'adecuacion', familia: fam,
+        quien: yo(), perfil_id: S.perfil ? S.perfil.id : null,
+        rol: S.perfil ? S.perfil.rol : '',
+        fecha: new Date().toISOString(),
+      };
+      /* El bloque que el informe pinta tal cual. Se guarda aparte de «cumple» a
+         propósito: son dos cosas distintas y no se mezclan. */
+      if (rev) dd.inspeccion = {
+        aviso_id: avisoId,
+        fecha: rev.fecha || a.fecha_visita || a.fecha || null,
+        tecnico: rev.tecnico || rev.quien || a.tecnico || '',
+        resultado: rev.resultado || '',
+        deficiencias: rev.deficiencias || '',
+        recomendaciones: rev.recomendaciones || '',
+        puntos: (rev.puntos || []).map(x => ({ t: x.t, r: x.r, v: x.v, u: x.u, n: x.n })),
+      };
+      await sb.from('expedientes').update({ datos: dd }).eq('id', data.id);
+    } catch(_){ /* si falla, el expediente sigue valiendo y se rellena a mano */ }
+
+    await cargar();
+    S.exp = data.id; S.expPaso = 'intervencion'; S.ficha = null;
+    await cargarFotosExp(data.id); await cargarDocsExp(data.id);
+    pintar(); window.scrollTo({top:0});
+    toast('Informe '+(data.referencia||'')+' abierto con lo que anotó el técnico. '+
+          'Las comprobaciones están sin marcar: se rellenan aquí.');
+  } catch(err){ fallo(err); }
+}
+
 /* Alta de expediente: lo único que hay que decidir al empezar es qué estamos
    documentando y qué familia de puerta es, porque de ahí sale todo lo demás. */
 function dlgExpedienteNuevo(puertaId){
@@ -25472,6 +25609,57 @@ async function informeSituacion(id){
       ? '<p><b>Quedan '+riesgosAbiertos.length+' punto(s) peligroso(s) sin resolver o sin '+
         'comprobar.</b> Se recogen entre las actuaciones recomendadas.</p>' : '')+
     '</section>';
+
+  /* ---------- LO QUE TRAJO EL TÉCNICO DE LA INSPECCIÓN (27-12-2026) ----------
+     Solo sale si el expediente nació de una visita de inspección. Va ANTES de
+     las deficiencias del expediente y separado de ellas, porque son dos cosas
+     distintas: esto es lo que vio y midió quien estuvo delante de la puerta, con
+     su nombre y su fecha; lo de abajo es lo que firma quien emite el informe.
+     No se mezclan ni se dan por equivalentes. */
+  if (d.inspeccion){
+    const ip = d.inspeccion;
+    const marca = { bien:'CORRECTO', mal:'DEFICIENTE', na:'NO APLICA', '':'SIN COMPROBAR' };
+    const pts = (ip.puntos || []).filter(x => x && x.t);
+    const mal = pts.filter(x => x.r === 'mal');
+    const med = pts.filter(x => x.v !== null && x.v !== undefined && x.v !== '');
+    H += sec('Observaciones del técnico en la inspección')+
+      '<p class="min">Lo anotado en campo durante la visita de inspección. Se reproduce tal como se '+
+      'registró, sin interpretar. Las comprobaciones y las deficiencias de los apartados siguientes '+
+      'son las que asume el firmante de este informe.</p>'+
+      '<table class="datos">'+
+        campo('Fecha de la visita', ip.fecha ? fechaCorta(ip.fecha) : '', 'no_identificado')+
+        campo('Técnico', ip.tecnico, 'no_identificado')+
+        campo('Resultado que anotó', ip.resultado, 'no_identificado')+
+      '</table>'+
+      (mal.length
+        ? '<h4>Puntos del guion marcados como deficientes</h4>'+
+          '<table class="datos chk"><thead><tr><th>Punto comprobado</th><th>Referencia</th>'+
+          '</tr></thead><tbody>'+
+          mal.map(x => '<tr><td>'+esc(x.t)+'</td><td class="min">'+esc(x.n || '—')+'</td></tr>').join('')+
+          '</tbody></table>'
+        : '')+
+      (med.length
+        ? '<h4>Valores medidos</h4>'+
+          '<table class="datos chk"><thead><tr><th>Qué se midió</th><th>Valor</th>'+
+          '<th>Estado</th><th>Referencia</th></tr></thead><tbody>'+
+          med.map(x => '<tr><td>'+esc(x.t)+'</td>'+
+            '<td><b>'+esc(String(x.v) + (x.u ? ' ' + x.u : ''))+'</b></td>'+
+            '<td class="min">'+esc(marca[x.r || ''] || 'SIN COMPROBAR')+'</td>'+
+            '<td class="min">'+esc(x.n || '—')+'</td></tr>').join('')+
+          '</tbody></table>'
+        : '')+
+      (ip.deficiencias
+        ? '<h4>Deficiencias que describió el técnico</h4>'+
+          '<p>'+esc(ip.deficiencias).replace(/\n/g, '<br>')+'</p>'
+        : '')+
+      (ip.recomendaciones
+        ? '<h4>Recomendaciones del técnico</h4>'+
+          '<p>'+esc(ip.recomendaciones).replace(/\n/g, '<br>')+'</p>'
+        : '')+
+      ((!mal.length && !med.length && !ip.deficiencias && !ip.recomendaciones)
+        ? '<p>El parte de inspección no recoge observaciones en estos apartados.</p>' : '')+
+      '</section>';
+  }
 
   /* ---------- 15. DEFICIENCIAS DETECTADAS ---------- */
   H += sec('Deficiencias detectadas')+
@@ -30025,10 +30213,18 @@ function pintarSubtipo(){
    no uno porque una preventiva y una avería no hacen lo mismo con las puertas
    que se marcan. (26-11-2026) */
 function tituloPuertasAviso(tipo){
+  /* La inspección se vende POR PUERTA, así que aquí se está diciendo lo que se
+     va a cobrar: el título lo dice para que nadie marque de más sin darse
+     cuenta. (27-12-2026) */
+  if (tipo === 'inspeccion') return 'Qué puertas se inspeccionan';
   return tipo === 'mantenimiento' ? 'Qué puertas se revisan'
                                   : 'Qué puertas se tocan en esta visita';
 }
 function pistaPuertasAviso(tipo){
+  if (tipo === 'inspeccion')
+    return 'Las que el cliente haya pedido. Cada una lleva el guión de su tipo y cada una '+
+      'sale con su informe de situación. <b>Se cobra por puerta</b>, así que esta lista es '+
+      'lo que se le factura. Si no marcas ninguna, se inspecciona solo la puerta de arriba';
   return tipo === 'mantenimiento'
     ? 'Se marcan las del cliente. Cada una lleva el guión de su tipo, y cada una deja su '+
       'revisión firmada. Si no marcas ninguna, se revisa solo la puerta de arriba'
@@ -32835,6 +33031,13 @@ function dlgTarifas(){
           'El de toda la vida. Se usa si alguno de los tres queda vacío') +
     campo('t-ch', 'Coste hora de técnico (€)', t.coste_hora, '0.01', 'Sueldo, seguridad social y estructura') +
     campo('t-min', 'Mínimo facturable (horas)', t.minimo_horas, '1', 'Horas completas, aunque la visita dure menos') +
+    /* ---- El precio de la inspección (27-12-2026) ----
+       Va aquí, con la mano de obra, porque es lo que la sustituye: en una
+       inspección no se cobran las horas, se cobra por puerta mirada. */
+    campo('t-insp', 'Inspección: € por puerta', t.precio_inspeccion_puerta, '0.01',
+          'Lo que se cobra por cada puerta de un informe de situación. Incluye la mano de obra de mirarla: '+
+          'en una inspección no se cobran además las horas. Sin precio aquí, la inspección sale a cero y '+
+          'se queda en la lista de lo que falta por valorar') +
     campo('t-urg', 'Recargo de urgencia (%)', t.recargo_urgencia, '1',
       S.sinUrgencia ? 'Se aplica al tipo «Urgencia fuera de horario»'
                     : 'Ya NO se usa: lo sustituyen los factores de abajo. Se queda para que las '+
@@ -32899,7 +33102,11 @@ function dlgTarifas(){
        tarifa o una ruta está vacía, se cae a la de referencia. Por eso se
        comprueba aparte y no entra en el «faltan campos». */
     const extra = { precio_hora_particular:n('t-php'), precio_hora_retail:n('t-phr'),
-                    precio_hora_industria:n('t-phi') };
+                    precio_hora_industria:n('t-phi'),
+                    /* El de la inspección también va en «extra»: si inspeccion.sql
+                       todavía no está puesto, la columna no existe y lo demás se
+                       guarda igual. (27-12-2026) */
+                    precio_inspeccion_puerta:n('t-insp') };
     RUTAS.forEach(k => {
       extra[k+'_nombre']  = val('t-'+k+'-n') || null;
       extra[k+'_importe'] = n('t-'+k+'-i');
@@ -36970,7 +37177,8 @@ function dlgCierre(avisoId, corrigiendo){
      Si no hay ninguna puerta dada de alta pero la oficina dijo sobre qué tipos
      se trabaja, se pinta un guion por tipo: es el caso de la puerta que todavía
      no existe en la aplicación. */
-  if (a.tipo === 'mantenimiento'){
+  /* La preventiva y la inspección llevan el mismo guion (27-12-2026) */
+  if (pideGuionRevision(a)){
     const xs = puertasDeAviso(a.id);
     if (xs.length > 1) xs.forEach((pu, i) => { h += bloqueGuion(a, pu, i); });
     else if (xs.length === 1) h += bloqueGuion(a, xs[0]);
@@ -39818,6 +40026,7 @@ raiz.addEventListener('click', async e => {
   else if (a === 'asignar') dlgAsignar(b.dataset.id);
   else if (a === 'aviso-anular') dlgAnular(b.dataset.id);
   else if (a === 'exp-nuevo') dlgExpedienteNuevo(b.dataset.id);
+  else if (a === 'insp-informe') informeDeInspeccion(b.dataset.id, b.dataset.p);
   else if (a === 'exp-abrir'){
     S.exp = b.dataset.id; S.expPaso = 'intervencion'; S.ficha = null;
     await cargarFotosExp(S.exp); await cargarDocsExp(S.exp); pintar(); window.scrollTo({top:0});
