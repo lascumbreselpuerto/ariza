@@ -2758,7 +2758,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.27-1';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.27-2';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -14077,6 +14077,38 @@ function panelLista(clave, titulo, defecto, ayuda){
    uno son dos cosas, el nombre y de cuál copia el comportamiento. Esa segunda
    es la que hace que un tipo nuevo sepa si se cobra, si admite recargo de
    urgencia y cómo lo valora el servidor. */
+/* ---- Los tipos de fábrica que la lista guardada no tiene (27-12-2026) ----
+   DE DÓNDE SALE ESTO: el 27-12 se añadió el tipo «Inspección», se publicó la
+   aplicación, se ejecutó el SQL, se comprobó que la base lo admitía... y en el
+   desplegable seguían saliendo los seis de siempre. Una hora perdida.
+
+   La causa: si en ajustes hay una clave «tipos_asistencia» con una lista propia,
+   esa TAPA la de fábrica entera. Y es lo correcto, porque si la oficina ordenó u
+   ocultó tipos, manda la oficina. Lo que no es correcto es que un tipo nuevo de
+   fábrica desaparezca sin que nada lo diga: ni un aviso, ni un hueco, nada.
+
+   Es el mismo caso que ya resolvía panelLista para las listas de texto, y por
+   eso se resuelve igual: se dice cuáles faltan y se añaden de un clic, al final
+   y sin tocar nada de lo que haya. Lo que se quitó a propósito NO revive solo:
+   para eso hace falta pulsar el botón. */
+function tiposDeFabricaQueFaltan(){
+  if (!Array.isArray(S.ajustes.tipos_asistencia)) return [];
+  return Object.keys(ASISTENCIAS).filter(k => !S.ajustes.tipos_asistencia.includes(k));
+}
+function avisoTiposQueFaltan(){
+  const faltan = tiposDeFabricaQueFaltan();
+  if (!faltan.length) return '';
+  return '<div class="sin-ficha" style="margin-bottom:10px">'+
+    'Tu lista guardada de tipos no tiene '+faltan.length+' tipo'+(faltan.length===1?'':'s')+
+    ' que sí trae la aplicación: <b>'+esc(faltan.map(k => ASISTENCIAS[k] || k).join(', '))+'</b>. '+
+    'Mientras no estén en la lista, no salen en el desplegable al crear una asistencia, '+
+    'aunque existan.'+
+    '<div class="fila" style="margin-top:8px">'+
+    '<button class="btn sm pri" data-act="tipos-fabrica-faltan">Añadir los que faltan</button>'+
+    '<span class="mini">Van al final. No se toca el orden ni los nombres de casa</span>'+
+    '</div></div>';
+}
+
 function panelTiposPropios(){
   if (S.sinTiposPropios)
     return '<div class="panel"><div class="panel-h"><h3>Tipos de asistencia propios</h3></div>'+
@@ -14089,11 +14121,15 @@ function panelTiposPropios(){
 
   let h = '<div class="panel"><div class="panel-h"><h3>Tipos de asistencia propios</h3>'+
     '<span class="mini">'+arr.length+'</span></div>'+
-    '<p class="mini" style="margin:0 0 10px">Los ocho tipos de siempre no se tocan: '+
+    /* Decía «los ocho tipos de siempre» y ya no eran ocho. Un número escrito a mano
+       en un texto envejece solo: ahora se cuenta. (27-12-2026) */
+    '<p class="mini" style="margin:0 0 10px">Los '+Object.keys(ASISTENCIAS).length+
+    ' tipos de fábrica no se tocan: '+
     'de ellos cuelga cómo se cobra cada visita. Lo que se hace aquí es ponerle <b>un '+
     'nombre de casa</b> a uno de ellos. «Entrega de mandos programados» puede comportarse '+
     'como una correctiva (se cobran horas y desplazamiento) y aparecer con su nombre en '+
-    'las listas y en el histórico, para poder contarlas al cabo del año.</p>';
+    'las listas y en el histórico, para poder contarlas al cabo del año.</p>'+
+    avisoTiposQueFaltan();
 
   if (arr.length){
     h += '<div class="tabla-wrap"><table class="tabla"><thead><tr>'+
@@ -40725,6 +40761,22 @@ raiz.addEventListener('click', async e => {
       if (error) throw error;
       S.ajustes[clave] = arr;
       pintar(); toast('Guión guardado.');
+    } catch(err){ fallo(err); }
+  }
+  /* ---- Añadir los tipos de fábrica que falten (27-12-2026) ----
+     Igual que «lista-faltan», pero para los tipos de asistencia, que no son
+     textos sueltos sino claves con su nombre: por eso no van por el panel de
+     listas y necesitan su propia acción. */
+  else if (a === 'tipos-fabrica-faltan'){
+    const faltan = tiposDeFabricaQueFaltan();
+    if (!faltan.length) return toast('No falta ninguno.');
+    if (!armar(b, 'Añadir '+(faltan.length === 1 ? 'el tipo' : 'los '+faltan.length))) return;
+    try {
+      await guardarLista('tipos_asistencia', S.ajustes.tipos_asistencia.concat(faltan));
+      pintar();
+      toast(faltan.length === 1
+        ? 'Añadido «'+(ASISTENCIAS[faltan[0]] || faltan[0])+'»: ya sale al crear una asistencia.'
+        : faltan.length+' tipos añadidos: ya salen al crear una asistencia.');
     } catch(err){ fallo(err); }
   }
   else if (a === 'lista-faltan'){
