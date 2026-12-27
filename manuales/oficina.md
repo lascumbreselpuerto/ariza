@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.27-1
+Versión 2026.12.27-2
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -2073,6 +2073,19 @@ el expediente de esa puerta con:
 
 De ese informe sale después la **propuesta de actuaciones de adecuación**, y de
 ahí la oferta. Ese camino ya existía y no cambia.
+
+### Si un tipo nuevo no te aparece en el desplegable
+
+Pasó el día que se hizo esto y conviene saberlo. La aplicación trae sus tipos de
+asistencia de fábrica, pero si alguna vez se guardó una lista propia, **esa lista
+manda y la de fábrica se ignora entera**. Es lo correcto: si has ordenado u
+ocultado tipos, mandas tú. El problema es que un tipo nuevo no entra solo en esa
+lista y entonces no aparece en ningún sitio, aunque exista.
+
+Desde hoy la aplicación te lo dice: en **Equipo → Tipos de asistencia propios**
+sale un aviso con los tipos de fábrica que te faltan y un botón **Añadir los que
+faltan**. Van al final y no te toca ni el orden ni los nombres de casa que
+hayas puesto. Lo que quitaste a propósito no vuelve solo: solo vuelve si pulsas.
 
 ### Lo que NO hace una inspección
 
