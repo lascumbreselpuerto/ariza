@@ -2284,6 +2284,10 @@ async function cargar(){
      enseña y no los guarda, y el alta de puertas sigue funcionando igual. */
   const f3 = await sb.from('puertas').select('arrastre_kg').limit(1);
   S.sinFicha3 = !!f3.error;
+  /* La potencia del motor con su unidad: servidor/potencia-motor.sql. Sin esas
+     columnas el campo no sale y la ficha sigue funcionando. (26-12-2026) */
+  const pw = await sb.from('puertas').select('potencia,potencia_unidad').limit(1);
+  S.sinPotencia = !!pw.error;
   /* Las medidas y los elementos por familia: servidor/alta-por-bloques.sql.
      Sin esas columnas el alta vuelve a ser la de antes, con una sola lista de
      seguridad y sin los campos nuevos, y no se pierde nada de lo guardado. */
@@ -2737,7 +2741,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.26-1';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.26-2';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -3703,6 +3707,9 @@ function vistaFicha(id){
     ['Año',anioPuerta(p)],['Instalador',instaladorPuerta(p)],
     ['Medidas',(p.ancho_mm||p.alto_mm)?((p.ancho_mm||'?')+' x '+(p.alto_mm||'?')+' mm'):''],
     ['Dintel',p.dintel_mm?(p.dintel_mm+' mm'):''],
+    /* La potencia, como la da la placa. Y debajo el arrastre, que ya no se
+       pide pero se enseña si alguien lo anotó cuando se pedía. (26-12-2026) */
+    ['Potencia del motor',p.potencia?(String(p.potencia).replace('.',',')+' '+(p.potencia_unidad||'')):''],
     ['Arrastre del motor',p.arrastre_kg?(p.arrastre_kg+' kg'):''],
     ['Vueltas de muelle',p.vueltas_muelle?String(p.vueltas_muelle):''],
     /* El peso solo sale si alguien lo anotó cuando se pedía: ya no se pide */
@@ -6370,6 +6377,8 @@ const QUE_HACE_FALTA = [
     pierdes:'La cuota de cada contrato de mantenimiento no se vigila ni sale en pendiente de facturar.' },
   { marca:'sinBaldes', fichero:'baldes.sql', que:'Viajes en balde sin cerrar la asistencia',
     pierdes:'Un viaje en balde cierra la asistencia y hay que crearla otra vez a mano en la oficina.' },
+  { marca:'sinPotencia', fichero:'potencia-motor.sql', que:'Potencia del motor en vatios o newton',
+    pierdes:'La ficha no guarda la potencia del motor tal como viene en su placa.' },
   { marca:'sinEstadoPuerta', fichero:'estado-por-puerta.sql', que:'Cómo queda cada puerta del parte',
     pierdes:'En un parte de varias puertas solo cambia de estado la primera: las demás se quedan con el estado que tuvieran, aunque se hayan arreglado.' },
   { marca:'sinPapelera', fichero:'papelera.sql', que:'Papelera y archivado de puertas',
@@ -13134,6 +13143,9 @@ const IMPORTA = {
       ['peso_kg',    'Peso de la hoja (kg)',   ['peso'], 'numero'],
       ['dintel_mm',  'Dintel (mm)',            ['dintel'], 'numero'],
       ['arrastre_kg','Arrastre del motor (kg)',['arrastre','arrastre maximo','tiro'], 'numero'],
+      /* La potencia, que es lo que viene en la placa (26-12-2026) */
+      ['potencia','Potencia del motor',['potencia','vatios','watt','w','newton','fuerza motor'], 'numero'],
+      ['potencia_unidad','Unidad de la potencia (W o N)',['unidad potencia','unidad','w o n'], 'texto'],
       ['vueltas_muelle','Vueltas de muelle',   ['vueltas','muelle','muelles'], 'numero'],
       ['otros_elementos','Más elementos',      ['otros','elementos','herrajes'], 'texto'],
       ['instalador', 'Instalada por',          ['instalador'], 'texto'],
@@ -16983,8 +16995,25 @@ const MEDIDAS_PUERTA = [
     p:'Con media vuelta vale. Para equilibrar y para pedir el repuesto', paso:'0.5' , desde:'ficha3' },
   { c:'muellediam', col:'muelle_diam_mm', e:'Diámetro del muelle (mm)',
     p:'El del alambre. Va en la referencia del repuesto' , desde:'bloques' },
+  /* ---- El arrastre en kg deja de pedirse (26-12-2026) ----
+     DAVID: «normalmente el valor de potencia los fabricantes dan ese valor en
+     Newton o en Vatios. Y ahora lo pide en kg.»
+
+     Tenía razón y el fallo era de origen: el 01-11-2026 se quitó el peso de la
+     hoja porque en obra no hay báscula y se puso el arrastre «que viene en la
+     placa». Pero en la placa de un motor no viene el arrastre en kilos: viene
+     la potencia en vatios o la fuerza en newton. Pedir kilos obligaba a
+     convertir de cabeza, y lo que hay que convertir de cabeza se queda vacío.
+
+     Mismo trato que el peso de la hoja: lo que esté apuntado se conserva y se
+     enseña sin poder tocarlo. No se convierte a la unidad nueva, porque pasar
+     de kilos a newton necesita datos que no tenemos y la cuenta a ojo sería
+     inventarse la placa de un motor. */
   { c:'arrastre',   col:'arrastre_kg',    e:'Arrastre máximo del motor (kg)',
-    p:'De la placa o la ficha del motor. Dice si va sobrado o justo' , desde:'ficha3' },
+    p:'Anotado antes. Ya no se pide: la placa da vatios o newton', soloLectura:true },
+  { c:'potencia',   col:'potencia',       e:'Potencia del motor',
+    p:'La de la placa, sin convertir: elige al lado si son vatios o newton',
+    unidades:['W','N'], unidadCol:'potencia_unidad', desde:'potencia' },
   { c:'guia',       col:'tipo_guia',      e:'Tipo de guía',
     p:'Tal y como se llame: estándar, baja, alta, vertical, a medida', texto:true , desde:'bloques' },
   { c:'carriles',   col:'n_carriles',     e:'Nº de carriles',
@@ -17260,6 +17289,11 @@ const CAMPOS_FAMILIA = {
 function pideCampo(tipo, clave){
   const c = CAMPOS_FAMILIA[formaDePuerta(tipo)];
   if (!c) return 'op';
+  /* La potencia del motor ocupa el sitio que tenía el arrastre, así que se
+     pregunta en las mismas familias que él. Se resuelve aquí y no copiando
+     'potencia' en las ocho listas de arriba: así no hay forma de dejarse una, y
+     el día que cambie dónde se pregunta, cambia en un solo sitio. (26-12-2026) */
+  if (clave === 'potencia') clave = 'arrastre';
   if (c.si.indexOf(clave) >= 0) return 'si';
   if (c.op.indexOf(clave) >= 0) return 'op';
   return 'no';
@@ -17274,7 +17308,8 @@ const pideMuelle = tipo => seAplica(tipo, 'muelle');
    todavía, no se dibujan: guardar en una columna que no existe tira el alta
    entera, y vale más que falte un campo que perder la puerta. */
 const hayCampo = x => x.desde === 'ficha3' ? !S.sinFicha3
-                    : x.desde === 'bloques' ? !S.sinBloques : true;
+                    : x.desde === 'bloques' ? !S.sinBloques
+                    : x.desde === 'potencia' ? !S.sinPotencia : true;
 /* Los elementos que solo se preguntan al documentar no salen en el alta. Es lo
    que mantiene corta la ficha: los 24 de estructura y mecánica son del
    expediente. (25-11-2026) */
@@ -17302,6 +17337,18 @@ function campoMedida(m, d, tipo){
       (est === 'op' ? ' <span class="mini">(si la lleva)</span>' : '')+'</label>'+
     (m.texto
       ? '<input id="f-'+m.c+'" type="text" maxlength="60" value="'+esc(d[m.col] || '')+'">'
+      /* ---- Un número con su unidad al lado (26-12-2026) ----
+         Para la potencia del motor: el número en su columna y la unidad en la
+         suya. Así se puede comparar y, sobre todo, no se confunden 800 N con
+         800 W, que escritos se parecen y son cosas distintas. */
+      : m.unidades
+      ? '<div class="fila" style="gap:6px">'+
+        '<input id="f-'+m.c+'" class="sp" type="number" min="0"'+(m.paso ? ' step="'+m.paso+'"' : '')+
+        ' value="'+esc(d[m.col] || '')+'">'+
+        '<select id="f-'+m.c+'-u" style="max-width:5.5rem">'+
+        '<option value=""></option>'+
+        m.unidades.map(u => '<option'+(d[m.unidadCol] === u ? ' selected' : '')+'>'+esc(u)+'</option>').join('')+
+        '</select></div>'
       : '<input id="f-'+m.c+'" type="number" min="0"'+(m.paso ? ' step="'+m.paso+'"' : '')+
         ' value="'+esc(d[m.col] || '')+'">')+
     '<span class="pista">'+esc(m.p)+'</span></div>';
@@ -29809,6 +29856,8 @@ async function guardarLista(clave, arr){
 const CAMPOS_PUERTA = ['f-cod','f-cbusca','f-clid','f-centro','f-dir','f-ubi','f-tcliente','f-tipo','f-uso',
   'f-marca','f-modelo','f-anio','f-instalador','f-ancho','f-alto','f-dintel',
   'f-arrastre','f-muelle','f-otros',
+  /* La potencia del motor y su unidad (26-12-2026) */
+  'f-potencia','f-potencia-u',
   /* Los de la tabla por familia (24-11-2026). Si uno se queda fuera de esta
      lista, el técnico que sale a crear un cliente a mitad del alta vuelve y se
      lo encuentra en blanco, sin que nada avise. */
@@ -30529,9 +30578,11 @@ const NO_SE_COPIA = ['codigo','token','id','matricula','sin_matricula','num_seri
   'ficha_tocada_por','ficha_tocada_el',
   /* Medidas tomadas EN esa puerta, no datos del modelo. El peso se pesó una vez y
      las vueltas de muelle se contaron en ese eje: copiarlas sería dar por medido
-     lo que nadie ha medido. El arrastre del motor sí se copia, porque viene de la
-     placa del motor y es el mismo motor. */
-  'peso_kg','vueltas_muelle'];
+     lo que nadie ha medido. El arrastre del motor y su potencia sí se copian,
+     porque vienen de la placa del motor y es el mismo motor. (26-12-2026) */
+  'peso_kg','vueltas_muelle',
+  /* Archivar es de ESA puerta: la copia nace en servicio, no archivada. */
+  'archivada','archivada_el','archivada_por','archivada_motivo'];
 /* ---- La ficha de otra puerta, lista para servir de molde ----
    Se queda con lo que es del modelo y del sitio (cliente, centro, dirección, tipo,
    uso, marca, modelo, año, medidas, motor, cuadro, modo, usuarios y los elementos
@@ -30554,6 +30605,7 @@ function moldeDePuerta(pu){
     ['Año', anioPuerta(pu)], ['Instalada por', instaladorPuerta(pu)],
     ['Ancho', pu.ancho_mm ? pu.ancho_mm+' mm' : ''], ['Alto', pu.alto_mm ? pu.alto_mm+' mm' : ''],
     ['Dintel', pu.dintel_mm ? pu.dintel_mm+' mm' : ''],
+    ['Potencia del motor', pu.potencia ? (String(pu.potencia).replace('.',',')+' '+(pu.potencia_unidad||'')) : ''],
     ['Arrastre del motor', pu.arrastre_kg ? pu.arrastre_kg+' kg' : ''],
     ['Motor', [o.__motor.marca, o.__motor.modelo].filter(Boolean).join(' ')],
     ['Cuadro', [o.__cuadro.marca, o.__cuadro.modelo].filter(Boolean).join(' ')],
@@ -30805,7 +30857,28 @@ function dlgPuerta(id, avisoId, molde){
     '</div></div>';
 
   h += '<div class="grupo"><h3>Identificación</h3><div class="campos">'+
-    '<div class="campo"><label for="f-cod">Etiqueta / código</label><select id="f-cod">'+opts(libres, d.codigo)+'</select><span class="pista">'+(libres.length?'Elige la etiqueta que acabas de pegar':'No quedan etiquetas libres: genera una serie')+'</span></div>'+
+    /* ---- La etiqueta viene puesta (26-12-2026) ----
+       DAVID: «si damos de alta una puerta puedo o debo de elegir número (QR) y
+       si esa puerta se crea a través de un SAT el número se pone
+       automáticamente. Debe de ser siempre automático, asignándose el siguiente
+       número libre.»
+
+       Tenía razón en lo de la incoherencia: el alta rápida desde una asistencia
+       ya ponía la primera libre desde el 07-11-2026, y el formulario completo
+       te hacía elegirla. Dos sitios para lo mismo y dos comportamientos.
+
+       Se puede cambiar, y esa parte no es un adorno: las etiquetas son PEGATINAS
+       y el técnico pega la que lleva encima, que no tiene por qué ser la
+       siguiente de la lista. Lo que se quita es el trabajo de elegir cuando da
+       igual cuál sea; lo que se conserva es poder decir cuál se pegó de verdad.
+       En una ficha que ya existe no se toca nada: su etiqueta es la suya. */
+    '<div class="campo"><label for="f-cod">Etiqueta / código</label><select id="f-cod">'+
+      opts(libres, d.codigo || (!p && libres.length ? libres[0] : ''))+'</select>'+
+      '<span class="pista">'+
+      (!libres.length ? 'No quedan etiquetas libres: genera una serie'
+        : (p ? 'Elige la etiqueta que acabas de pegar'
+             : 'Va puesta la primera libre, y se puede cambiar si has pegado otra'))+
+      '</span></div>'+
     '<div class="campo"><label for="f-tcliente">Tipo de cliente</label><select id="f-tcliente">'+opts(lista('clientes', CLIENTES), d.tipo_cliente)+'</select></div>'+
     /* ---- La matrícula ----
        La placa de características de la puerta es lo que dice de verdad quién la
@@ -31037,6 +31110,19 @@ function dlgPuerta(id, avisoId, molde){
     (p && !S.sinPapelera && !p.archivada
       ? '<button type="button" class="btn" data-act="puerta-archivar" data-id="'+p.id+'">Archivar puerta</button>'
       : '')+
+    /* ---- Otra igual que esta (26-12-2026) ----
+       DAVID: «necesito poder duplicar puertas. Tengo clientes con puertas
+       iguales, cambiando solo número de serie, medidas, etc.»
+
+       Esto ya existía, pero solo dentro del parte de una obra y solo copiando
+       de la última puerta dada de alta allí: servía para las cuatro seccionales
+       de una nave nueva y para nada más. Aquí se saca a la ficha de cualquier
+       puerta, que es donde se está cuando uno dice «otra como esta».
+
+       Copia lo que se repite y deja vacío lo que identifica a cada una: la
+       etiqueta, la matrícula, la ubicación, las medidas y las fechas. Copiar
+       una medida sería firmar una medida que nadie ha tomado. */
+    (p ? '<button type="button" class="btn" data-act="puerta-copiar" data-id="'+p.id+'">Otra igual que esta</button>' : '')+
     (p && (S.sinPapelera || !puertaConHistorial(p.id))
       ? '<button type="button" class="btn" data-act="puerta-borrar" data-id="'+p.id+'">Borrar puerta</button>' : '')+
     '<span class="sp"></span><button type="button" class="btn plana" data-cerrar>Cancelar</button><button type="submit" class="btn pri">Guardar</button></div>';
@@ -31066,9 +31152,16 @@ function dlgPuerta(id, avisoId, molde){
        los demás añadidos: así una copia de la aplicación nueva contra una base
        sin ficha3.sql ejecutado sigue dando de alta puertas. */
     if (!S.sinFicha3){
-      o.arrastre_kg    = val('f-arrastre') ? +val('f-arrastre') : null;
+      /* El arrastre ya no se pide desde el 26-12-2026 y su campo va en solo
+         lectura, así que NO se escribe: si se escribiera, leería un campo que
+         ya no existe y borraría el dato que alguien tomó en obra. */
       o.vueltas_muelle = val('f-muelle')   ? +val('f-muelle')   : null;
       o.otros_elementos = val('f-otros') || null;
+    }
+    /* La potencia del motor, con su unidad (26-12-2026) */
+    if (!S.sinPotencia){
+      o.potencia = val('f-potencia') ? +val('f-potencia') : null;
+      o.potencia_unidad = val('f-potencia-u') || null;
     }
     /* ---- Las medidas y los elementos por familia (24-11-2026) ----
        Solo se guarda lo que esa familia pregunta. Lo que está escondido NO se
@@ -41549,6 +41642,17 @@ dlgForm.addEventListener('click', async e => {
         toast('Puerta creada con lo mínimo y puesta en la asistencia. El técnico la termina en obra.');
       }, 120);
     });
+    return;
+  }
+  /* Otra igual que ESTA, desde su ficha y sin obra de por medio (26-12-2026) */
+  if (a === 'puerta-copiar'){
+    const molde = moldeDePuerta(puertaDe(b.dataset.id));
+    if (!molde) return;
+    cerrarDlg();
+    /* Sin aviso: esto no nace dentro de una visita, nace de una ficha. El
+       cliente y la dirección vienen copiados en el molde, que es lo que hace
+       falta para que la puerta nueva quede colgada del mismo cliente. */
+    dlgPuerta(null, null, molde);
     return;
   }
   /* Otra puerta igual que la anterior de esta obra (03-11-2026) */
