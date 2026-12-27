@@ -153,6 +153,56 @@ end $$;
 
 
 -- ============================================================================
+-- 2 bis. La lista de tipos que tiene guardada la empresa
+--
+-- 27-12-2026, descubierto al probarlo en producción: la aplicación NO ofrece
+-- siempre los tipos de fábrica. Si en ajustes hay una clave «tipos_asistencia»
+-- con una lista propia, esa manda y la de fábrica se ignora entera
+-- (lista('tipos_asistencia', ...) en index.html). O sea que un tipo nuevo puede
+-- existir en el código, estar admitido en la tabla y aun así NO aparecer nunca
+-- en el desplegable, sin que nada avise.
+--
+-- Es exactamente lo que pasó: el SQL se ejecutó bien, la aplicación se publicó
+-- bien, y en el desplegable seguían saliendo los seis de siempre.
+--
+-- Esto lo añade al final de la lista guardada, sin tocar el orden de lo que ya
+-- había y sin reescribirla: si alguien quitó un tipo a propósito, sigue quitado.
+-- ============================================================================
+do $$
+declare
+  v_lista jsonb;
+begin
+  select valor into v_lista from public.ajustes where clave = 'tipos_asistencia';
+
+  if v_lista is null then
+    raise notice 'No hay lista propia de tipos guardada: la aplicación usa la de fábrica, '
+                 'y ahí el tipo nuevo ya está. Nada que hacer aquí.';
+    return;
+  end if;
+
+  if jsonb_typeof(v_lista) <> 'array' then
+    raise exception 'ajustes.tipos_asistencia no es una lista: %. No se toca.', v_lista;
+  end if;
+
+  raise notice 'Lista guardada antes: %', v_lista;
+
+  if v_lista ? 'inspeccion' then
+    raise notice 'Ya contenía «inspeccion»: no se cambia nada.';
+    return;
+  end if;
+
+  update public.ajustes
+     set valor = v_lista || '["inspeccion"]'::jsonb,
+         actualizado = now()
+   where clave = 'tipos_asistencia';
+
+  raise notice 'Lista guardada ahora: %', (select valor from public.ajustes
+                                            where clave = 'tipos_asistencia');
+  raise notice 'Recarga la aplicación y el tipo saldrá el último del desplegable.';
+end $$;
+
+
+-- ============================================================================
 -- 3. Lo que se cobra por una inspección
 --
 -- La función se copia TAL CUAL de servidor/baldes.sql, que es la última que la
