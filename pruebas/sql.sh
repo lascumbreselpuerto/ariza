@@ -51,7 +51,7 @@ medidas.sql puesta-servicio.sql alta-puerta.sql comercial2.sql perifericos.sql f
 alta-por-bloques.sql elementos-unificados.sql fotos-elemento.sql fotos-hueco.sql \
 cobro-en-obra.sql corregir-parte.sql precio-a-mano.sql revisar-y-cobrar.sql informes-mensuales.sql obra-presupuestada.sql tarifa-cliente.sql \
 presupuesto-por-correo.sql coste-producto.sql sin-dueno-automatico.sql \
-presupuesto-cambios.sql presupuesto-pdf.sql kits.sql marca-propia.sql primer-usuario.sql presupuesto-varios.sql kits-anidados.sql instrucciones-aviso.sql firma-dni.sql tipos-propios.sql cuota-contrato.sql baldes.sql papelera.sql estado-por-puerta.sql potencia-motor.sql permisos.sql"
+presupuesto-cambios.sql presupuesto-pdf.sql kits.sql marca-propia.sql primer-usuario.sql presupuesto-varios.sql kits-anidados.sql instrucciones-aviso.sql firma-dni.sql tipos-propios.sql cuota-contrato.sql baldes.sql papelera.sql estado-por-puerta.sql potencia-motor.sql inspeccion.sql permisos.sql"
 
 echo "── Levantando Postgres ─────────────────────────"
 su postgres -s /bin/bash -c "$PGBIN/pg_ctl -D $PGD stop -m immediate" >/dev/null 2>&1
@@ -449,6 +449,26 @@ if [ "$fallos" -eq 0 ] && [ -f "$AQUI/sql/baldes-pruebas.sql" ]; then
     fallos=$((fallos+1))
     echo " FALLA los viajes en balde:"
     grep -a -m3 -E "ERROR|EXCEPTION" /tmp/baldes.log | sed 's/^/         /'
+  fi
+fi
+
+# Lo que se cobra por una inspeccion. Lo que se vigila: que se cobre por puerta
+# y no por horas, que la puerta principal no se cuente dos veces por estar
+# tambien en la lista (ahi se iba el doble de dinero), que tres puertas sean tres
+# veces el precio con UN solo desplazamiento, que sin precio puesto valga cero en
+# vez de inventarse un importe, que la casilla de no cobrar siga valiendo, y que
+# una averia de dos puertas siga valiendo lo mismo de siempre. Se anade el
+# 27-12-2026.
+if [ "$fallos" -eq 0 ] && [ -f "$AQUI/sql/inspeccion-pruebas.sql" ]; then
+  echo ""
+  echo "-- El cobro de la inspeccion ------------------"
+  if $PSQL -f "$AQUI/sql/inspeccion-pruebas.sql" > /tmp/inspeccion.log 2>&1; then
+    echo "  OK   por puerta inspeccionada, con los numeros a mano"
+    grep -a "NOTICE" /tmp/inspeccion.log | sed 's/^psql:[^ ]* //; s/^NOTICE:  /       /'
+  else
+    fallos=$((fallos+1))
+    echo " FALLA el cobro de la inspeccion:"
+    grep -a -m3 -E "ERROR|EXCEPTION" /tmp/inspeccion.log | sed 's/^/         /'
   fi
 fi
 

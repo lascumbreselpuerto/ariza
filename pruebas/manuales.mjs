@@ -592,7 +592,9 @@ paso('siguen siendo cuatro los que avisan ya en la tarjeta', obra.claves.length 
    que se comprueba es que cada tipo al que se le pide la ficha esté nombrado. */
 const COMO_SE_LLAMA = { mantenimiento:'preventiva', puesta_servicio:'puesta en servicio',
   averia:'avería', urgencia:'urgencia', garantia:'garantía',
-  instalacion:'instalación', normativa:'normativa' };
+  instalacion:'instalación', normativa:'normativa',
+  /* 27-12-2026: la clave va sin tilde y el manual la escribe con ella */
+  inspeccion:'inspección' };
 obra.piden.forEach(k => {
   const palabra = COMO_SE_LLAMA[k] || k;
   paso('el manual nombra «'+palabra+'», que es un tipo al que se le pide la ficha',
