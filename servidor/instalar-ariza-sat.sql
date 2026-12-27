@@ -2981,7 +2981,9 @@ create table if not exists public.puertas (
   archivada boolean not null default false,
   archivada_el timestamp with time zone,
   archivada_por text,
-  archivada_motivo text
+  archivada_motivo text,
+  potencia numeric,
+  potencia_unidad text
 );
 
 create table if not exists public.revisiones (
@@ -4198,6 +4200,12 @@ create index if not exists papelera_tabla_idx ON public.papelera USING btree (ta
 create index if not exists papelera_fila_idx ON public.papelera USING btree (fila_id);
 create index if not exists papelera_sin_reponer ON public.papelera USING btree (borrado_el DESC) WHERE (repuesto_el IS NULL);
 create index if not exists puertas_archivada_idx ON public.puertas USING btree (archivada) WHERE archivada;
+
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'puertas_potencia_unidad_valida' and conrelid = 'public.puertas'::regclass) then
+    alter table public.puertas add constraint puertas_potencia_unidad_valida CHECK (((potencia_unidad IS NULL) OR (potencia_unidad = ANY (ARRAY['W'::text, 'N'::text]))));
+  end if;
+end $$;
 
 create index if not exists aviso_puertas_pendiente ON public.aviso_puertas USING btree (aviso_id) WHERE pendiente;
 
