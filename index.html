@@ -2758,7 +2758,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.27-2';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.28-1';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -15432,6 +15432,79 @@ const EXP_MARCO = {
 const marcoDeFecha = f => !f ? 'pendiente'
   : (f < (fechaRegla('maquinas_reglamento') || '2027-01-20') ? 'directiva' : 'reglamento');
 
+/* ---- La puesta en servicio cuando no se sabe el día (28-12-2026) ----
+   DAVID, probando el informe de situación: «En el expediente se pregunta puesta
+   en servicio de la puerta y es una cuestión que no siempre se sabe, la fecha.
+   Haz la pregunta de otra manera, como por ejemplo antes o después de, y valora
+   su desconocimiento.»
+
+   Tiene razón, y además la pregunta estaba pidiendo mucho más de lo que hace
+   falta. Lo único que decide esa fecha es bajo qué marco legal se firma, y eso
+   solo depende de si cae antes o después del 20 de enero de 2027. El día exacto
+   no cambia nada. Exigirlo era pedir un dato que en una puerta de hace quince
+   años no tiene nadie, para una decisión que no lo necesita.
+
+   Y hay un cuarto camino que resuelve casi todas las puertas viejas sin saber
+   nada: si la puerta YA ESTABA FUNCIONANDO el día de la visita, se puso en
+   servicio antes de ese día. Si ese día es anterior al corte, el marco queda
+   determinado con certeza y sin inventarse una fecha. Deja de valer a partir
+   del corte, y entonces la aplicación lo dice en vez de deducir de más.
+
+   El día exacto se sigue pudiendo poner, y cuando está se usa: hay sitios
+   (antigüedad de la puerta, qué norma de producto regía) donde sí importa. */
+const PS_MODOS = {
+  exacta:    'Sé la fecha',
+  antes:     'No sé el día, pero fue antes del cambio de marco',
+  despues:   'No sé el día, pero fue a partir del cambio de marco',
+  ya_estaba: 'No lo sé, pero la puerta ya estaba funcionando el día de la visita',
+};
+/* La fecha con la que se compara en el modo «ya estaba»: la de la visita de la
+   que nace el expediente, y si no hay, la de su alta. Nunca la de hoy, porque
+   un expediente se puede abrir hoy y emitirse dentro de dos meses, y entonces
+   la cuenta cambiaría sola. */
+function fechaDeReferenciaPS(e){
+  const d = (e||{}).datos || {};
+  return (d.inspeccion && d.inspeccion.fecha ? String(d.inspeccion.fecha).slice(0,10) : null)
+      || (d.alta && d.alta.fecha ? String(d.alta.fecha).slice(0,10) : null)
+      || ((e||{}).creado ? String(e.creado).slice(0,10) : null)
+      || hoy();
+}
+function psDelExp(e){
+  const d = (e||{}).datos || {};
+  const f = (e||{}).fecha_puesta_servicio || null;
+  /* Los expedientes de antes de hoy no tienen modo: si tienen fecha, es exacta;
+     si no, está sin contestar. Así siguen valiendo igual que ayer. */
+  const modo = d.ps_modo || (f ? 'exacta' : '');
+  const corte = fechaRegla('maquinas_reglamento') || '2027-01-20';
+  const ref = fechaDeReferenciaPS(e);
+  let marco = 'pendiente', texto = '', porque = '';
+  if (modo === 'exacta' && f){
+    marco = marcoDeFecha(f);
+    texto = fechaCorta(f);
+  } else if (modo === 'antes'){
+    marco = 'directiva';
+    texto = 'Anterior al '+fechaCorta(corte)+'. Día exacto no determinado';
+  } else if (modo === 'despues'){
+    marco = 'reglamento';
+    texto = 'A partir del '+fechaCorta(corte)+'. Día exacto no determinado';
+  } else if (modo === 'ya_estaba'){
+    texto = 'No determinada. La puerta ya se encontraba en servicio el '+fechaCorta(ref);
+    if (ref < corte){
+      marco = 'directiva';
+      porque = 'La puerta estaba en servicio el '+fechaCorta(ref)+', anterior al '+
+               fechaCorta(corte)+', de modo que se puso en servicio antes de esa fecha.';
+    } else {
+      porque = 'La visita es posterior al '+fechaCorta(corte)+', así que saber que la '+
+               'puerta ya funcionaba no basta para situar el marco: pudo ponerse en '+
+               'servicio antes o después del cambio.';
+    }
+  }
+  return { modo, fecha: f, corte, ref, marco, texto, porque,
+           determinado: marco !== 'pendiente' };
+}
+/* El marco del expediente: como marcoDeFecha, pero entendiendo los cuatro modos */
+const marcoDelExp = e => psDelExp(e).marco;
+
 /* ===== Base normativa =====
    Cada norma con su estado y, lo que más importa, bajo qué acto legal está armonizada.
    Que una norma esté vigente en UNE no significa que esté citada en el DOUE bajo un
@@ -15627,12 +15700,28 @@ const TIPOS_INTERVENCION = {
   cambio_cuadro:     { n:11, nombre:'Cambio sustancial de cuadro o lógica de control' },
   modif_cortafuegos: { n:12, nombre:'Modificación de una puerta resistente al fuego' },
   no_clasificable:   { n:13, nombre:'Otros / caso no clasificable automáticamente' },
+  /* ---- El que faltaba: no hacer nada (28-12-2026) ----
+     DAVID, probando el informe de situación: «En tipo de intervención que
+     estamos haciendo en informe: es una observación de lo que hay y en la lista
+     no sé qué elegir.»
+
+     Tenía razón: los trece de arriba son actuaciones, y un informe de situación
+     no actúa. Se va, se mira y se escribe lo que hay. Elegir cualquiera de los
+     trece sería declarar por escrito una intervención que no se ha hecho.
+
+     Este no abre el cuestionario de modificación sustancial, porque ese
+     cuestionario pregunta qué has cambiado, y aquí no se ha cambiado nada. */
+  solo_inspeccion:   { n:14, nombre:'Inspección: no se interviene, solo se observa' },
 };
 
 /* Tipos que, por sí solos, no abren el cuestionario de modificación porque la
    puerta se pone en el mercado nueva y somos nosotros quienes la documentamos
    desde cero. El resto SÍ pasa por las doce preguntas. */
-const TIPOS_SIN_CUESTIONARIO = ['nueva_propia', 'nueva_kit', 'producto_tercero'];
+const TIPOS_SIN_CUESTIONARIO = ['nueva_propia', 'nueva_kit', 'producto_tercero',
+  /* La inspección tampoco lo abre, y por el motivo contrario a los tres de
+     arriba: ellos porque la puerta es nueva y no hay nada anterior que
+     modificar; ella porque no se ha tocado nada. (28-12-2026) */
+  'solo_inspeccion'];
 
 const RESPUESTAS_MODIF = {
   si:          'Sí',
@@ -15824,8 +15913,10 @@ const CRITERIOS_MODIFICACION = {
 /* El criterio lo decide la fecha de puesta en servicio, igual que el marco de
    máquinas. Son dos criterios distintos y el segundo es más amplio: una misma
    intervención puede no ser sustancial hoy y sí serlo desde el 20-1-2027. */
-const criterioModificacion = f =>
-  marcoDeFecha(f) === 'reglamento' ? 'reglamento_2023' : 'guia_azul';
+const criterioModificacion = (f, e) =>
+  /* Con expediente delante se mira su modo de puesta en servicio, que entiende
+     los casos en que no se sabe el día; sin él, solo la fecha. (28-12-2026) */
+  (e ? marcoDelExp(e) : marcoDeFecha(f)) === 'reglamento' ? 'reglamento_2023' : 'guia_azul';
 
 /* ===== Apartado 12: segundo nivel del árbol de modificación =====
    Una respuesta afirmativa no dice todavía de qué tamaño es el cambio. El encargo
@@ -15930,7 +16021,7 @@ function evaluarIntervencion(e){
   const out = {
     tipo: d.tipo || '',
     tipoNombre: (TIPOS_INTERVENCION[d.tipo] || {}).nombre || '',
-    criterio: criterioModificacion((e||{}).fecha_puesta_servicio),
+    criterio: criterioModificacion((e||{}).fecha_puesta_servicio, e),
     resultado: null,          // la letra, solo si se puede determinar de verdad
     clase: 'indeterminada',   // ordinaria | no_ordinaria | indeterminada
     motivos: [],
@@ -15945,6 +16036,22 @@ function evaluarIntervencion(e){
   if (!out.tipo){
     out.bloqueos.push('No se ha decidido el tipo de intervención. Es la decisión previa: '+
       'hasta que no esté tomada no puede generarse ningún documento.');
+    return out;
+  }
+  /* ---- La inspección, antes que nada (28-12-2026) ----
+     Va delante de la rama de puerta nueva aunque comparta con ella el no llevar
+     cuestionario, porque el motivo que se escribe en el expediente es justo el
+     contrario y ese texto se imprime. Una puerta nueva no se evalúa porque no
+     hay nada anterior; una inspección, porque no se ha tocado nada. */
+  if (out.tipo === 'solo_inspeccion'){
+    out.clase = 'solo_inspeccion';
+    out.emite_declaracion = false;
+    out.cerrable = true;
+    out.motivos.push('En esta visita no se ha intervenido en la puerta: se ha inspeccionado '+
+      'y se describe su estado. No procede evaluar si hay modificación sustancial, porque no '+
+      'se ha modificado nada.');
+    out.motivos.push('Este informe describe la situación encontrada. No es una declaración '+
+      'de conformidad ni sustituye a la documentación que la puerta deba tener.');
     return out;
   }
   if (TIPOS_SIN_CUESTIONARIO.indexOf(out.tipo) >= 0){
@@ -18385,12 +18492,23 @@ function puntosDeCampo(puerta){
   }).filter(Boolean);
 }
 
-/* En qué visitas se pregunta. Fuera las dos que no tocan puerta, y fuera la
-   preventiva, donde el guión completo ya lo pregunta y sería preguntarlo dos
-   veces con la posibilidad de contestarse distinto. */
-const CONFORMIDAD_NO_PIDE = ['comercial', 'falso', 'mantenimiento'];
+/* En qué visitas se pregunta. Fuera las dos que no tocan puerta, y fuera las
+   dos que llevan el guión completo, donde ya se pregunta y sería preguntarlo
+   dos veces con la posibilidad de contestarse distinto.
+
+   28-12-2026, DAVID probándolo: «En la inspección se repiten las preguntas de
+   cómo está la puerta de normativa, ya que es una inspección y esas preguntas
+   están hechas y resueltas por el técnico en puntos anteriores.»
+
+   Tenía razón y el fallo es de la entrega del 27: al crear la inspección se le
+   quitó el diagnóstico (pideDiagnostico) y se le puso el guión
+   (pideGuionRevision), pero este tercer sitio se quedó sin mirar. Las dos
+   visitas que llevan guión son las mismas que no piden esto, así que ahora la
+   lista se deriva de ahí y no se puede volver a desincronizar. */
+const CONFORMIDAD_NO_PIDE = ['comercial', 'falso'];
 const pideConformidad = a =>
-  !!a && !S.sinConformidad && !CONFORMIDAD_NO_PIDE.includes(a.tipo);
+  !!a && !S.sinConformidad && !CONFORMIDAD_NO_PIDE.includes(a.tipo)
+  && !pideGuionRevision(a);
 
 const conformidadDe = (avisoId, puertaId) =>
   (S.conformidad || []).find(x => x.aviso_id === avisoId && x.puerta_id === puertaId) || null;
@@ -19772,7 +19890,22 @@ function validarExpediente(e){
   }
 
   /* --- Legal --- */
-  if (!e.fecha_puesta_servicio) B('Legal', 'Falta la fecha de puesta en servicio, que decide el marco legal aplicable.');
+  /* Lo que bloquea no es que falte el día, sino que no se sepa bajo qué marco
+     legal se firma. Con «fue antes del cambio» o con «ya estaba en servicio el
+     día de la visita» el marco queda determinado y se puede emitir, aunque el
+     día exacto no se sepa nunca. (28-12-2026) */
+  {
+    const ps = psDelExp(e);
+    if (!ps.determinado)
+      B('Legal', ps.porque
+        ? 'No se puede situar el marco legal: '+ps.porque
+        : 'Falta decir cuándo se puso en servicio la puerta, que es lo que decide el marco '+
+          'legal aplicable. Si no sabes el día, di al menos si fue antes o después del '+
+          fechaCorta(ps.corte)+'.');
+    else if (ps.modo !== 'exacta')
+      A('Legal', 'El día exacto de puesta en servicio no está determinado. El marco legal sí: '+
+        ps.porque + ' En los documentos se escribirá «'+ps.texto+'».');
+  }
   if (fab){
     if (!((d.entrega||{}).firmante || em.representante))
       B('Legal', 'No consta el representante que firma la declaración.');
@@ -20450,7 +20583,7 @@ const CONSERVACION_EXPEDIENTE = {
   },
 };
 function conservacionExpediente(e){
-  const marco = marcoDeFecha((e||{}).fecha_puesta_servicio);
+  const marco = marcoDelExp(e);
   const c = CONSERVACION_EXPEDIENTE[marco];
   if (!c) return { pendiente:true,
     motivo:'Sin fecha de puesta en servicio no se sabe qué marco legal se aplica, y de él '+
@@ -20775,7 +20908,9 @@ function estadoEntregas(e){
 function expPendientes(e){
   const falta = [];
   const d = e.datos || {};
-  if (!e.fecha_puesta_servicio) falta.push('la fecha de puesta en servicio, que decide el marco legal');
+  if (!psDelExp(e).determinado)
+    falta.push('cuándo se puso en servicio la puerta, que decide el marco legal: si no sabes '+
+      'el día, basta decir si fue antes o después del cambio');
   /* Un documento no puede dar por hecho lo que todavía no ha pasado. */
   {
     const f = (d.fuerzas||{}).fecha, ps = e.fecha_puesta_servicio;
@@ -20981,7 +21116,7 @@ function vistaExpediente(id){
   const c = e.cliente_id ? (clienteDe(e.cliente_id) || {}) : {};
   const secs = expSecciones(e);
   const actual = secs.some(x => x[0] === S.expPaso) ? S.expPaso : secs[0][0];
-  const marco = marcoDeFecha(e.fecha_puesta_servicio);
+  const marco = marcoDelExp(e);
   const falta = expPendientes(e);
 
   let h = '<div class="stack">';
@@ -21051,17 +21186,45 @@ function vistaExpediente(id){
            esc(reg.nota)+'</div>';
   }
 
-  // El marco legal no se elige: lo decide la fecha de puesta en servicio
+  /* El marco legal no se elige: lo decide la puesta en servicio. Y desde el
+     28-12-2026 se pregunta de cuatro maneras, porque el día exacto no siempre
+     se sabe y no siempre hace falta. El porqué entero está en psDelExp. */
+  const ps = psDelExp(e);
   h += '<div class="campos" style="margin-top:12px">'+
-    '<div class="campo"><label for="exp-fps">Fecha de puesta en servicio</label>'+
-    '<input id="exp-fps" type="date" data-act="exp-fps" value="'+esc(e.fecha_puesta_servicio||'')+'">'+
-    '<span class="pista">Decide bajo qué norma se firma. No es la fecha de la firma.</span></div>'+
+    '<div class="campo full"><label for="exp-psmodo">Puesta en servicio de la puerta</label>'+
+    '<select id="exp-psmodo" data-act="exp-psmodo">'+
+      [['', 'Sin contestar']].concat(Object.entries(PS_MODOS))
+        .map(([k, t]) => '<option value="'+esc(k)+'"'+(ps.modo===k?' selected':'')+'>'+
+             esc(t)+'</option>').join('')+
+    '</select>'+
+    '<span class="pista">De esto sale bajo qué norma se firma, y para eso solo hace falta '+
+    'saber si fue antes o después del '+esc(fechaCorta(ps.corte))+'. No es la fecha de la firma'+
+    /* En una puerta que ya existe, la cuarta opción resuelve el caso sin saber
+       nada, y es la situación normal de una adecuación o una inspección. Se
+       sugiere, no se marca sola: marcarla sería contestar por el que firma. */
+    (!ps.modo && e.situacion === 'adecuacion'
+      ? '. <b>Si la puerta ya estaba funcionando cuando fuiste, la última opción vale y no '+
+        'hace falta que averigües nada</b>'
+      : '')+'</span></div>'+
+    (ps.modo === 'exacta'
+      ? '<div class="campo"><label for="exp-fps">Qué día</label>'+
+        '<input id="exp-fps" type="date" data-act="exp-fps" value="'+esc(e.fecha_puesta_servicio||'')+'">'+
+        '<span class="pista">El día exacto también sirve para la antigüedad de la puerta</span></div>'
+      : '')+
     '<div class="campo"><label>Marco legal que corresponde</label>'+
     (marco === 'pendiente'
-      ? '<p class="nota-oficina" style="margin:0">Pon la fecha y te digo qué documento toca.</p>'
+      ? '<p class="nota-oficina" style="margin:0">'+
+        (ps.porque ? esc(ps.porque) : 'Contesta arriba y te digo qué documento toca.')+'</p>'
       : '<p class="nota-oficina" style="margin:0"><b>'+esc(EXP_MARCO[marco].documento)+'</b><br>'+
-        esc(EXP_MARCO[marco].nombre)+'</p>')+
-    '</div></div>';
+        esc(EXP_MARCO[marco].nombre)+
+        (ps.porque ? '<br><span class="mini">'+esc(ps.porque)+'</span>' : '')+'</p>')+
+    '</div></div>'+
+    /* Lo que va a salir escrito en el documento, a la vista antes de emitirlo:
+       si alguien va a firmar «fecha no determinada», que lo lea aquí primero. */
+    (ps.texto && ps.modo !== 'exacta'
+      ? '<p class="mini" style="margin:8px 0 0">En los documentos se escribirá: '+
+        '<b>'+esc(ps.texto)+'</b></p>'
+      : '');
 
   // Aviso cuando la puesta en servicio queda cerca del cambio de marco.
   // La fecha sale de la tabla de reglas, no escrita aquí. Apartado 16.
@@ -22520,7 +22683,7 @@ function expSecMantenimiento(e){
 
 function expSecEntrega(e){
   const fab = EXP_ES_FABRICANTE(e.situacion);
-  const marco = marcoDeFecha(e.fecha_puesta_servicio);
+  const marco = marcoDelExp(e);
   const em = datosEmpresa();
   const reg = regimenDe(e);
   const docs = fab
@@ -22843,6 +23006,10 @@ async function informeDeInspeccion(avisoId, puertaId){
       const dd = (ex && ex.datos) || {};
       if (p.modo && p.usuarios)
         dd.puerta = Object.assign({}, dd.puerta || {}, { modo: p.modo, usuarios: p.usuarios });
+      /* El tipo de intervención ya está decidido por el camino de entrada: se ha
+         ido a mirar una puerta y no se ha tocado. Preguntarlo sería hacer elegir
+         entre trece actuaciones ninguna de las cuales es esta. (28-12-2026) */
+      dd.interv = Object.assign({}, dd.interv || {}, { tipo: 'solo_inspeccion' });
       dd.alta = {
         situacion: 'adecuacion', familia: fam,
         quien: yo(), perfil_id: S.perfil ? S.perfil.id : null,
@@ -23656,7 +23823,7 @@ function etiquetaCE(expId){
   const em = datosEmpresa();
   const d = e.datos || {};
   const pu = d.puerta || {};
-  const marco = marcoDeFecha(e.fecha_puesta_servicio);
+  const marco = marcoDelExp(e);
   const M = EXP_MARCO[marco];
   const motor = pu.motorizada !== 'no';
   const norma = ((EXP_NORMAS[e.familia]||[])[0]||[''])[0];
@@ -24035,7 +24202,7 @@ function libroMantenimiento(expId, conHistorial){
         fila('Marca y modelo', [pu.marca || p.marca, pu.modelo || p.modelo].filter(Boolean).join(' '))+
         fila('Nº único del marcado CE', pu.serie)+
         fila('Ubicación', dir)+
-        fila('Fecha de instalación', e.fecha_puesta_servicio ? fechaCorta(e.fecha_puesta_servicio) : '')+
+        fila('Fecha de instalación', psDelExp(e).texto)+
       '</table></div><div>'+
       '<h2>Intervinientes</h2><table class="datos">'+
         fila('Titular', titular)+
@@ -24090,7 +24257,7 @@ async function libroExpediente(id){
   const p = e.puerta_id ? (puertaDe(e.puerta_id) || {}) : {};
   const c = e.cliente_id ? (clienteDe(e.cliente_id) || {}) : {};
   const d = e.datos || {};
-  const marco = marcoDeFecha(e.fecha_puesta_servicio);
+  const marco = marcoDelExp(e);
   const M = EXP_MARCO[marco] || null;
   const fab = EXP_ES_FABRICANTE(e.situacion);
   const motor = (d.puerta||{}).motorizada !== 'no';
@@ -24150,7 +24317,7 @@ async function libroExpediente(id){
       campo('Titular', titular)+
       campo('Emplazamiento', dir)+
       campo('Identificación de la puerta', [p.codigo, (d.puerta||{}).denominacion].filter(Boolean).join(' · '))+
-      campo('Fecha de puesta en servicio', e.fecha_puesta_servicio ? fechaCorta(e.fecha_puesta_servicio) : '')+
+      campo('Fecha de puesta en servicio', psDelExp(e).texto)+
     '</table>'+
     (esBorrador
       ? '<p class="aviso-borrador">BORRADOR. NO VÁLIDO PARA DECLARAR CONFORMIDAD. '+
@@ -24207,12 +24374,14 @@ async function libroExpediente(id){
     '<p>Este documento recoge la identificación de la puerta, los elementos que componen la instalación, '+
     'las comprobaciones de cumplimiento realizadas y la documentación que se entrega al titular. '+
     'Las fotografías forman parte del documento y reflejan el estado en que quedó la instalación '+
-    (e.fecha_puesta_servicio ? 'el '+fechaCorta(e.fecha_puesta_servicio) : 'en la fecha de la intervención')+'.</p>'+
+    (e.fecha_puesta_servicio ? 'el '+fechaCorta(e.fecha_puesta_servicio)
+       : (psDelExp(e).determinado ? psDelExp(e).texto.toLowerCase() : 'en la fecha de la intervención'))+'.</p>'+
     (M ? '<p><b>Marco legal aplicado.</b> '+esc(M.nombre)+'. '+esc(M.hasta)+' '+
          'El documento de conformidad que corresponde es la <b>'+esc(M.documento)+'</b>, '+
          'con el contenido del '+esc(M.anexo)+'.</p>'
-       : '<p class="aviso">No se ha indicado la fecha de puesta en servicio, de la que depende el marco legal aplicable. '+
-         'El expediente no puede cerrarse sin ese dato.</p>')+
+       : '<p class="aviso">No se ha podido situar la puesta en servicio, de la que depende el marco '+
+         'legal aplicable. El expediente no puede cerrarse sin ese dato: si no se sabe el día, hay '+
+         'que indicar al menos si fue antes o después del '+esc(fechaCorta(psDelExp(e).corte))+'.</p>')+
     ((d.obra||{}).centro_trabajo === 'si'
       ? '<p>La puerta se encuentra en un centro de trabajo, por lo que le son exigibles además el '+
         'Real Decreto 486/1997 sobre lugares de trabajo, anexo I parte A punto 6, y el Real Decreto 1215/1997 '+
@@ -25043,7 +25212,7 @@ async function libroExpediente(id){
       campo('Identificación de la puerta', [p.codigo, pu.tipo, pu.modelo].filter(Boolean).join(' · '))+
       campo('Número único del marcado CE', pu.serie)+
       campo('Ubicación', dir)+
-      campo('Fecha de instalación', e.fecha_puesta_servicio ? fechaCorta(e.fecha_puesta_servicio) : '')+
+      campo('Fecha de instalación', psDelExp(e).texto)+
       campo('Periodicidad de mantenimiento', (d.entrega||{}).periodicidad || periodicidadSugerida(e, d))+
     '</table>'+
     /* Apartado 21: de dónde sale la periodicidad y con qué se ha ajustado. Sin esto,
@@ -25438,7 +25607,12 @@ async function informeSituacion(id){
         campo('Tipo de intervención', (TIPOS_INTERVENCION[iv.tipo]||{}).nombre)+
         campo('Resultado del motor de intervención',
               iv.resultado ? iv.resultado+'. '+RESULTADOS_INTERVENCION[iv.resultado].nombre
-                           : 'No puede determinarse')+
+              /* En una inspección no hay nada que clasificar, y decir «no puede
+                 determinarse» en el papel haría pensar que algo ha fallado.
+                 (28-12-2026) */
+              : iv.clase === 'solo_inspeccion'
+                ? 'No procede: no se ha intervenido en la puerta'
+                : 'No puede determinarse')+
         '</table>'+
         ((iv.deducidas||[]).length
           ? '<p class="min"><b>Respuestas deducidas, no contestadas a mano:</b></p><ul class="min">'+
@@ -26218,10 +26392,11 @@ async function vidaPuerta(puertaId, modo){
         campo('Tipo de intervención', iv.tipoNombre, 'pendiente')+
         campo('Resultado del motor', iv.resultado
           ? iv.resultado+'. '+RESULTADOS_INTERVENCION[iv.resultado].nombre
-          : 'no puede determinarse')+
+          : iv.clase === 'solo_inspeccion'
+            ? 'no procede: no se ha intervenido'
+            : 'no puede determinarse')+
         campo('Estado documental', EXP_ESTADO[estadoExp(x)] || estadoExp(x))+
-        campo('Puesta en servicio', x.fecha_puesta_servicio
-          ? fechaCorta(x.fecha_puesta_servicio) : '', 'pendiente')+
+        campo('Puesta en servicio', psDelExp(x).texto, 'pendiente')+
         campo('Documentos emitidos', String(versionesDe(x).length))+
         campo('Entregas registradas', ents.length
           ? ents.map(r => 'acta '+r.n+' el '+fechaCorta(r.fecha)+
@@ -41184,6 +41359,19 @@ raiz.addEventListener('change', e => {
        como que procede entregar cambia lo que dice de él la pantalla de entrega:
        en los dos casos hay que repintar para no dejar en pantalla lo de antes. */
     if (/^mant\.|^entrega\.docs\./.test(ruta)) pintar();
+    return;
+  }
+  /* El modo de puesta en servicio (28-12-2026). Va en datos y no en una columna
+     nueva: no hay que tocar la base para esto, y el expediente ya guarda ahí
+     todo lo que es criterio suyo. Al cambiar a un modo sin día, la fecha que
+     hubiera NO se borra: si alguien se equivoca de opción y vuelve, su fecha
+     sigue estando. Lo que decide el marco es el modo, no lo que quede escrito. */
+  if (e.target.dataset.act === 'exp-psmodo'){
+    const ex = expDe(S.exp); if (!ex) return;
+    ex.datos = ex.datos || {};
+    ex.datos.ps_modo = e.target.value || '';
+    guardarExpediente();
+    pintar();
     return;
   }
   if (e.target.dataset.act === 'exp-fps'){
