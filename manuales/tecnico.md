@@ -31,7 +31,7 @@ El buscador no busca solo en los títulos: busca también dentro del texto, y te
 enseña el trozo donde aparece la palabra para que sepas si te sirve antes de
 abrirlo. Escribe «furgoneta», «dintel» o «acta» y lo verás.
 
-> **Versión de la aplicación que describe este manual: 2026.12.27-2**
+> **Versión de la aplicación que describe este manual: 2026.12.28-1**
 > La tuya la tienes arriba del todo de esta misma pantalla. Si no coinciden, la
 > aplicación te lo dice ahí y hay que avisar a la oficina. Cuando salga la barra
 > amarilla diciendo que hay una versión nueva, dale a **Recargar ahora**.
@@ -120,6 +120,10 @@ Y una cosa importante: lo que escribas en el guión de una inspección **va al
 informe que se le entrega al cliente**, con tu nombre y la fecha de la visita.
 Sale en un apartado propio, tal como lo escribiste, sin que nadie lo reescriba.
 Así que escribe pensando en que lo va a leer el cliente, no solo la oficina.
+
+Un arreglo del 28 de diciembre: en una inspección ya **no** te sale el bloque de
+«cómo está la puerta de normativa» después del guión. Preguntaba lo mismo que el
+guión y se podía contestar distinto en cada sitio. Ahora se pregunta una vez.
 
 ### Los trabajos que no son una puerta entera (6 de noviembre de 2026)
 
@@ -2158,4 +2162,4 @@ que mire ahí antes de nada. Puede ser eso.
 
 ---
 
-*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.27-2 de Safe2door*
+*Ariza Puertas y Automatismos S.L.U. · Documento interno · Describe la versión 2026.12.28-1 de Safe2door*

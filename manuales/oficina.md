@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.27-2
+Versión 2026.12.28-1
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -2086,6 +2086,39 @@ Desde hoy la aplicación te lo dice: en **Equipo → Tipos de asistencia propios
 sale un aviso con los tipos de fábrica que te faltan y un botón **Añadir los que
 faltan**. Van al final y no te toca ni el orden ni los nombres de casa que
 hayas puesto. Lo que quitaste a propósito no vuelve solo: solo vuelve si pulsas.
+
+### Tres cosas que se corrigieron al probarlo (28 de diciembre de 2026)
+
+**El parte ya no pregunta dos veces lo mismo.** En una inspección salía el guión
+de revisión y, después, el bloque de «cómo está la puerta de normativa», que
+pregunta lo mismo. Se quitó: las dos visitas que llevan guión, la preventiva y
+la inspección, no lo piden.
+
+**La puesta en servicio ya no exige el día exacto.** Esa fecha solo sirve para
+saber bajo qué norma se firma, y para eso basta con saber si fue antes o después
+del 20 de enero de 2027. Ahora se pregunta de cuatro maneras:
+
+| Lo que sabes | Qué eliges |
+|---|---|
+| El día exacto | «Sé la fecha» y lo pones |
+| Que es una puerta vieja, pero no el día | «Fue antes del cambio de marco» |
+| Que es posterior al cambio | «Fue a partir del cambio de marco» |
+| Nada | «Ya estaba funcionando el día de la visita» |
+
+La última es la que resuelve casi todas las puertas que te vas a encontrar, y no
+te obliga a averiguar nada: si la puerta ya funcionaba cuando fuiste, es que se
+puso en servicio antes de ese día. La aplicación lo razona y te dice el marco.
+Donde no llega, lo dice en vez de deducir de más.
+
+En el documento se escribe lo que de verdad se sabe: «Anterior al 20 de enero de
+2027. Día exacto no determinado». Nunca una fecha inventada.
+
+**El tipo de intervención de un informe.** En la lista había trece tipos y los
+trece eran actuaciones. Un informe de situación no actúa: se va, se mira y se
+escribe. Ahora hay un catorceavo, «Inspección: no se interviene, solo se
+observa», que viene puesto solo cuando el informe nace de una visita de
+inspección, no abre el cuestionario de modificación sustancial (no se ha
+modificado nada) y deja cerrar el expediente, porque un informe se entrega.
 
 ### Lo que NO hace una inspección
 
