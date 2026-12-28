@@ -246,6 +246,10 @@ const abrirDoc = async (pag, sel) => {
   await pag.selectOption('#xp-sit', 'adecuacion'); await pag.waitForTimeout(200);
   await pag.selectOption('#xp-fam', 'industrial'); await pag.waitForTimeout(250);
   await pag.click('#dlg button[type="submit"]'); await pag.waitForTimeout(1000);
+  /* 28-12-2026: el campo del día solo sale al elegir «Sé la fecha», porque
+     desde hoy la puesta en servicio se puede contestar de cuatro maneras y en
+     tres de ellas no hay día que escribir. Antes se iba directo al input. */
+  await pag.selectOption('#exp-psmodo', 'exacta'); await pag.waitForTimeout(400);
   await pag.fill('#exp-fps', '2026-09-15'); await pag.waitForTimeout(600);
   await pag.locator('[data-act="exp-paso"][data-v="intervencion"]').first().click();
   await pag.waitForTimeout(450);

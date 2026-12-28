@@ -293,7 +293,18 @@ const abrirDoc = async (pag, act) => {
     /* ---- 15. Validación: lo que impide titular un documento como conforme ---- */
     const bl = o => T.validarExpediente(ex(o)).bloqueos.map(x => x.area+': '+x.texto).join(' | ');
     salida.valida = {
-      sinFecha:   /Falta la fecha de puesta en servicio/.test(bl({ fecha_puesta_servicio:null })),
+      /* ---- 28-12-2026: cambia el texto, no la regla ----
+         Antes se exigía la FECHA de puesta en servicio. David, probándolo:
+         «es una cuestión que no siempre se sabe, la fecha; haz la pregunta de
+         otra manera, como por ejemplo antes o después de, y valora su
+         desconocimiento». Ahora lo que se exige es poder situar el MARCO LEGAL,
+         que es para lo único que servía esa fecha, y para eso basta decir si
+         fue antes o después del corte. Lo que no cambia: sin eso, no se emite.
+         Se comprueban las dos caras, porque un bloqueo que ya no bloquea nada
+         es peor que ninguno. */
+      sinFecha:   /puesta en servicio|marco legal/.test(bl({ fecha_puesta_servicio:null })),
+      conAntes:   !/puesta en servicio|marco legal/.test(
+                    bl({ fecha_puesta_servicio:null, datos:{ ps_modo:'antes' } })),
       ficticio:   /caso de prueba con datos ficticios/.test(bl({ datos:{ ficticio:'si' } })),
       comprobaciones: /comprobaciones de normativa sin contestar/.test(bl({})),
       peatonalEvac: /Peatonal/.test(bl({ familia:'peatonal',
@@ -301,7 +312,7 @@ const abrirDoc = async (pag, act) => {
       cortafuegos: /Cortafuegos/.test(bl({ familia:'cortafuegos' })),
     };
     salida.pendientesTexto = T.expPendientes(ex({ fecha_puesta_servicio:null }))
-      .some(x => /fecha de puesta en servicio/.test(x));
+      .some(x => /en servicio/.test(x));
 
     /* ---- 16. Entregas: generado no es entregado ---- */
     const en = o => T.estadoEntregas(ex(o));
@@ -493,12 +504,13 @@ const abrirDoc = async (pag, act) => {
   paso('A14 · los avisos se ordenan por nivel sin perder ninguno', D.criticosOrdenados);
 
   const V = R.valida;
-  paso('A15 · sin fecha de puesta en servicio no se puede titular como conforme', V.sinFecha);
+  paso('A15 · sin saber cuándo se puso en servicio no se puede titular como conforme', V.sinFecha);
+  paso('A15 · pero con «fue antes del cambio de marco» ya no bloquea (28-12-2026)', V.conAntes);
   paso('A15 · un caso de prueba nunca pasa por real', V.ficticio);
   paso('A15 · las comprobaciones sin contestar impiden acreditar', V.comprobaciones);
   paso('A15 · una peatonal en evacuación añade sus propios bloqueos', V.peatonalEvac);
   paso('A15 · y una cortafuegos los suyos', V.cortafuegos);
-  paso('A15 · «Falta por rellenar» nombra la fecha de puesta en servicio', R.pendientesTexto);
+  paso('A15 · «Falta por rellenar» nombra la puesta en servicio', R.pendientesTexto);
 
   const E = R.entregas;
   paso('A16 · un expediente nuevo no tiene entregas', E.nada);
@@ -676,6 +688,10 @@ const abrirDoc = async (pag, act) => {
 {
   const { ctx, pag } = await abrir();
   await crear(pag, 'nueva_fabricante', 'industrial');
+  /* 28-12-2026: el campo del día solo sale al elegir «Sé la fecha», porque
+     desde hoy la puesta en servicio se puede contestar de cuatro maneras y en
+     tres de ellas no hay día que escribir. Antes se iba directo al input. */
+  await pag.selectOption('#exp-psmodo', 'exacta'); await pag.waitForTimeout(400);
   await pag.fill('#exp-fps', '2026-11-15'); await pag.waitForTimeout(500);
   await irA(pag, 'intervencion');
   await pag.selectOption('select[data-exp="interv.tipo"]', 'nueva_propia');

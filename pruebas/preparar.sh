@@ -282,6 +282,9 @@ filaAvisoPuerta puertasDeAviso
 informeDeInspeccion pideGuionRevision tituloPuertasAviso pistaPuertasAviso
 pideDiagnostico ASISTENCIAS nPuertasDeAviso tarjetaAviso dlgTarifas esGestion
 tiposDeFabricaQueFaltan avisoTiposQueFaltan panelTiposPropios lista
+psDelExp marcoDelExp PS_MODOS fechaDeReferenciaPS pideConformidad
+TIPOS_INTERVENCION TIPOS_SIN_CUESTIONARIO evaluarIntervencion expSecIntervencion
+fechaRegla pideGuionRevision
 """.split()
 
 # ---- Agujero tapado el 05-11-2026 ----

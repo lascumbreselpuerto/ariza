@@ -113,6 +113,10 @@ const marcar = async (pag, k) => {
   const { ctx, pag } = await abrir();
   await crear(pag, 'nueva_fabricante', 'industrial');
   // Con la Directiva (antes del 20-1-2027) el plazo cuenta desde la fabricación
+  /* 28-12-2026: el campo del día solo sale al elegir «Sé la fecha», porque
+     desde hoy la puesta en servicio se puede contestar de cuatro maneras y en
+     tres de ellas no hay día que escribir. Antes se iba directo al input. */
+  await pag.selectOption('#exp-psmodo', 'exacta'); await pag.waitForTimeout(400);
   await pag.fill('#exp-fps', '2026-11-15'); await pag.waitForTimeout(600);
   await irA(pag, 'entrega');
   const t = await vista(pag);
@@ -124,6 +128,7 @@ const marcar = async (pag, k) => {
        /no consta la fecha de fabricación/.test(t));
 
   // Con el Reglamento (desde el 20-1-2027) cuenta desde la puesta en servicio
+  await pag.selectOption('#exp-psmodo', 'exacta'); await pag.waitForTimeout(400);
   await pag.fill('#exp-fps', '2027-03-01'); await pag.waitForTimeout(700);
   await irA(pag, 'entrega');
   const t2 = await vista(pag);
