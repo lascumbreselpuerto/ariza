@@ -2758,7 +2758,7 @@ const abiertoDe = id => avisosDe(id).find(x => !x.cerrado && x.tipo !== 'comerci
    comprueba que tiene la forma correcta y que es la de hoy o posterior, para que
    no se quede olvidada. La marca del comentario es por la que se busca al leer el
    fichero publicado: no se toque. */
-const ARIZA_VERSION = '2026.12.28-1';   /* ARIZA_VERSION_MARCA */
+const ARIZA_VERSION = '2026.12.28-2';   /* ARIZA_VERSION_MARCA */
 const ARIZA_VERSION_RE = /const ARIZA_VERSION = '([^']+)'/;
 
 /* Lee la versión que hay publicada en el servidor. La URL lleva marca de tiempo:
@@ -21317,6 +21317,168 @@ const expSel = (ruta, etiqueta, opciones, pista) =>
     return '<option value="'+esc(v)+'"'+(String(expVal(ruta,''))===String(v)?' selected':'')+'>'+esc(t)+'</option>'; }).join('')+
   '</select>'+(pista?'<span class="pista">'+esc(pista)+'</span>':'')+'</div>';
 
+/* ================================================================
+   LO QUE YA ESTÁ EN LA FICHA NO SE VUELVE A PREGUNTAR (28-12-2026)
+   ================================================================
+   DAVID, probando el informe de situación:
+
+     «¿Dónde y para quién? Se debería de coger de la ficha de la puerta toda
+      esta información y de la del cliente, si dispone de los datos
+      solicitados, aunque con la opción de poderlas cambiar a mano. Esto mismo
+      sucede en todos los puntos siguientes: en la puerta, elementos de
+      interacción, cumplimiento de normativa, etc. La aplicación vuelve a pedir
+      toda esa información que ya inicialmente debe estar recopilada al
+      realizar la inspección o la carga de datos a la propia puerta.»
+
+   Tiene razón y era un defecto de origen: el expediente se construyó como un
+   documento que se pregunta todo desde cero, sin mirar la ficha que tiene al
+   lado. En una puerta con la ficha bien rellena eso son veinte campos tecleados
+   dos veces, con el riesgo de que las dos copias digan cosas distintas.
+
+   CÓMO SE HACE
+   Con una tabla de correspondencias explícita, una por una, que se puede leer y
+   discutir. Nada de copiar «todo lo que se parezca»: cada línea dice de qué
+   campo de la ficha sale cada campo del expediente.
+
+   TRES REGLAS QUE NO SE SALTAN
+   1. Solo se rellena lo que está VACÍO. Lo escrito a mano manda siempre y no se
+      pisa nunca, ni al abrir ni al pulsar el botón.
+   2. En un desplegable, solo se pone un valor si está entre sus opciones. Si la
+      ficha dice algo que el expediente no ofrece, se queda sin contestar: más
+      vale un hueco que un desplegable con un valor que nadie puede elegir.
+   3. El expediente NO se actualiza solo después. Decisión de David, preguntado
+      expresamente: coge los datos al abrirse y se queda con ellos, porque es la
+      foto del día de la visita y lo que se firma tiene que ser lo que se vio
+      ese día, aunque la puerta cambie después. Para traer lo nuevo hay un botón.
+   ================================================================ */
+const DE_LA_FICHA = [
+  /* ---- Dónde y para quién ---- */
+  ['obra.emplazamiento', 'Emplazamiento',
+    (p, c) => [p.direccion || (c && c.direccion), c && c.poblacion].filter(Boolean).join(', ')],
+  ['obra.ubicacion', 'Situación dentro del edificio', p => p.ubicacion],
+  ['obra.titular', 'Titular', (p, c) => (c && c.nombre) || p.cliente],
+  ['obra.nif_titular', 'NIF del titular', (p, c) => c && c.nif],
+  ['obra.contacto', 'Persona de contacto',
+    (p, c) => (c && c.telefono) ? [c.nombre, c.telefono].filter(Boolean).join(' · ') : ''],
+
+  /* ---- La puerta ----
+     El tipo y el destino son desplegables y se validan contra sus opciones: la
+     ficha y el expediente usan la misma lista de tipos, pero no la misma de
+     usos, y eso no se arregla adivinando. */
+  ['puerta.tipo', 'Tipo de puerta', p => p.tipo, () => lista('tipos', TIPOS)],
+  ['puerta.denominacion', 'Denominación', p => p.denominacion],
+  ['puerta.marca', 'Marca', p => p.marca],
+  ['puerta.modelo', 'Modelo', p => p.modelo],
+  ['puerta.serie', 'Número de serie', p => p.num_serie],
+  ['puerta.ancho', 'Ancho del hueco', p => p.ancho_mm],
+  ['puerta.alto', 'Alto del hueco', p => p.alto_mm],
+  ['puerta.dintel', 'Dintel', p => p.dintel_mm],
+  ['puerta.peso', 'Peso de la hoja', p => p.peso_kg],
+  ['puerta.hojas', 'Número de hojas', p => p.n_hojas],
+  ['puerta.uso_puerta', 'Destino de la puerta', p => p.uso,
+    () => ['Residencial', 'Comercial', 'Industrial', 'Pública concurrencia']],
+  ['puerta.usuarios', 'Quién la usa', p => p.usuarios, () => Object.keys(TIPOS_USUARIO)],
+  ['puerta.modo', 'Cómo se da la orden', p => p.modo, () => Object.keys(MODOS_ACCIONAMIENTO)],
+  ['puerta.ciclos_dia', 'Ciclos al día', p => p.ciclos_dia],
+  ['puerta.alimentacion', 'Alimentación eléctrica', p => p.alimentacion],
+
+  /* ---- Fabricación original ----
+     Solo en una puerta que ya existía, que es donde el expediente separa lo que
+     había de lo que dejamos. En una puerta nueva la fabricamos nosotros y estos
+     campos no son los de la ficha. */
+  ['orig.fabricante', 'Fabricante original',
+    (p, c, e) => (e.situacion === 'adecuacion' || e.situacion === 'modificacion') ? p.marca : ''],
+  ['orig.modelo', 'Modelo original',
+    (p, c, e) => (e.situacion === 'adecuacion' || e.situacion === 'modificacion') ? p.modelo : ''],
+  ['orig.serie', 'Serie original',
+    (p, c, e) => (e.situacion === 'adecuacion' || e.situacion === 'modificacion') ? p.num_serie : ''],
+];
+
+/* Lo que la ficha puede dar a este expediente: cada línea con lo que ya hay
+   escrito y lo que vendría, para poder enseñarlo antes de tocarlo. */
+function loQueDaLaFicha(e){
+  const p = e && e.puerta_id ? puertaDe(e.puerta_id) : null;
+  if (!p) return [];
+  const c = e.cliente_id ? clienteDe(e.cliente_id)
+          : (p.cliente_id ? clienteDe(p.cliente_id) : null);
+  const d = e.datos || {};
+  const leer = ruta => {
+    let v = d;
+    for (const x of ruta.split('.')){ if (v == null) return undefined; v = v[x]; }
+    return v;
+  };
+  const out = [];
+  DE_LA_FICHA.forEach(([ruta, etiqueta, saca, opciones]) => {
+    let v;
+    try { v = saca(p, c, e); } catch(_){ v = null; }
+    if (v === null || v === undefined || String(v).trim() === '') return;
+    v = typeof v === 'string' ? v.trim() : v;
+    /* Un desplegable solo acepta lo que puede ofrecer */
+    if (opciones){
+      let ops = [];
+      try { ops = opciones() || []; } catch(_){ ops = []; }
+      if (!ops.map(String).includes(String(v))) return;
+    }
+    const ahora = leer(ruta);
+    const vacio = ahora === undefined || ahora === null || String(ahora).trim() === '';
+    out.push({ ruta, etiqueta, valor: v, ahora, vacio });
+  });
+  return out;
+}
+const faltaPorTraer = e => loQueDaLaFicha(e).filter(x => x.vacio);
+
+/* Lo mismo, pero sobre el objeto «datos» recién nacido, antes de que el
+   expediente exista en memoria. Es lo que se usa al crearlo, para que nazca con
+   lo que ya se sabe en vez de en blanco. Devuelve cuántos campos ha puesto. */
+function meterLoDeLaFicha(e, dd){
+  const hay = loQueDaLaFicha(Object.assign({}, e, { datos: dd }));
+  const vacios = hay.filter(x => x.vacio);
+  vacios.forEach(x => {
+    const partes = x.ruta.split('.');
+    let v = dd;
+    for (let i = 0; i < partes.length - 1; i++){
+      if (!v[partes[i]] || typeof v[partes[i]] !== 'object') v[partes[i]] = {};
+      v = v[partes[i]];
+    }
+    v[partes[partes.length - 1]] = x.valor;
+  });
+  if (vacios.length){
+    dd.de_ficha = Object.assign({}, dd.de_ficha || {});
+    const cuando = new Date().toISOString();
+    vacios.forEach(x => { dd.de_ficha[x.ruta] = { cuando, quien: yo(), alNacer: true }; });
+  }
+  return vacios.length;
+}
+
+/* El aviso con el botón, en los apartados donde hay algo que traer. «prefijo»
+   acota a los campos de ese apartado: en «Dónde y para quién» no se enseña lo
+   de la puerta. */
+function avisoTraerFicha(e, prefijo){
+  if (!e || !e.puerta_id) return '';
+  const hay = faltaPorTraer(e).filter(x => !prefijo || x.ruta.startsWith(prefijo));
+  const p = puertaDe(e.puerta_id) || {};
+  /* Cuando no falta nada por traer pero sí se trajo algo, se dice: quien firma
+     tiene que saber qué escribió él y qué vino de la ficha, porque lo que firma
+     es lo de aquí y la ficha ha podido cambiar desde entonces. */
+  if (!hay.length){
+    const ya = Object.keys((e.datos||{}).de_ficha || {})
+      .filter(r => !prefijo || r.startsWith(prefijo));
+    if (!ya.length) return '';
+    const cuando = ((e.datos.de_ficha[ya[0]] || {}).cuando || '').slice(0, 10);
+    return '<p class="mini" style="margin:0 0 14px">'+ya.length+' de estos datos vinieron de la '+
+      'ficha de la puerta '+esc(p.codigo || '')+(cuando ? ' el '+esc(fechaCorta(cuando)) : '')+
+      '. Lo que vale es lo que ponga aquí: si la ficha ha cambiado después, esto no se ha movido.</p>';
+  }
+  return '<div class="nota-oficina" style="margin:0 0 14px">'+
+    '<b>La ficha de la puerta '+esc(p.codigo || '')+' ya tiene '+hay.length+' de estos datos.</b> '+
+    esc(hay.map(x => x.etiqueta).join(', '))+'.'+
+    '<div class="fila" style="margin-top:8px">'+
+    '<button type="button" class="btn sm pri" data-act="exp-traer-ficha"'+
+      (prefijo ? ' data-pre="'+esc(prefijo)+'"' : '')+'>Traerlos</button>'+
+    '<span class="mini">Solo rellena lo que esté vacío. Lo que hayas escrito aquí no se toca, '+
+    'y lo que traigas se puede corregir sin tocar la ficha</span></div></div>';
+}
+
 /* ---- Decisión previa: qué estamos haciendo exactamente ---- */
 function expSecIntervencion(e){
   const v = evaluarIntervencion(e);
@@ -21525,6 +21687,7 @@ function expBloqueCortafuegos(e){
 function expSecObra(e, p, c){
   return '<div class="panel-h"><h3>Dónde y para quién</h3></div>'+
     '<p class="mini" style="margin:0 0 12px">Lo que irá en la portada y en el encabezado de cada documento.</p>'+
+    avisoTraerFicha(e, 'obra.')+
     '<div class="campos">'+
     expSel('ficticio', '¿Es un caso de prueba?',
       [['', 'No, es una instalación real'], ['si','Sí, datos y mediciones ficticios']],
@@ -21623,6 +21786,8 @@ function expSecPuerta(e, p){
     : '';
   return '<div class="panel-h"><h3>La puerta</h3></div>'+
     '<p class="mini" style="margin:0 0 12px">Identificación que irá en la declaración y en la placa de características.</p>'+
+    avisoTraerFicha(e, 'puerta.')+
+    avisoTraerFicha(e, 'orig.')+
     '<div class="campos">'+
     expSel('puerta.tipo', 'Tipo de puerta', [''].concat(tipos))+
     previa + barrera + modif+
@@ -23010,6 +23175,10 @@ async function informeDeInspeccion(avisoId, puertaId){
          ido a mirar una puerta y no se ha tocado. Preguntarlo sería hacer elegir
          entre trece actuaciones ninguna de las cuales es esta. (28-12-2026) */
       dd.interv = Object.assign({}, dd.interv || {}, { tipo: 'solo_inspeccion' });
+      /* Y todo lo que la ficha de la puerta y la del cliente ya saben, para que
+         el informe no empiece pidiendo lo que está a un clic. (28-12-2026) */
+      meterLoDeLaFicha({ id: data.id, puerta_id: puertaId, cliente_id: (p.cliente_id || null),
+                         situacion: 'adecuacion', familia: fam }, dd);
       dd.alta = {
         situacion: 'adecuacion', familia: fam,
         quien: yo(), perfil_id: S.perfil ? S.perfil.id : null,
@@ -23031,6 +23200,9 @@ async function informeDeInspeccion(avisoId, puertaId){
     } catch(_){ /* si falla, el expediente sigue valiendo y se rellena a mano */ }
 
     await cargar();
+    /* Y el inventario de componentes de la puerta, que es la otra mitad de lo
+       que ya está recopilado. No pisa nada: lo escrito aquí manda. (28-12-2026) */
+    try { await expTraerComponentes(data.id); } catch(_){ /* sin inventario, se rellena a mano */ }
     S.exp = data.id; S.expPaso = 'intervencion'; S.ficha = null;
     await cargarFotosExp(data.id); await cargarDocsExp(data.id);
     pintar(); window.scrollTo({top:0});
@@ -23087,6 +23259,10 @@ function dlgExpedienteNuevo(puertaId){
         /* Quién tomó la primera decisión y cuándo. Se escribe al abrir el
            expediente y no se vuelve a tocar: es la decisión original, no la
            última vez que alguien pasó por aquí. (16-11-2026) */
+        /* Lo mismo que en el informe de inspección: la ficha primero (28-12-2026) */
+        meterLoDeLaFicha({ id: data.id, puerta_id: puertaId,
+                           cliente_id: (pf && pf.cliente_id) || null,
+                           situacion: val('xp-sit'), familia: val('xp-fam') }, dd);
         dd.alta = {
           situacion: val('xp-sit'), familia: val('xp-fam'),
           quien: yo(), perfil_id: S.perfil ? S.perfil.id : null,
@@ -23096,6 +23272,7 @@ function dlgExpedienteNuevo(puertaId){
         await sb.from('expedientes').update({ datos: dd }).eq('id', data.id);
       } catch(_){ /* si falla, el expediente sigue valiendo y lo pregunta como siempre */ }
       cerrarDlg(); await cargar();
+      try { await expTraerComponentes(data.id); } catch(_){ /* igual que arriba */ }
       S.exp = data.id; S.expPaso = 'intervencion'; S.ficha = null;
       await cargarFotosExp(data.id); await cargarDocsExp(data.id);
       pintar(); window.scrollTo({top:0});
@@ -40296,6 +40473,23 @@ raiz.addEventListener('click', async e => {
       if (x) { try { await sb.storage.from('expedientes').remove([x.ruta]); } catch(_){} }
       await cargarDocsExp(S.exp); pintar(); toast('Documento quitado.');
     } catch(err){ fallo(err); }
+  }
+  /* ---- Traer de la ficha lo que falte (28-12-2026) ----
+     No pisa nada escrito. Deja constancia de qué se trajo y cuándo, porque un
+     documento que se firma tiene que poder decir de dónde salió cada dato. */
+  else if (a === 'exp-traer-ficha'){
+    const e = expDe(S.exp); if (!e) return;
+    const pre = b.dataset.pre || '';
+    const hay = faltaPorTraer(e).filter(x => !pre || x.ruta.startsWith(pre));
+    if (!hay.length) return toast('No falta nada por traer.');
+    hay.forEach(x => expPon(x.ruta, x.valor));
+    e.datos = e.datos || {};
+    e.datos.de_ficha = Object.assign({}, e.datos.de_ficha || {});
+    hay.forEach(x => { e.datos.de_ficha[x.ruta] = { cuando: new Date().toISOString(), quien: yo() }; });
+    guardarExpediente();
+    pintar();
+    toast(hay.length+' dato'+(hay.length===1?'':'s')+' de la ficha. Revísalo'+
+          (hay.length===1?'':'s')+': lo que firmes es lo que ponga aquí.');
   }
   else if (a === 'exp-copiar-cliente'){
     const e = expDe(S.exp); const c = e && e.cliente_id ? clienteDe(e.cliente_id) : null;
