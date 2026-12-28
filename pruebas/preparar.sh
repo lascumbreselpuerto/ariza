@@ -285,6 +285,8 @@ tiposDeFabricaQueFaltan avisoTiposQueFaltan panelTiposPropios lista
 psDelExp marcoDelExp PS_MODOS fechaDeReferenciaPS pideConformidad
 TIPOS_INTERVENCION TIPOS_SIN_CUESTIONARIO evaluarIntervencion expSecIntervencion
 fechaRegla pideGuionRevision
+DE_LA_FICHA loQueDaLaFicha faltaPorTraer meterLoDeLaFicha avisoTraerFicha
+expSecObra expSecPuerta expTraerComponentes componentesDe TIPOS_USUARIO MODOS_ACCIONAMIENTO
 """.split()
 
 # ---- Agujero tapado el 05-11-2026 ----
