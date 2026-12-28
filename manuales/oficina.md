@@ -1,6 +1,6 @@
 # Safe2door · Manual de oficina
 
-Versión 2026.12.28-1
+Versión 2026.12.28-2
 
 > **Las fotos de este manual son de antes del cambio de nombre.** La aplicación
 > se llamaba ARIZA SAT y así aparece en la barra de arriba de cada pantalla.
@@ -2119,6 +2119,36 @@ escribe. Ahora hay un catorceavo, «Inspección: no se interviene, solo se
 observa», que viene puesto solo cuando el informe nace de una visita de
 inspección, no abre el cuestionario de modificación sustancial (no se ha
 modificado nada) y deja cerrar el expediente, porque un informe se entrega.
+
+### La ficha rellena el expediente (28 de diciembre de 2026)
+
+Hasta hoy el expediente se preguntaba todo desde cero, aunque la ficha de la
+puerta lo tuviera delante. En una puerta con la ficha bien hecha eso eran veinte
+campos tecleados dos veces, con el riesgo de que las dos copias acabaran
+diciendo cosas distintas.
+
+Ahora, al abrir cualquier expediente, se trae solo lo que la ficha ya sabe:
+emplazamiento, titular y NIF, situación dentro del edificio, tipo de puerta,
+marca, modelo, número de serie, medidas, peso, hojas, cómo se da la orden de
+maniobra, quién la usa, y en una puerta que ya existía también la fabricación
+original. Y el inventario de componentes de la puerta.
+
+Tres reglas que conviene que sepas, porque de ellas depende lo que firmas:
+
+1. **Lo que escribas a mano no se pisa nunca.** Ni al abrir ni al pulsar el
+   botón. Si el técnico midió 3.800 en obra y la ficha dice 4.000, se queda lo
+   que puso el técnico.
+2. **Un desplegable solo recibe un valor que pueda ofrecer.** Si la ficha dice
+   algo que el expediente no tiene en su lista, la pregunta se queda en blanco
+   en vez de rellenarse con algo que luego no se puede ni cambiar.
+3. **El expediente no se mueve solo.** Coge los datos al abrirse y se queda con
+   ellos. Si cambias la ficha después, el expediente sigue diciendo lo de aquel
+   día, porque es la foto de la visita y es lo que firmaste. Para traer lo nuevo
+   está el botón.
+
+En cada apartado, si queda algo por traer, sale un aviso diciendo **qué** datos
+son y un botón **Traerlos**. Y cuando ya está todo, una línea que recuerda de
+dónde salieron y cuándo.
 
 ### Lo que NO hace una inspección
 
